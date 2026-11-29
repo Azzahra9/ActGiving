@@ -140,7 +140,9 @@ export interface Campaign {
   targetVolunteers?: number;
   filledVolunteers?: number;
   eventDate?: string;
+  rawActivityDate?: string;
   eventTime?: string;
+  initiatorPhone?: string;
   taskCriteria?: string[];
   // LPJ
   lpjReports?: LpjItem[];

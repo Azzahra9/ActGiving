@@ -168,7 +168,7 @@ class VolunteerRegistrationController extends Controller
         $registrations = VolunteerRegistration::with([
             'campaign:id,title,location,activity_date,status,campaign_mode,image_url,user_id,category_id',
             'campaign.category:id,category_name',
-            'campaign.user:id,name,phone_whatsapp',
+            'campaign.user:id,name,phone_whatsapp,email',
             'campaign.schedules'
         ])
             ->where('user_id', $request->user()->id)

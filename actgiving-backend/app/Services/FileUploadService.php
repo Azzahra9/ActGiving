@@ -51,6 +51,63 @@ class FileUploadService
     }
 
     /**
+     * Normalisasi URL media publik agar path relatif (misal "/api/media/..." atau "campaigns/...")
+     * maupun URL lokal lama ter-resolve menjadi URL penuh yang dapat diakses frontend.
+     */
+    public static function resolvePublicUrl(?string $url): ?string
+    {
+        if (empty($url)) {
+            return null;
+        }
+
+        $trimmed = trim($url);
+        if ($trimmed === '' || self::isDummyImageUrl($trimmed)) {
+            return null;
+        }
+
+        $requestBase = '';
+        try {
+            if (app()->bound('request') && request()) {
+                $requestBase = rtrim((string) request()->getSchemeAndHttpHost(), '/');
+            }
+        } catch (\Throwable) {
+            $requestBase = '';
+        }
+
+        $appBase = rtrim((string) config('app.url', ''), '/');
+        $baseUrl = $requestBase !== '' ? $requestBase : $appBase;
+
+        if (str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            $isLocalUrl = str_starts_with($trimmed, 'http://localhost')
+                || str_starts_with($trimmed, 'http://127.0.0.1')
+                || str_starts_with($trimmed, 'https://localhost');
+            $isLocalBase = $baseUrl === ''
+                || str_contains($baseUrl, 'localhost')
+                || str_contains($baseUrl, '127.0.0.1');
+
+            if ($isLocalUrl && ! $isLocalBase) {
+                $pathOnly = (string) preg_replace('#^https?://[^/]+#', '', $trimmed);
+
+                return $baseUrl.(str_starts_with($pathOnly, '/') ? '' : '/').$pathOnly;
+            }
+
+            return $trimmed;
+        }
+
+        if (str_starts_with($trimmed, '/api/media/') || str_starts_with($trimmed, '/storage/')) {
+            return $baseUrl !== '' ? $baseUrl.$trimmed : $trimmed;
+        }
+
+        if (str_starts_with($trimmed, 'api/media/') || str_starts_with($trimmed, 'storage/')) {
+            return $baseUrl !== '' ? $baseUrl.'/'.$trimmed : '/'.$trimmed;
+        }
+
+        $mediaPath = '/api/media/'.ltrim($trimmed, '/');
+
+        return $baseUrl !== '' ? $baseUrl.$mediaPath : $mediaPath;
+    }
+
+    /**
      * Unggah berkas ke penyimpanan persisten (Supabase Storage / S3 / PostgreSQL stored_files + disk)
      * dan kembalikan URL yang dapat diakses publik.
      *

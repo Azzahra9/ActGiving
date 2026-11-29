@@ -161,11 +161,12 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
     title: item.title || 'Tanpa Judul Kampanye',
     initiatorName: item.user?.name || 'Inisiator Kemanusiaan',
     initiatorRole: item.user?.is_verified ? 'Inisiator Terverifikasi' : 'Komunitas Relawan',
+    initiatorPhone: item.user?.phone_whatsapp || item.initiator_phone || undefined,
     category: categoryName as Category,
     mode: mode,
     locationCity: item.location || 'Indonesia',
     distanceKm: item.distance_km || 3.5,
-    imageUrl: resolveImageUrl(item.image_url),
+    imageUrl: resolveImageUrl(item.image_url || item.imageUrl),
     description: item.description || '',
     status: item.status === 'active' 
       ? 'active' 
@@ -188,6 +189,7 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
           year: 'numeric',
         })
       : 'Jadwal Segera Dimulai',
+    rawActivityDate: item.activity_date || undefined,
     eventTime: item.event_time || '08:00 - 17:00 WIB',
     taskCriteria: item.task_criteria || [
       'Bersedia hadir langsung di lokasi kegiatan',

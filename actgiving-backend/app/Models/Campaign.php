@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\FileUploadService;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,6 +38,16 @@ class Campaign extends Model
             'current_volunteers' => 'integer',
             'activity_date' => 'date',
         ];
+    }
+
+    /**
+     * Pastikan image_url selalu ter-resolve secara konsisten ke URL media publik yang valid.
+     */
+    protected function imageUrl(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => FileUploadService::resolvePublicUrl($value),
+        );
     }
 
     /**
