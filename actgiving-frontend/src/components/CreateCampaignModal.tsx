@@ -698,101 +698,6 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                 </div>
               </div>
 
-              {/* Jadwal & Misi Pertama (Wajib untuk mode relawan/keduanya saat buat baru atau edit draft tanpa jadwal) */}
-              {showFirstMissionBlock && (
-                <div className="p-4 bg-blue-50/80 border border-blue-300 rounded-2xl space-y-3 shadow-2xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-bold text-blue-950 flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span>Jadwal &amp; Misi Pertama (Wajib)</span>
-                      </span>
-                      <p className="text-[11px] text-blue-700 mt-0.5">
-                        Misi awal akan otomatis menjadi jadwal lapangan pertama bagi relawan yang mendaftar.
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white shrink-0">
-                      Wajib
-                    </span>
-                  </div>
-
-                  <div>
-                    <label htmlFor="first-mission-title" className="block font-semibold text-slate-700 mb-1">
-                      Judul Misi Pertama <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="first-mission-title"
-                      type="text"
-                      value={firstMissionTitle}
-                      onChange={(e) => setFirstMissionTitle(e.target.value)}
-                      placeholder="Misal: Briefing & Distribusi Logistik Hari Pertama"
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label htmlFor="first-mission-date" className="block font-semibold text-slate-700 mb-1">
-                        Tanggal Kegiatan <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="first-mission-date"
-                        type="date"
-                        value={firstMissionDate}
-                        onChange={(e) => setFirstMissionDate(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="first-mission-start" className="block font-semibold text-slate-700 mb-1">
-                        Jam Mulai <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-                        <input
-                          id="first-mission-start"
-                          type="time"
-                          value={firstMissionStartTime}
-                          onChange={(e) => setFirstMissionStartTime(e.target.value)}
-                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="first-mission-end" className="block font-semibold text-slate-700 mb-1">
-                        Jam Selesai <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-                        <input
-                          id="first-mission-end"
-                          type="time"
-                          value={firstMissionEndTime}
-                          onChange={(e) => setFirstMissionEndTime(e.target.value)}
-                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="first-mission-desc" className="block font-semibold text-slate-700 mb-1">
-                      Rincian Tugas &amp; SOP Relawan <span className="text-rose-500">*</span>
-                    </label>
-                    <textarea
-                      id="first-mission-desc"
-                      rows={3}
-                      value={firstMissionDescription}
-                      onChange={(e) => setFirstMissionDescription(e.target.value)}
-                      placeholder="Tuliskan rincian tugas lapangan, perlengkapan yang perlu dibawa, dan SOP keselamatan relawan..."
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
-                    />
-                  </div>
-                </div>
-              )}
-
               {/* Upload Foto Banner Kampanye */}
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
                 <label className="block font-semibold text-slate-700 text-xs">
@@ -1043,6 +948,101 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                       onChange={(e) => setTasksStr(e.target.value)}
                       placeholder="Membantu posko, memilah obat, dsb."
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-sky-500 outline-hidden transition-colors"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Jadwal & Misi Pertama (Wajib untuk mode relawan/keduanya saat buat baru atau edit draft tanpa jadwal) */}
+              {showFirstMissionBlock && (
+                <div className="p-4 bg-blue-50/80 border border-blue-300 rounded-2xl space-y-3 shadow-2xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-blue-950 flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>Jadwal &amp; Misi Pertama (Wajib)</span>
+                      </span>
+                      <p className="text-[11px] text-blue-700 mt-0.5">
+                        Misi awal akan otomatis menjadi jadwal lapangan pertama bagi relawan yang mendaftar.
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white shrink-0">
+                      Wajib
+                    </span>
+                  </div>
+
+                  <div>
+                    <label htmlFor="first-mission-title" className="block font-semibold text-slate-700 mb-1">
+                      Judul Misi Pertama <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      id="first-mission-title"
+                      type="text"
+                      value={firstMissionTitle}
+                      onChange={(e) => setFirstMissionTitle(e.target.value)}
+                      placeholder="Misal: Briefing & Distribusi Logistik Hari Pertama"
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label htmlFor="first-mission-date" className="block font-semibold text-slate-700 mb-1">
+                        Tanggal Kegiatan <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        id="first-mission-date"
+                        type="date"
+                        value={firstMissionDate}
+                        onChange={(e) => setFirstMissionDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="first-mission-start" className="block font-semibold text-slate-700 mb-1">
+                        Jam Mulai <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                        <input
+                          id="first-mission-start"
+                          type="time"
+                          value={firstMissionStartTime}
+                          onChange={(e) => setFirstMissionStartTime(e.target.value)}
+                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="first-mission-end" className="block font-semibold text-slate-700 mb-1">
+                        Jam Selesai <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                        <input
+                          id="first-mission-end"
+                          type="time"
+                          value={firstMissionEndTime}
+                          onChange={(e) => setFirstMissionEndTime(e.target.value)}
+                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="first-mission-desc" className="block font-semibold text-slate-700 mb-1">
+                      Rincian Tugas &amp; SOP Relawan <span className="text-rose-500">*</span>
+                    </label>
+                    <textarea
+                      id="first-mission-desc"
+                      rows={3}
+                      value={firstMissionDescription}
+                      onChange={(e) => setFirstMissionDescription(e.target.value)}
+                      placeholder="Tuliskan rincian tugas lapangan, perlengkapan yang perlu dibawa, dan SOP keselamatan relawan..."
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                     />
                   </div>
                 </div>
