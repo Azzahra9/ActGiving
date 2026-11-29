@@ -462,33 +462,33 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
           </div>
 
           {/* Quick Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full xl:w-auto">
-            <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full xl:w-auto shrink-0">
+            <div className="min-w-0 bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 px-5 py-4 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-white font-sans truncate">
                 {stats.joinedActionsCount}
               </div>
-              <div className="text-[11px] text-blue-200 mt-0.5 truncate">Aksi Diikuti</div>
+              <div className="text-[11px] text-blue-200 mt-1 truncate">Aksi Diikuti</div>
             </div>
 
-            <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
+            <div className="min-w-0 bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 px-5 py-4 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-sky-400 font-sans truncate">
                 {stats.contributionHours} Jam
               </div>
-              <div className="text-[11px] text-blue-200 mt-0.5 truncate">Jam Kontribusi</div>
+              <div className="text-[11px] text-blue-200 mt-1 truncate">Jam Kontribusi</div>
             </div>
 
-            <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
+            <div className="min-w-0 bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 px-5 py-4 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-blue-300 font-sans truncate">
                 {stats.certificatesCount}
               </div>
-              <div className="text-[11px] text-blue-200 mt-0.5 truncate">E-Sertifikat</div>
+              <div className="text-[11px] text-blue-200 mt-1 truncate">E-Sertifikat</div>
             </div>
 
-            <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
+            <div className="min-w-0 bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 px-5 py-4 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-blue-200 font-sans truncate">
                 {stats.reputationPoints}
               </div>
-              <div className="text-[11px] text-blue-200 mt-0.5 truncate">Poin Reputasi</div>
+              <div className="text-[11px] text-blue-200 mt-1 truncate">Poin Reputasi</div>
             </div>
           </div>
         </div>
