@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\FileUploadService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,12 @@ class Campaign extends Model
         'status',
         'campaign_mode',
         'image_url',
+    ];
+
+    protected $appends = [
+        'can_upload_lpj',
+        'lpj_required',
+        'lpj_lock_reason',
     ];
 
     protected function casts(): array
@@ -114,5 +121,112 @@ class Campaign extends Model
         return $this->hasMany(CampaignSchedule::class, 'campaign_id')
             ->orderBy('event_date', 'asc')
             ->orderBy('start_time', 'asc');
+    }
+
+    /**
+     * Evaluasi kelayakan & kewajiban unggah LPJ berdasarkan status, mode kampanye,
+     * pencairan dana yang disetujui, serta jadwal misi yang sudah selesai.
+     */
+    public function evaluateLpjEligibility(): array
+    {
+        $status = strtolower((string) ($this->status ?? 'pending'));
+
+        if ($status === 'draft') {
+            return [
+                'can_upload_lpj' => false,
+                'lpj_required' => false,
+                'lpj_lock_reason' => 'Kampanye masih berstatus draft. Terbitkan kampanye terlebih dahulu sebelum mengunggah LPJ.',
+            ];
+        }
+
+        if ($status === 'rejected') {
+            return [
+                'can_upload_lpj' => false,
+                'lpj_required' => false,
+                'lpj_lock_reason' => 'Kampanye berstatus ditolak dan tidak dapat mengunggah LPJ.',
+            ];
+        }
+
+        $disbursements = $this->relationLoaded('disbursements')
+            ? $this->disbursements
+            : $this->disbursements()->get();
+
+        $schedules = $this->relationLoaded('schedules')
+            ? $this->schedules
+            : $this->schedules()->get();
+
+        $hasLpj = ($this->relationLoaded('lpjReports') && $this->lpjReports->isNotEmpty())
+            ? true
+            : $this->lpjReports()->exists();
+
+        $hasApprovedDisbursement = $disbursements->contains(function ($disbursement) {
+            return in_array(strtolower((string) ($disbursement->status ?? '')), ['approved', 'disbursed'], true);
+        });
+
+        $nowJakarta = Carbon::now('Asia/Jakarta');
+        $hasCompletedSchedule = $schedules->contains(function ($schedule) use ($nowJakarta) {
+            if (empty($schedule->event_date)) {
+                return false;
+            }
+            $dateStr = Carbon::parse($schedule->event_date)->format('Y-m-d');
+            $endTimeStr = trim((string) ($schedule->end_time ?? ''));
+            if ($endTimeStr === '') {
+                $endTimeStr = '23:59:59';
+            } elseif (preg_match('/^\d{1,2}:\d{2}$/', $endTimeStr)) {
+                $endTimeStr .= ':00';
+            }
+            try {
+                $scheduleEnd = Carbon::parse("{$dateStr} {$endTimeStr}", 'Asia/Jakarta');
+
+                return $scheduleEnd->lessThanOrEqualTo($nowJakarta);
+            } catch (\Throwable $e) {
+                return false;
+            }
+        });
+
+        $mode = (string) ($this->campaign_mode ?? 'both');
+
+        if ($mode === 'fund_only') {
+            $canUpload = $hasApprovedDisbursement;
+
+            return [
+                'can_upload_lpj' => $canUpload,
+                'lpj_required' => $canUpload && ! $hasLpj,
+                'lpj_lock_reason' => $canUpload ? null : 'Tersedia setelah pencairan dana disetujui oleh Admin.',
+            ];
+        }
+
+        if ($mode === 'volunteer_only') {
+            $canUpload = $hasCompletedSchedule;
+
+            return [
+                'can_upload_lpj' => $canUpload,
+                'lpj_required' => $canUpload && ! $hasLpj,
+                'lpj_lock_reason' => $canUpload ? null : 'Tersedia setelah jadwal misi selesai dilaksanakan.',
+            ];
+        }
+
+        $canUpload = $hasApprovedDisbursement || $hasCompletedSchedule;
+
+        return [
+            'can_upload_lpj' => $canUpload,
+            'lpj_required' => $canUpload && ! $hasLpj,
+            'lpj_lock_reason' => $canUpload ? null : 'Tersedia setelah pencairan dana disetujui atau jadwal misi selesai dilaksanakan.',
+        ];
+    }
+
+    public function getCanUploadLpjAttribute(): bool
+    {
+        return (bool) ($this->evaluateLpjEligibility()['can_upload_lpj'] ?? false);
+    }
+
+    public function getLpjRequiredAttribute(): bool
+    {
+        return (bool) ($this->evaluateLpjEligibility()['lpj_required'] ?? false);
+    }
+
+    public function getLpjLockReasonAttribute(): ?string
+    {
+        return $this->evaluateLpjEligibility()['lpj_lock_reason'] ?? null;
     }
 }

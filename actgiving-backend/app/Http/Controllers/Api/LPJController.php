@@ -72,6 +72,14 @@ class LPJController extends Controller
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
+        $eligibility = $campaign->evaluateLpjEligibility();
+        if (! ($eligibility['can_upload_lpj'] ?? false)) {
+            return response()->json([
+                'success' => false,
+                'message' => $eligibility['lpj_lock_reason'] ?? 'Kampanye belum memenuhi syarat untuk mengunggah LPJ.',
+            ], 422);
+        }
+
         // 2. Validasi input & berkas gambar
         $request->validate([
             'description' => 'required|string|min:10',

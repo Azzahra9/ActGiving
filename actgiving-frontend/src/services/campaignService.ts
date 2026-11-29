@@ -223,8 +223,105 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
       : Array.isArray(item.lpjReports)
       ? item.lpjReports.map(mapBackendLpjToFrontend)
       : [],
+    canUploadLpj: typeof item.can_upload_lpj === 'boolean' ? item.can_upload_lpj : undefined,
+    lpjRequired: typeof item.lpj_required === 'boolean' ? item.lpj_required : undefined,
+    lpjLockReason: item.lpj_lock_reason ?? null,
     schedules: Array.isArray(item.schedules) ? item.schedules : [],
     disbursements: Array.isArray(item.disbursements) ? item.disbursements : [],
+  };
+};
+
+export type CampaignLpjWorkflowState = 'draft' | 'locked' | 'required' | 'done';
+
+export interface CampaignLpjEvaluation {
+  state: CampaignLpjWorkflowState;
+  canUpload: boolean;
+  lpjRequired: boolean;
+  lockReason: string;
+  lpjCount: number;
+  disbursementLockedByLpj: boolean;
+}
+
+/**
+ * Evaluasi status kelayakan & kewajiban Unggah LPJ untuk 1 kampanye (3-State UI + Draft + Pencairan Lock).
+ */
+export const evaluateCampaignLpjStatus = (camp: Campaign): CampaignLpjEvaluation => {
+  const lpjCount = Array.isArray(camp.lpjReports) ? camp.lpjReports.length : 0;
+
+  if (camp.status === 'draft') {
+    return {
+      state: 'draft',
+      canUpload: false,
+      lpjRequired: false,
+      lockReason: 'Kampanye masih berstatus draft.',
+      lpjCount,
+      disbursementLockedByLpj: false,
+    };
+  }
+
+  const hasApprovedDisbursement =
+    Array.isArray(camp.disbursements) &&
+    camp.disbursements.some((d) => ['approved', 'disbursed'].includes(String(d?.status || '').toLowerCase()));
+
+  const nowMs = Date.now();
+  const hasCompletedSchedule =
+    Array.isArray(camp.schedules) &&
+    camp.schedules.some((s) => {
+      if (!s?.event_date) return false;
+      const dPart = String(s.event_date).slice(0, 10);
+      const tPart = (s.end_time || '23:59:59').trim();
+      const normalizedTime = /^\d{1,2}:\d{2}$/.test(tPart) ? `${tPart}:00` : tPart;
+      const dt = new Date(`${dPart}T${normalizedTime}+07:00`);
+      return !Number.isNaN(dt.getTime()) && dt.getTime() <= nowMs;
+    });
+
+  let fallbackCanUpload = false;
+  let fallbackReason = 'Tersedia setelah pencairan dana disetujui atau jadwal misi selesai.';
+
+  if (camp.mode === 'dana') {
+    fallbackCanUpload = hasApprovedDisbursement;
+    fallbackReason = 'Tersedia setelah pencairan dana disetujui';
+  } else if (camp.mode === 'relawan') {
+    fallbackCanUpload = hasCompletedSchedule;
+    fallbackReason = 'Tersedia setelah jadwal misi selesai';
+  } else {
+    fallbackCanUpload = hasApprovedDisbursement || hasCompletedSchedule;
+    fallbackReason = 'Tersedia setelah pencairan dana atau jadwal misi selesai';
+  }
+
+  const canUpload = typeof camp.canUploadLpj === 'boolean' ? camp.canUploadLpj : fallbackCanUpload;
+  const lockReason = camp.lpjLockReason || fallbackReason;
+  const disbursementLockedByLpj = hasApprovedDisbursement && lpjCount === 0;
+
+  if (lpjCount > 0) {
+    return {
+      state: 'done',
+      canUpload,
+      lpjRequired: false,
+      lockReason,
+      lpjCount,
+      disbursementLockedByLpj: false,
+    };
+  }
+
+  if (!canUpload) {
+    return {
+      state: 'locked',
+      canUpload: false,
+      lpjRequired: false,
+      lockReason,
+      lpjCount: 0,
+      disbursementLockedByLpj,
+    };
+  }
+
+  return {
+    state: 'required',
+    canUpload: true,
+    lpjRequired: camp.lpjRequired !== false,
+    lockReason,
+    lpjCount: 0,
+    disbursementLockedByLpj,
   };
 };
 

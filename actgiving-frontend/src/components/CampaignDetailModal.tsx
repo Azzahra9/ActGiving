@@ -276,6 +276,66 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
             </p>
           </div>
 
+          {/* Dokumen LPJ Publik Terverifikasi */}
+          {(() => {
+            const verifiedReports = (active.lpjReports || []).filter(
+              (r) => r && (r.status === 'verified' || r.status === 'sah')
+            );
+            if (verifiedReports.length === 0) return null;
+            return (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    <span>Laporan Pertanggungjawaban (LPJ) Terverifikasi ({verifiedReports.length})</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onViewLpjClick(active);
+                    }}
+                    className="text-[11px] font-bold text-brand-blue hover:underline cursor-pointer"
+                  >
+                    Buka Semua Dokumen LPJ
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {verifiedReports.slice(0, 2).map((lpj) => {
+                    const thumb = resolveImageUrl(
+                      lpj.photoUrl || lpj.receiptUrl || (lpj.activityPhotos && lpj.activityPhotos[0])
+                    );
+                    return (
+                      <div
+                        key={lpj.id}
+                        className="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 flex items-start gap-3"
+                      >
+                        {thumb && (
+                          <img
+                            src={thumb}
+                            alt={lpj.title}
+                            referrerPolicy="no-referrer"
+                            className="w-14 h-14 rounded-xl object-cover shrink-0 border border-emerald-200 bg-white"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="text-xs font-bold text-slate-900 line-clamp-1">{lpj.title}</div>
+                          <div className="text-[11px] text-slate-600 line-clamp-2">{lpj.description}</div>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-emerald-800">
+                            <span>{lpj.date}</span>
+                            {active.mode !== 'relawan' && lpj.realizedAmount > 0 && (
+                              <span>• {formatRupiah(lpj.realizedAmount)}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Action CTA & Tombol Bagikan */}
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">

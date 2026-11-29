@@ -41,6 +41,7 @@ interface SidebarProps {
   campaigns?: Campaign[];
   volunteerStats?: VolunteerStats;
   pendingVolunteersCount?: number;
+  pendingLpjCount?: number;
   onOpenCreateCampaign: () => void;
   onOpenAuth: () => void;
   onOpenSourceModal: () => void;
@@ -64,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   campaigns = [],
   volunteerStats,
   pendingVolunteersCount = 0,
+  pendingLpjCount = 0,
   onOpenCreateCampaign,
   onOpenAuth,
   onOpenSourceModal,
@@ -460,11 +462,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         ? theme.activeBg
                         : 'text-slate-300 ' + theme.hoverBg
                     } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Unggah & Kelola LPJ Transparansi"
+                    title={
+                      pendingLpjCount > 0
+                        ? `Unggah & Kelola LPJ Transparansi (${pendingLpjCount} kampanye wajib LPJ)`
+                        : 'Unggah & Kelola LPJ Transparansi'
+                    }
                   >
-                    <Upload className="w-4 h-4 shrink-0 text-blue-400" />
+                    <div className="relative shrink-0">
+                      <Upload className="w-4 h-4 text-blue-400" />
+                      {isCollapsedDesktop && !isOpenMobile && pendingLpjCount > 0 && (
+                        <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-slate-900 animate-pulse" />
+                      )}
+                    </div>
                     {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Unggah LPJ</span>
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Unggah LPJ</span>
+                        {pendingLpjCount > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold shadow-xs shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-pulse"></span>
+                            <span>{pendingLpjCount}</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </button>
 

@@ -4,11 +4,11 @@ import {
   FileText, AlertCircle, ArrowLeft, Eye, MessageSquare, ShieldCheck, 
   ExternalLink, TrendingUp, Calendar, MapPin, Search, Check, Sparkles,
   Camera, Trash2, Pencil, Plus, ReceiptText, Lock, Layers, FileCheck2, ZoomIn, ArrowRight, RefreshCw,
-  X, XCircle, Clock, UserX, Phone, Mail
+  X, XCircle, Clock, UserX, Phone, Mail, BookOpen, QrCode
 } from 'lucide-react';
 import { Campaign, UserProfile, LpjItem, LpjBudgetItem, DisbursementRecord } from '../../types';
 import api, { getAuthToken } from '../../lib/axios';
-import { mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
+import { evaluateCampaignLpjStatus, mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
 import { formatRupiah } from '../../utils/format';
 import { CampaignScheduleModal } from '../CampaignScheduleModal';
 import { DisbursementModal } from '../DisbursementModal';
@@ -27,7 +27,10 @@ interface InisiatorDashboardViewProps {
   activeTab?: 'kampanye' | 'lpj' | 'relawan' | 'panduan';
   onTabChange?: (tab: 'kampanye' | 'lpj' | 'relawan' | 'panduan') => void;
   onPendingVolunteersCountChange?: (count: number) => void;
+  onPendingLpjCountChange?: (count: number) => void;
 }
+
+const GUIDE_BANNER_STORAGE_KEY = 'actgiving_initiator_guide_dismissed';
 
 export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   currentUser,
@@ -42,7 +45,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   onOpenLpjModal,
   activeTab: propActiveTab,
   onTabChange,
-  onPendingVolunteersCountChange
+  onPendingVolunteersCountChange,
+  onPendingLpjCountChange
 }) => {
   const [internalTab, setInternalTab] = useState<'kampanye' | 'lpj' | 'relawan' | 'panduan'>('kampanye');
   const activeTab = propActiveTab || internalTab;
@@ -73,6 +77,31 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [failedImgMap, setFailedImgMap] = useState<Record<string, boolean>>({});
+  const [isGuideBannerDismissed, setIsGuideBannerDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(GUIDE_BANNER_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleDismissGuideBanner = () => {
+    setIsGuideBannerDismissed(true);
+    try {
+      window.localStorage.setItem(GUIDE_BANNER_STORAGE_KEY, '1');
+    } catch {
+      // Abaikan jika storage diblokir browser
+    }
+  };
+
+  const handleShowGuideBanner = () => {
+    setIsGuideBannerDismissed(false);
+    try {
+      window.localStorage.removeItem(GUIDE_BANNER_STORAGE_KEY);
+    } catch {
+      // Abaikan jika storage diblokir browser
+    }
+  };
 
   // Calculate total from budget items if amount not manually specified
   const calculatedBudgetTotal = budgetItems.reduce((sum, item) => sum + item.amount, 0);
@@ -270,10 +299,50 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   const totalTargetRelawan = myCampaigns.reduce((acc, c) => acc + (c?.targetVolunteers || 0), 0);
   const totalLpjCount = myCampaigns.reduce((acc, c) => acc + (Array.isArray(c?.lpjReports) ? c.lpjReports.length : 0), 0);
 
+  // Ambil daftar kampanye non-draft yang dapat dikelola pada tab Unggah LPJ
+  const publishableCampaigns = React.useMemo(
+    () => myCampaigns.filter((c) => c.status !== 'draft'),
+    [myCampaigns]
+  );
+
+  // Hitung jumlah kampanye yang wajib segera mengunggah LPJ (State 2: Wajib LPJ) & sinkronkan ke Sidebar
+  const pendingLpjCount = React.useMemo(
+    () => publishableCampaigns.filter((c) => evaluateCampaignLpjStatus(c).state === 'required').length,
+    [publishableCampaigns]
+  );
+
+  useEffect(() => {
+    onPendingLpjCountChange?.(pendingLpjCount);
+  }, [pendingLpjCount, onPendingLpjCountChange]);
+
+  // Sinkronkan pilihan kampanye default pada form LPJ agar tidak menunjuk ke kampanye draft
+  useEffect(() => {
+    if (publishableCampaigns.length === 0) {
+      if (selectedCampaignId) setSelectedCampaignId('');
+      return;
+    }
+    const currentValid = publishableCampaigns.find((c) => c.id === selectedCampaignId);
+    if (!currentValid) {
+      const firstRequired = publishableCampaigns.find(
+        (c) => evaluateCampaignLpjStatus(c).state === 'required'
+      );
+      setSelectedCampaignId((firstRequired || publishableCampaigns[0]).id);
+    }
+  }, [publishableCampaigns, selectedCampaignId]);
+
   // Ambil data kampanye yang sedang dipilih pada formulir LPJ
   const targetCampaignForLpj = React.useMemo(() => {
-    return myCampaigns.find((c) => c.id === selectedCampaignId) || myCampaigns[0] || null;
-  }, [myCampaigns, selectedCampaignId]);
+    return (
+      publishableCampaigns.find((c) => c.id === selectedCampaignId) ||
+      publishableCampaigns[0] ||
+      null
+    );
+  }, [publishableCampaigns, selectedCampaignId]);
+
+  const targetCampaignLpjEval = React.useMemo(
+    () => (targetCampaignForLpj ? evaluateCampaignLpjStatus(targetCampaignForLpj) : null),
+    [targetCampaignForLpj]
+  );
 
   const isSelectedVolunteerOnly = targetCampaignForLpj?.mode === 'relawan';
   const isSelectedFundOnly = targetCampaignForLpj?.mode === 'dana';
@@ -466,13 +535,24 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetCampId = selectedCampaignId || (myCampaigns.length > 0 ? myCampaigns[0].id : '');
+    const targetCampId = selectedCampaignId || (publishableCampaigns.length > 0 ? publishableCampaigns[0].id : '');
     if (!targetCampId) {
-      showToast('Pilih kampanye terlebih dahulu.');
+      showToast('Pilih kampanye aktif terlebih dahulu sebelum mengunggah LPJ.');
       return;
     }
 
-    const currentCampaign = myCampaigns.find(c => c.id === targetCampId);
+    const currentCampaign = publishableCampaigns.find((c) => c.id === targetCampId);
+    if (!currentCampaign) {
+      showToast('Kampanye draft tidak dapat mengunggah LPJ. Terbitkan kampanye terlebih dahulu.');
+      return;
+    }
+
+    const lpjEval = evaluateCampaignLpjStatus(currentCampaign);
+    if (!lpjEval.canUpload) {
+      showToast(lpjEval.lockReason || 'Kampanye belum memenuhi syarat untuk mengunggah LPJ.');
+      return;
+    }
+
     const isVolOnly = currentCampaign?.mode === 'relawan';
 
     // Prioritaskan total kalkulasi dari Rincian Pos Belanja, fallback ke manual lpjAmount jika ada (hanya jika butuh dana)
@@ -534,8 +614,14 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           serverActivityUrls = res.data.data.activity_photo_urls;
         }
       }
+      fetchInitiatorData();
     } catch (err: any) {
       console.warn('Backend API LPJ upload notice:', err);
+      const errMsg = err?.response?.data?.message;
+      if (err?.response?.status === 422 || err?.response?.status === 403 || errMsg) {
+        showToast(errMsg || 'Gagal mengunggah LPJ ke server.');
+        return;
+      }
     } finally {
       setIsSubmittingLpj(false);
     }
@@ -773,6 +859,108 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
         {/* TAB 1: KAMPANYE KELOLAAN SAYA */}
         {activeTab === 'kampanye' && (
           <div className="mt-6 space-y-6">
+            {/* Banner Ringkas Alur Kerja Inisiator (4 Langkah) */}
+            {!isGuideBannerDismissed ? (
+              <div className="bg-gradient-to-br from-blue-50 via-white to-sky-50 border border-blue-200/80 rounded-3xl p-4 sm:p-5 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                      <BookOpen className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                        Alur Kerja Inisiator (4 Langkah)
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Ikuti urutan pengelolaan kampanye, relawan, pencairan dana, hingga publikasi LPJ.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('panduan')}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Lihat Panduan Lengkap</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDismissGuideBanner}
+                      className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Sembunyikan ringkasan panduan"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tutup</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
+                  <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-3 space-y-1">
+                    <div className="font-bold text-blue-700 flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 inline-flex items-center justify-center text-[10px] font-extrabold">1</span>
+                      <span>Buat Kampanye & Misi</span>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">
+                      Pilih 3 mode, simpan sebagai Draft jika perlu, dan isi Misi Pertama untuk mode relawan.
+                    </p>
+                  </div>
+                  <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-3 space-y-1">
+                    <div className="font-bold text-sky-700 flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-700 inline-flex items-center justify-center text-[10px] font-extrabold">2</span>
+                      <span>Seleksi & Presensi QR</span>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">
+                      Setujui pendaftar relawan; presensi QR Hari-H mencatat jam kontribusi & syarat E-Sertifikat.
+                    </p>
+                  </div>
+                  <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-3 space-y-1">
+                    <div className="font-bold text-emerald-700 flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center text-[10px] font-extrabold">3</span>
+                      <span>Ajukan Pencairan Dana</span>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">
+                      Isi rekening & tujuan pencairan. Pencairan lanjutan wajib disertai LPJ pencairan sebelumnya.
+                    </p>
+                  </div>
+                  <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-3 space-y-1">
+                    <div className="font-bold text-amber-700 flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 inline-flex items-center justify-center text-[10px] font-extrabold">4</span>
+                      <span>Wajib Unggah LPJ</span>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">
+                      Terbuka otomatis setelah pencairan dana disetujui atau jadwal misi selesai dilaksanakan.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
+                <span className="text-slate-600 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>Butuh penyegaran alur kerja penggalangan hingga LPJ?</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleShowGuideBanner}
+                    className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl border border-blue-200 transition-colors cursor-pointer"
+                  >
+                    Tampilkan Panduan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('panduan')}
+                    className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    Standar Akuntabilitas
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Daftar Inisiatif Sosial Aktif</h2>
@@ -792,7 +980,10 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {myCampaigns.map((camp) => {
                 const canRequestDisbursement =
-                  camp.user_id != null && String(camp.user_id) === String(currentUser.id);
+                  camp.user_id != null &&
+                  String(camp.user_id) === String(currentUser.id) &&
+                  camp.status !== 'draft';
+                const lpjEval = evaluateCampaignLpjStatus(camp);
                 const percentDana = camp.targetFunds
                   ? Math.min(100, Math.round(((camp.collectedFunds || 0) / camp.targetFunds) * 100))
                   : 0;
@@ -829,29 +1020,37 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                               Mode: {camp.mode.toUpperCase()}
                             </span>
-                            {camp.status === 'draft' ? (
-                              <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300 flex items-center gap-1">
-                                <FileText className="w-3 h-3 text-slate-500" />
-                                Draft
-                              </span>
-                            ) : camp.status === 'closed' || camp.status === 'completed' ? (
-                              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1 shadow-2xs">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                Selesai (Ditutup)
-                              </span>
-                            ) : camp.status === 'rejected' ? (
-                              <span className="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                                Ditolak
-                              </span>
-                            ) : camp.status === 'pending' || camp.status === 'pending_approval' ? (
-                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                Menunggu Moderasi
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                                Aktif Disetujui
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                              {lpjEval.state === 'required' && (
+                                <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded border border-amber-300 flex items-center gap-1 shadow-2xs">
+                                  <AlertCircle className="w-3 h-3 text-amber-600" />
+                                  <span>Wajib LPJ</span>
+                                </span>
+                              )}
+                              {camp.status === 'draft' ? (
+                                <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300 flex items-center gap-1">
+                                  <FileText className="w-3 h-3 text-slate-500" />
+                                  Draft
+                                </span>
+                              ) : camp.status === 'closed' || camp.status === 'completed' ? (
+                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1 shadow-2xs">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  Selesai (Ditutup)
+                                </span>
+                              ) : camp.status === 'rejected' ? (
+                                <span className="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                                  Ditolak
+                                </span>
+                              ) : camp.status === 'pending' || camp.status === 'pending_approval' ? (
+                                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                  Menunggu Moderasi
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                                  Aktif Disetujui
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           <h3 className="text-sm font-bold text-slate-900 line-clamp-1 mb-1">
@@ -915,85 +1114,148 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                     </div>
 
                     {/* Bottom action buttons */}
-                    <div className="bg-slate-50 p-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="text-[11px] text-slate-500 font-medium">
-                        {camp.lpjReports?.length || 0} Bukti LPJ Terbit
-                      </div>
+                    <div className="bg-slate-50 p-3 border-t border-slate-200 flex flex-col gap-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] text-slate-500 font-medium">
+                          {camp.status === 'draft'
+                            ? 'Draft (Belum Diterbitkan)'
+                            : `${camp.lpjReports?.length || 0} Bukti LPJ Terbit`}
+                        </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {/* Tombol Ajukan Pencairan Dana (DIS-01) */}
-                        {(camp.mode === 'dana' || camp.mode === 'keduanya') && canRequestDisbursement && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {/* Tombol Ajukan Pencairan Dana (DIS-01) */}
+                          {(camp.mode === 'dana' || camp.mode === 'keduanya') && canRequestDisbursement && (
+                            <button
+                              type="button"
+                              disabled={lpjEval.disbursementLockedByLpj}
+                              onClick={() => handleOpenDisbursementModal(camp)}
+                              className={`px-2.5 py-1.5 border font-bold rounded-xl transition-colors flex items-center gap-1 shadow-2xs ${
+                                lpjEval.disbursementLockedByLpj
+                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200 cursor-pointer'
+                              }`}
+                              title={
+                                lpjEval.disbursementLockedByLpj
+                                  ? 'Unggah LPJ pencairan sebelumnya terlebih dahulu'
+                                  : 'Ajukan Pencairan Dana (DIS-01)'
+                              }
+                            >
+                              {lpjEval.disbursementLockedByLpj ? (
+                                <Lock className="w-3.5 h-3.5 text-slate-400" />
+                              ) : (
+                                <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                              )}
+                              <span>Ajukan Pencairan</span>
+                            </button>
+                          )}
+
+                          {/* Tombol Kelola Jadwal/Misi */}
                           <button
                             type="button"
-                            onClick={() => handleOpenDisbursementModal(camp)}
-                            className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
-                            title="Ajukan Pencairan Dana (DIS-01)"
+                            onClick={() => handleOpenScheduleModal(camp)}
+                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                            title="Kelola Jadwal & Misi Harian Relawan"
                           >
-                            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Ajukan Pencairan</span>
+                            <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Kelola Jadwal/Misi</span>
                           </button>
-                        )}
 
-                        {/* Tombol Kelola Jadwal/Misi */}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenScheduleModal(camp)}
-                          className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
-                          title="Kelola Jadwal & Misi Harian Relawan"
-                        >
-                          <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Kelola Jadwal/Misi</span>
-                        </button>
+                          {/* Tombol Edit / Terbitkan Kampanye */}
+                          <button
+                            type="button"
+                            onClick={() => onEditCampaign?.(camp)}
+                            className={`px-2.5 py-1.5 border font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs ${
+                              camp.status === 'draft'
+                                ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
+                                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                            }`}
+                            title={camp.status === 'draft' ? 'Edit atau Terbitkan Draft Kampanye' : 'Edit Data Kampanye'}
+                          >
+                            <Pencil className={`w-3.5 h-3.5 ${camp.status === 'draft' ? 'text-white' : 'text-amber-600'}`} />
+                            <span>{camp.status === 'draft' ? 'Edit / Terbitkan' : 'Edit'}</span>
+                          </button>
 
-                        {/* Tombol Edit / Terbitkan Kampanye */}
-                        <button
-                          type="button"
-                          onClick={() => onEditCampaign?.(camp)}
-                          className={`px-2.5 py-1.5 border font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs ${
-                            camp.status === 'draft'
-                              ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
-                              : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-                          }`}
-                          title={camp.status === 'draft' ? 'Edit atau Terbitkan Draft Kampanye' : 'Edit Data Kampanye'}
-                        >
-                          <Pencil className={`w-3.5 h-3.5 ${camp.status === 'draft' ? 'text-white' : 'text-amber-600'}`} />
-                          <span>{camp.status === 'draft' ? 'Edit / Terbitkan' : 'Edit'}</span>
-                        </button>
+                          {/* Tombol Hapus Kampanye */}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCampaign(camp)}
+                            className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                            title="Hapus Kampanye"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Hapus</span>
+                          </button>
 
-                        {/* Tombol Hapus Kampanye */}
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCampaign(camp)}
-                          className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
-                          title="Hapus Kampanye"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                          <span>Hapus</span>
-                        </button>
+                          {/* Kontrol LPJ (disembunyikan sepenuhnya untuk kampanye draft) */}
+                          {camp.status !== 'draft' && (
+                            <>
+                              {lpjEval.state === 'done' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenLpjModal(camp)}
+                                  className="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-slate-500" />
+                                  <span>Pratinjau Publik</span>
+                                </button>
+                              )}
 
-                        {/* Tombol Lihat LPJ */}
-                        <button
-                          type="button"
-                          onClick={() => onOpenLpjModal(camp)}
-                          className="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Lihat LPJ</span>
-                        </button>
-
-                        {/* Tombol Unggah LPJ Baru */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCampaignId(camp.id);
-                            setActiveTab('lpj');
-                          }}
-                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>Unggah LPJ</span>
-                        </button>
+                              <button
+                                type="button"
+                                disabled={!lpjEval.canUpload && lpjEval.state !== 'done'}
+                                onClick={() => {
+                                  if (!lpjEval.canUpload && lpjEval.state !== 'done') return;
+                                  setSelectedCampaignId(camp.id);
+                                  setActiveTab('lpj');
+                                }}
+                                title={
+                                  lpjEval.state === 'locked'
+                                    ? lpjEval.lockReason
+                                    : lpjEval.state === 'done'
+                                    ? 'Lihat atau perbarui dokumen LPJ'
+                                    : 'Unggah LPJ untuk kampanye ini'
+                                }
+                                className={`px-3 py-1.5 font-bold rounded-xl transition-colors flex items-center gap-1 shadow-xs ${
+                                  lpjEval.state === 'locked'
+                                    ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed shadow-none'
+                                    : lpjEval.state === 'done'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                                    : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                                }`}
+                              >
+                                {lpjEval.state === 'locked' ? (
+                                  <Lock className="w-3.5 h-3.5" />
+                                ) : lpjEval.state === 'done' ? (
+                                  <FileCheck2 className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Upload className="w-3.5 h-3.5" />
+                                )}
+                                <span>
+                                  {lpjEval.state === 'done' ? 'Lihat / Perbarui LPJ' : 'Unggah LPJ'}
+                                </span>
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Micro-copy alasan kunci LPJ atau Pencairan Dana */}
+                      {camp.status !== 'draft' && (lpjEval.state === 'locked' || lpjEval.disbursementLockedByLpj) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px]">
+                          {lpjEval.state === 'locked' && (
+                            <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
+                              <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>LPJ Terkunci: {lpjEval.lockReason}</span>
+                            </span>
+                          )}
+                          {lpjEval.disbursementLockedByLpj && (
+                            <span className="inline-flex items-center gap-1.5 text-amber-800 font-semibold">
+                              <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              <span>Pencairan tahap berikutnya terkunci: Unggah LPJ pencairan sebelumnya terlebih dahulu.</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -1052,17 +1314,71 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <select
-                    value={selectedCampaignId}
-                    onChange={(e) => setSelectedCampaignId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:ring-2 focus:ring-blue-500"
-                  >
-                    {myCampaigns.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title} ({c.mode === 'relawan' ? 'Relawan' : c.mode === 'dana' ? 'Dana' : 'Dana & Relawan'})
-                      </option>
-                    ))}
-                  </select>
+
+                  {pendingLpjCount > 0 && (
+                    <div className="mb-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+                      <div className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>Kampanye Wajib Unggah LPJ ({pendingLpjCount}):</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {publishableCampaigns
+                          .filter((c) => evaluateCampaignLpjStatus(c).state === 'required')
+                          .map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setSelectedCampaignId(c.id)}
+                              className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer flex items-center gap-1 ${
+                                selectedCampaignId === c.id
+                                  ? 'bg-amber-600 text-white border-amber-700'
+                                  : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100'
+                              }`}
+                            >
+                              <span>Wajib LPJ:</span>
+                              <span className="truncate max-w-[180px]">{c.title}</span>
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {publishableCampaigns.length === 0 ? (
+                    <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
+                      Belum ada kampanye terbit yang dapat dilaporkan. Kampanye berstatus draft harus diterbitkan terlebih dahulu.
+                    </div>
+                  ) : (
+                    <select
+                      value={selectedCampaignId}
+                      onChange={(e) => setSelectedCampaignId(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:ring-2 focus:ring-blue-500"
+                    >
+                      {publishableCampaigns.map((c) => {
+                        const evalItem = evaluateCampaignLpjStatus(c);
+                        const statusTag =
+                          evalItem.state === 'required'
+                            ? 'Wajib LPJ'
+                            : evalItem.state === 'locked'
+                            ? 'Terkunci'
+                            : 'LPJ Terbit';
+                        return (
+                          <option key={c.id} value={c.id}>
+                            [{statusTag}] {c.title} ({c.mode === 'relawan' ? 'Relawan' : c.mode === 'dana' ? 'Dana' : 'Dana & Relawan'})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+
+                  {targetCampaignLpjEval?.state === 'locked' && (
+                    <div className="mt-2 p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-700 flex items-start gap-2">
+                      <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-bold text-slate-800">Unggah LPJ Belum Dibuka untuk Kampanye Ini</div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">{targetCampaignLpjEval.lockReason}</div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Opsi Jenis Laporan Pertanggungjawaban (LPJ) */}
@@ -1371,10 +1687,30 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2"
+                  disabled={!targetCampaignLpjEval?.canUpload || isSubmittingLpj}
+                  className={`w-full py-3 font-bold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 ${
+                    !targetCampaignLpjEval?.canUpload || isSubmittingLpj
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                  }`}
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{editingLpjId ? 'Simpan Perubahan LPJ' : 'Terbitkan LPJ & Ajukan ke Audit Admin'}</span>
+                  {!targetCampaignLpjEval?.canUpload ? (
+                    <>
+                      <Lock className="w-4 h-4" />
+                      <span>Unggah LPJ Terkunci ({targetCampaignLpjEval?.lockReason || 'Belum Memenuhi Syarat'})</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>
+                        {isSubmittingLpj
+                          ? 'Mengunggah LPJ...'
+                          : editingLpjId
+                          ? 'Simpan Perubahan LPJ'
+                          : 'Terbitkan LPJ & Ajukan ke Audit Admin'}
+                      </span>
+                    </>
+                  )}
                 </button>
               </form>
             </div>
@@ -1794,29 +2130,171 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           </div>
         )}
 
-        {/* TAB 4: STANDAR AKUNTABILITAS */}
+        {/* TAB 4: PANDUAN TATA CARA INISIATOR 4 TAHAP & STANDAR AKUNTABILITAS */}
         {activeTab === 'panduan' && (
-          <div className="mt-6 max-w-3xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4 text-xs text-slate-700 leading-relaxed">
-            <h2 className="text-base font-bold text-slate-900">
-              Standar Transparansi Inisiator ActGiving
-            </h2>
-            <p>
-              Sebagai inisiator yang disahkan oleh platform ActGiving, setiap penarikan dan penyaluran dana wajib tunduk pada standar akuntabilitas publik berikut:
-            </p>
-            <ul className="list-disc pl-5 space-y-2 text-slate-600">
-              <li>
-                <strong>Faktur & Kuitansi Asli:</strong> Setiap pengeluaran di atas Rp 100.000 wajib menyertakan bukti struk / nota belanja resmi toko bersangkutan.
-              </li>
-              <li>
-                <strong>Dokumentasi Lapangan:</strong> Foto serah terima wajib menampilkan penerima manfaat dengan tetap menjaga martabat kemanusiaan.
-              </li>
-              <li>
-                <strong>Pemberitahuan Otomatis ke Donatur:</strong> Begitu Anda menerbitkan LPJ, notifikasi email otomatis dikirimkan ke seluruh donatur kampanye tersebut secara transparan.
-              </li>
-              <li>
-                <strong>Audit Berkala Admin:</strong> Tim auditor platform berhak meminta klarifikasi rekening koran jika ditemukan anomali pembelanjaan.
-              </li>
-            </ul>
+          <div className="mt-6 space-y-6">
+            {/* Panduan Tata Cara Inisiator 4 Tahap */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Panduan Operasional Inisiator</span>
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Tata Cara Pengelolaan Kampanye ActGiving (4 Tahap)
+                  </h2>
+                  <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
+                    Ikuti urutan alur kerja berikut mulai dari pembuatan kampanye, manajemen relawan, pencairan dana bertahap, hingga pelaporan LPJ transparan ke publik.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('kampanye')}
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Kembali ke Kampanye Saya</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                {/* Tahap 1 */}
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center shadow-xs">
+                        1
+                      </span>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">Tahap 1</span>
+                        <h3 className="text-sm font-bold text-slate-900">Buat Kampanye & Jadwal Misi Awal</h3>
+                      </div>
+                    </div>
+                    <PlusCircle className="w-5 h-5 text-blue-600 shrink-0" />
+                  </div>
+                  <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                    <li>
+                      Pilih 1 dari 3 mode kampanye: <strong>Hanya Butuh Dana</strong>, <strong>Hanya Butuh Relawan</strong>, atau <strong>Dana & Relawan</strong>.
+                    </li>
+                    <li>
+                      Gunakan <strong>Simpan sebagai Draft</strong> jika informasi belum lengkap, atau pilih <strong>Simpan & Terbitkan</strong> untuk ditinjau Admin.
+                    </li>
+                    <li>
+                      Khusus mode <strong>Butuh Relawan</strong> dan <strong>Dana & Relawan</strong>, Anda wajib mengisi <strong>Jadwal & Misi Pertama</strong> (judul, tanggal, jam mulai-selesai, dan rincian SOP relawan).
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Tahap 2 */}
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-xl bg-sky-600 text-white font-extrabold flex items-center justify-center shadow-xs">
+                        2
+                      </span>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700 block">Tahap 2</span>
+                        <h3 className="text-sm font-bold text-slate-900">Seleksi & Presensi Relawan</h3>
+                      </div>
+                    </div>
+                    <QrCode className="w-5 h-5 text-sky-600 shrink-0" />
+                  </div>
+                  <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                    <li>
+                      Pantau lencana notifikasi pada menu <strong>Pendaftar Relawan</strong> di sidebar kiri saat relawan baru mendaftar.
+                    </li>
+                    <li>
+                      Tinjau profil & keahlian, lalu klik <strong>Setujui</strong> agar relawan terdaftar sebagai personel resmi kegiatan.
+                    </li>
+                    <li>
+                      Pada <strong>Hari-H misi</strong>, relawan melakukan <strong>Presensi QR / Check-in</strong> per jadwal misi untuk mencatat jam kontribusi dan membuka penerbitan <strong>E-Sertifikat Digital</strong> setelah misi selesai.
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Tahap 3 */}
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-extrabold flex items-center justify-center shadow-xs">
+                        3
+                      </span>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">Tahap 3</span>
+                        <h3 className="text-sm font-bold text-slate-900">Pengajuan Pencairan Dana</h3>
+                      </div>
+                    </div>
+                    <DollarSign className="w-5 h-5 text-emerald-600 shrink-0" />
+                  </div>
+                  <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                    <li>
+                      Tersedia untuk kampanye aktif mode <strong>Dana</strong> atau <strong>Dana & Relawan</strong> melalui tombol <strong>Ajukan Pencairan</strong>.
+                    </li>
+                    <li>
+                      Lengkapi nominal pencairan sesuai saldo tersedia, nama bank, nomor rekening tujuan, pemilik rekening, dan alasan penggunaan dana.
+                    </li>
+                    <li>
+                      <strong>Kunci Pencairan Bertahap:</strong> Jika pencairan sebelumnya sudah disetujui/dicairkan Admin, Anda wajib mengunggah <strong>LPJ</strong> terlebih dahulu sebelum dapat mengajukan pencairan tahap berikutnya.
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Tahap 4 */}
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shadow-xs">
+                        4
+                      </span>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">Tahap 4</span>
+                        <h3 className="text-sm font-bold text-slate-900">Wajib Unggah LPJ & Transparansi Publik</h3>
+                      </div>
+                    </div>
+                    <FileCheck2 className="w-5 h-5 text-amber-600 shrink-0" />
+                  </div>
+                  <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                    <li>
+                      Tombol <strong>Unggah LPJ</strong> terbuka otomatis & ditandai <strong>Wajib LPJ</strong> setelah pencairan dana disetujui (mode Dana) atau jadwal misi selesai (mode Relawan).
+                    </li>
+                    <li>
+                      Sertakan foto dokumentasi lapangan, narasi kegiatan, penerima manfaat, serta rincian pos belanja (jika ada dana).
+                    </li>
+                    <li>
+                      LPJ yang lolos verifikasi Admin tampil otomatis pada halaman detail kampanye publik sebagai jaminan akuntabilitas kepada donatur dan relawan.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Standar Transparansi Inisiator */}
+            <div className="max-w-4xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4 text-xs text-slate-700 leading-relaxed">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0" />
+                <h2 className="text-base font-bold text-slate-900">
+                  Standar Transparansi & Audit Inisiator ActGiving
+                </h2>
+              </div>
+              <p>
+                Sebagai inisiator yang disahkan oleh platform ActGiving, setiap penarikan dana, pengelolaan relawan, dan publikasi LPJ wajib tunduk pada standar akuntabilitas publik berikut:
+              </p>
+              <ul className="list-disc pl-5 space-y-2 text-slate-600">
+                <li>
+                  <strong>Faktur & Kuitansi Asli:</strong> Setiap pengeluaran di atas Rp 100.000 wajib menyertakan bukti struk / nota belanja resmi toko bersangkutan.
+                </li>
+                <li>
+                  <strong>Dokumentasi Lapangan:</strong> Foto serah terima dan dokumentasi aksi relawan wajib menampilkan bukti nyata di lapangan dengan menjaga martabat kemanusiaan.
+                </li>
+                <li>
+                  <strong>Pemberitahuan Otomatis ke Donatur:</strong> Begitu Anda menerbitkan LPJ terverifikasi, informasi realisasi dapat dipantau langsung oleh seluruh donatur dan publik.
+                </li>
+                <li>
+                  <strong>Audit Berkala Admin:</strong> Tim auditor platform berhak meminta klarifikasi mutasi rekening atau bukti lapangan jika ditemukan anomali pembelanjaan.
+                </li>
+              </ul>
+            </div>
           </div>
         )}
 

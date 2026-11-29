@@ -163,6 +163,9 @@ export interface Campaign {
   taskCriteria?: string[];
   // LPJ
   lpjReports?: LpjItem[];
+  canUploadLpj?: boolean;
+  lpjRequired?: boolean;
+  lpjLockReason?: string | null;
   // Jadwal & Misi Harian
   schedules?: CampaignSchedule[];
   // Pencairan Dana (Disbursements)

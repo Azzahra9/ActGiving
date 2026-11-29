@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignSchedule;
 use App\Models\Category;
+use App\Models\Disbursement;
 use App\Models\LpjReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +41,17 @@ class LPJUploadTest extends TestCase
             'location' => 'Jakarta',
             'status' => 'active',
             'campaign_mode' => 'fund_only',
+        ]);
+
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $user->id,
+            'amount' => 500000,
+            'bank_name' => 'BCA',
+            'bank_account' => '1234567890',
+            'account_number' => '1234567890',
+            'account_name' => 'Inisiator LPJ',
+            'status' => 'approved',
         ]);
 
         // Buat fake image file
@@ -96,6 +109,17 @@ class LPJUploadTest extends TestCase
             'location' => 'Bandung',
             'status' => 'active',
             'campaign_mode' => 'both',
+        ]);
+
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $user->id,
+            'amount' => 1000000,
+            'bank_name' => 'BCA',
+            'bank_account' => '1234567890',
+            'account_number' => '1234567890',
+            'account_name' => 'Inisiator Multi LPJ',
+            'status' => 'approved',
         ]);
 
         $file1 = UploadedFile::fake()->image('foto_aksi_1.jpg', 600, 600)->size(500);
@@ -308,6 +332,17 @@ class LPJUploadTest extends TestCase
             'campaign_mode' => 'fund_only',
         ]);
 
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $initiator->id,
+            'amount' => 2500000,
+            'bank_name' => 'Mandiri',
+            'bank_account' => '9876543210',
+            'account_number' => '9876543210',
+            'account_name' => 'Inisiator Final',
+            'status' => 'approved',
+        ]);
+
         $file = UploadedFile::fake()->image('bukti_akhir.jpg', 600, 600)->size(500);
 
         // 1. Inisiator upload LPJ Akhir (is_final = true)
@@ -377,6 +412,17 @@ class LPJUploadTest extends TestCase
             'campaign_mode' => 'fund_only',
         ]);
 
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $initiator->id,
+            'amount' => 2500000,
+            'bank_name' => 'BRI',
+            'bank_account' => '1122334455',
+            'account_number' => '1122334455',
+            'account_name' => 'Inisiator Progress',
+            'status' => 'approved',
+        ]);
+
         $file = UploadedFile::fake()->image('bukti_tahap1.jpg', 600, 600)->size(500);
 
         // Upload LPJ Progress / Berkala (is_final = false)
@@ -428,6 +474,17 @@ class LPJUploadTest extends TestCase
             'location' => 'Bandung',
             'status' => 'active',
             'campaign_mode' => 'fund_only',
+        ]);
+
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $initiator->id,
+            'amount' => 4500000,
+            'bank_name' => 'BNI',
+            'bank_account' => '5566778899',
+            'account_number' => '5566778899',
+            'account_name' => 'Inisiator Realisasi',
+            'status' => 'approved',
         ]);
 
         $file1 = UploadedFile::fake()->image('foto_kegiatan_1.jpg', 600, 600)->size(500);
@@ -484,6 +541,15 @@ class LPJUploadTest extends TestCase
             'campaign_mode' => 'volunteer_only',
         ]);
 
+        CampaignSchedule::create([
+            'campaign_id' => $campaign->id,
+            'event_date' => now('Asia/Jakarta')->subDay()->format('Y-m-d'),
+            'start_time' => '08:00',
+            'end_time' => '16:00',
+            'title' => 'Aksi Bersih Pantai Selesai',
+            'description_tasks' => 'Membersihkan pesisir pantai',
+        ]);
+
         $photo = UploadedFile::fake()->image('dokumentasi_relawan.jpg', 600, 600)->size(500);
 
         $response = $this->actingAs($initiator, 'sanctum')->postJson("/api/campaigns/{$campaign->id}/lpj", [
@@ -533,6 +599,17 @@ class LPJUploadTest extends TestCase
             'location' => 'Semarang',
             'status' => 'active',
             'campaign_mode' => 'both',
+        ]);
+
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $initiator->id,
+            'amount' => 7500000,
+            'bank_name' => 'BCA',
+            'bank_account' => '7788990011',
+            'account_number' => '7788990011',
+            'account_name' => 'Inisiator Gabungan',
+            'status' => 'approved',
         ]);
 
         $photo = UploadedFile::fake()->image('dapur_umum.jpg', 600, 600)->size(500);

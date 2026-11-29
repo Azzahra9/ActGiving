@@ -49,6 +49,24 @@ class DisbursementController extends Controller
             ], 422);
         }
 
+        if ($campaign->status === 'draft') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye masih berstatus draft. Terbitkan kampanye terlebih dahulu sebelum mengajukan pencairan dana.',
+            ], 422);
+        }
+
+        $hasApprovedDisbursement = Disbursement::where('campaign_id', $campaign->id)
+            ->whereIn('status', ['approved', 'disbursed'])
+            ->exists();
+
+        if ($hasApprovedDisbursement && ! $campaign->lpjReports()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Harap unggah LPJ dari pencairan dana sebelumnya sebelum mengajukan pencairan tahap berikutnya.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'amount' => 'required|numeric|min:10000',
             'bank_name' => 'required|string|max:100',
