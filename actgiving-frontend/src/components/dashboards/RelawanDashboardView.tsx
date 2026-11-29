@@ -3,7 +3,7 @@ import {
   RefreshCw, HeartHandshake, Calendar, Clock, MapPin, MessageSquare, Award, 
   CheckCircle2, ExternalLink, Compass, QrCode, ShieldCheck, 
   Users, AlertCircle, ArrowLeft, Download, Eye, Sparkles, Check, Phone,
-  Plus, X, Loader2, Save
+  Plus, X, Loader2, Save, Pencil
 } from 'lucide-react';
 import { Campaign, CampaignSchedule, UserProfile } from '../../types';
 import api from '../../lib/axios';
@@ -54,6 +54,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const [failedCampImgMap, setFailedCampImgMap] = useState<Record<string, boolean>>({});
 
   // State form Keahlian & Kontak Darurat (Data Kesiapan Operasional Relawan)
+  const [isEditing, setIsEditing] = useState<boolean>(false);
   const [profileName, setProfileName] = useState<string>(activeUser.name || '');
   const [profilePhone, setProfilePhone] = useState<string>(activeUser.phone || '');
   const [profileCity, setProfileCity] = useState<string>(activeUser.city || '');
@@ -70,6 +71,11 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     setProfileCity(activeUser.city || '');
     setSelectedSkills(Array.isArray(activeUser.skills) ? activeUser.skills : []);
   }, [activeUser.id, activeUser.name, activeUser.phone, activeUser.city, activeUser.skills]);
+
+  useEffect(() => {
+    setIsEditing(false);
+    setProfileFeedback(null);
+  }, [activeUser.id]);
 
   const [registeredCampaigns, setRegisteredCampaigns] = useState<Campaign[]>([]);
   const [acceptedCampaigns, setAcceptedCampaigns] = useState<Campaign[]>([]);
@@ -265,8 +271,30 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     );
   };
 
+  const handleStartEdit = () => {
+    setProfileName(activeUser.name || '');
+    setProfilePhone(activeUser.phone || '');
+    setProfileCity(activeUser.city || '');
+    setSelectedSkills(Array.isArray(activeUser.skills) ? activeUser.skills : []);
+    setCustomSkillInput('');
+    setProfileFeedback(null);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setProfileName(activeUser.name || '');
+    setProfilePhone(activeUser.phone || '');
+    setProfileCity(activeUser.city || '');
+    setSelectedSkills(Array.isArray(activeUser.skills) ? activeUser.skills : []);
+    setCustomSkillInput('');
+    setProfileFeedback(null);
+    setIsEditing(false);
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isEditing) return;
+
     const trimmedName = profileName.trim();
     if (!trimmedName) {
       const msg = 'Nama lengkap tidak boleh kosong.';
@@ -288,6 +316,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
       const successMsg = 'Data kesiapan operasional & keahlian berhasil disimpan.';
       setProfileFeedback({ type: 'success', message: successMsg });
       showToast(successMsg, 'success');
+      setCustomSkillInput('');
+      setIsEditing(false);
     } catch (err: any) {
       const validationErrors = err?.response?.data?.errors;
       const firstValidationMsg = validationErrors
@@ -1031,13 +1061,25 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
             onSubmit={handleSaveProfile}
             className="mt-6 max-w-3xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6"
           >
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                Data Kesiapan Operasional Relawan Lapangan
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Data ini digunakan oleh inisiator kegiatan untuk memetakan penugasan dan keselamatan kerja Anda di lapangan.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Data Kesiapan Operasional Relawan Lapangan
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Data ini digunakan oleh inisiator kegiatan untuk memetakan penugasan dan keselamatan kerja Anda di lapangan.
+                </p>
+              </div>
+              {!isEditing && (
+                <button
+                  type="button"
+                  onClick={handleStartEdit}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-colors cursor-pointer shrink-0 self-start"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit Data</span>
+                </button>
+              )}
             </div>
 
             {profileFeedback && (
@@ -1066,13 +1108,19 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                   id="relawan-name"
                   type="text"
                   required
+                  readOnly={!isEditing}
+                  disabled={!isEditing}
                   value={profileName}
                   onChange={(e) => {
                     setProfileName(e.target.value);
                     setProfileFeedback(null);
                   }}
-                  placeholder="Masukkan nama lengkap Anda"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-slate-900 font-medium transition-all"
+                  placeholder={isEditing ? 'Masukkan nama lengkap Anda' : 'Belum diisi'}
+                  className={`w-full px-3 py-2 rounded-xl font-medium transition-all ${
+                    isEditing
+                      ? 'bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900'
+                      : 'bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed'
+                  }`}
                 />
               </div>
 
@@ -1084,6 +1132,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                   id="relawan-email"
                   type="text"
                   readOnly
+                  disabled
                   value={activeUser.email}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-500 font-medium cursor-not-allowed"
                 />
@@ -1096,13 +1145,19 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                 <input
                   id="relawan-phone"
                   type="tel"
+                  readOnly={!isEditing}
+                  disabled={!isEditing}
                   value={profilePhone}
                   onChange={(e) => {
                     setProfilePhone(e.target.value);
                     setProfileFeedback(null);
                   }}
-                  placeholder="Contoh: +62 812-3456-7890"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-slate-900 font-medium transition-all"
+                  placeholder={isEditing ? 'Contoh: +62 812-3456-7890' : 'Belum diisi'}
+                  className={`w-full px-3 py-2 rounded-xl font-medium transition-all ${
+                    isEditing
+                      ? 'bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900'
+                      : 'bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed'
+                  }`}
                 />
               </div>
 
@@ -1113,13 +1168,19 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                 <input
                   id="relawan-city"
                   type="text"
+                  readOnly={!isEditing}
+                  disabled={!isEditing}
                   value={profileCity}
                   onChange={(e) => {
                     setProfileCity(e.target.value);
                     setProfileFeedback(null);
                   }}
-                  placeholder="Contoh: Jakarta Selatan"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-slate-900 font-medium transition-all"
+                  placeholder={isEditing ? 'Contoh: Jakarta Selatan' : 'Belum diisi'}
+                  className={`w-full px-3 py-2 rounded-xl font-medium transition-all ${
+                    isEditing
+                      ? 'bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900'
+                      : 'bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed'
+                  }`}
                 />
               </div>
             </div>
@@ -1129,114 +1190,150 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                 <h3 className="text-xs font-bold text-slate-800">
                   Keahlian Khusus & Sertifikasi yang Dimiliki:
                 </h3>
-                <span className="text-[11px] font-medium text-slate-500">
-                  {selectedSkills.length} keahlian dipilih
-                </span>
+                {isEditing && (
+                  <span className="text-[11px] font-medium text-slate-500">
+                    {selectedSkills.length} keahlian dipilih
+                  </span>
+                )}
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {STANDARD_VOLUNTEER_SKILLS.map((skill) => {
-                  const isSelected = selectedSkills.some(
-                    (item) => item.toLowerCase() === skill.toLowerCase()
-                  );
-                  return (
-                    <button
-                      key={skill}
-                      type="button"
-                      onClick={() => handleToggleSkill(skill)}
-                      aria-pressed={isSelected}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                          : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:bg-blue-50/40'
-                      }`}
-                    >
-                      {isSelected ? (
-                        <Check className="w-3.5 h-3.5 text-white shrink-0" />
-                      ) : (
-                        <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      )}
-                      <span>{skill}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {customSkills.length > 0 && (
-                <div className="pt-1 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Keahlian Tambahan Anda:
-                  </p>
+              {!isEditing ? (
+                selectedSkills.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
-                    {customSkills.map((skill) => (
+                    {selectedSkills.map((skill) => (
                       <span
                         key={skill}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold"
                       >
                         <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span>{skill}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSkill(skill)}
-                          aria-label={`Hapus keahlian ${skill}`}
-                          className="ml-0.5 p-0.5 rounded-full hover:bg-blue-200/70 text-blue-700 transition-colors cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
                       </span>
                     ))}
                   </div>
-                </div>
-              )}
-
-              <div className="pt-2 flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={customSkillInput}
-                  onChange={(e) => setCustomSkillInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddCustomSkill();
-                    }
-                  }}
-                  placeholder="+ Tambah Keahlian Lainnya (contoh: Evakuasi Air, Medis Lapangan)"
-                  className="flex-1 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-xs text-slate-900 font-medium transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCustomSkill}
-                  disabled={!customSkillInput.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Keahlian Lainnya</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="border-t border-slate-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-[11px] text-slate-500">
-                Pastikan nomor WhatsApp aktif agar inisiator dapat menghubungi Anda saat penugasan darurat.
-              </p>
-              <button
-                type="submit"
-                disabled={isSavingProfile}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
-              >
-                {isSavingProfile ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Menyimpan...</span>
-                  </>
                 ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    <span>Simpan Perubahan</span>
-                  </>
-                )}
-              </button>
+                  <p className="text-xs text-slate-500 italic bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5">
+                    Belum ada keahlian yang ditambahkan. Klik &ldquo;Edit Data&rdquo; untuk memilih atau menambahkan keahlian Anda.
+                  </p>
+                )
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {STANDARD_VOLUNTEER_SKILLS.map((skill) => {
+                      const isSelected = selectedSkills.some(
+                        (item) => item.toLowerCase() === skill.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={skill}
+                          type="button"
+                          onClick={() => handleToggleSkill(skill)}
+                          aria-pressed={isSelected}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:bg-blue-50/40'
+                          }`}
+                        >
+                          {isSelected ? (
+                            <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          )}
+                          <span>{skill}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {customSkills.length > 0 && (
+                    <div className="pt-1 space-y-1.5">
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        Keahlian Tambahan Anda:
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {customSkills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold"
+                          >
+                            <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>{skill}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSkill(skill)}
+                              aria-label={`Hapus keahlian ${skill}`}
+                              className="ml-0.5 p-0.5 rounded-full hover:bg-blue-200/70 text-blue-700 transition-colors cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-2 flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={customSkillInput}
+                      onChange={(e) => setCustomSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomSkill();
+                        }
+                      }}
+                      placeholder="+ Tambah Keahlian Lainnya (contoh: Evakuasi Air, Medis Lapangan)"
+                      className="flex-1 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-xs text-slate-900 font-medium transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomSkill}
+                      disabled={!customSkillInput.trim()}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah Keahlian Lainnya</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
+
+            {isEditing && (
+              <div className="border-t border-slate-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-[11px] text-slate-500">
+                  Pastikan nomor WhatsApp aktif agar inisiator dapat menghubungi Anda saat penugasan darurat.
+                </p>
+                <div className="flex items-center justify-end gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    disabled={isSavingProfile}
+                    className="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingProfile}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {isSavingProfile ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Menyimpan...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4" />
+                        <span>Simpan Perubahan</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="border-t border-slate-100 pt-4 bg-blue-50/50 rounded-2xl p-4 border border-blue-200 flex items-center justify-between">
               <div className="flex items-center gap-3">
