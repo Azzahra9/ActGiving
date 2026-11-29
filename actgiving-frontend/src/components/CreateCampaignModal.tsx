@@ -545,13 +545,13 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
   return (
     <div 
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleResetAndClose();
       }}
     >
       <div 
         className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden relative flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         
         {/* Header - Selalu Tampil (Sticky) & Tombol Keluar (X) */}
@@ -641,7 +641,16 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 overflow-hidden min-h-0">
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.target as HTMLElement)?.tagName === 'INPUT') {
+                e.preventDefault();
+              }
+            }}
+            className="flex flex-col flex-1 overflow-hidden min-h-0"
+          >
             {/* Scrollable Form Fields */}
             <div ref={formBodyRef} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
               
@@ -901,12 +910,18 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                 <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2">
                   <span className="font-bold text-amber-900 block">Atribut Penggalangan Dana:</span>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Target Nominal Dana (Rp)</label>
+                    <label htmlFor="campaign-target-funds" className="block font-semibold text-slate-700 mb-1">
+                      Target Nominal Dana (Rp)
+                    </label>
                     <input
+                      id="campaign-target-funds"
                       type="number"
+                      min={0}
                       step={1000000}
+                      inputMode="numeric"
                       value={targetFundsStr}
                       onChange={(e) => setTargetFundsStr(e.target.value)}
+                      onWheel={(e) => e.currentTarget.blur()}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden font-bold text-slate-900 transition-colors"
                     />
                   </div>
