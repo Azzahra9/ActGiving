@@ -419,7 +419,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <PlusCircle className="w-4 h-4 shrink-0" />
                 {(!isCollapsedDesktop || isOpenMobile) && (
-                  <span className="truncate">+ Buka Galang Aksi</span>
+                  <span className="truncate">Buka Galang Aksi</span>
                 )}
               </button>
 

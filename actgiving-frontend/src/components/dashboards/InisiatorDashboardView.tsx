@@ -991,7 +991,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                           className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
                         >
                           <Upload className="w-3.5 h-3.5" />
-                          <span>+ LPJ</span>
+                          <span>Unggah LPJ</span>
                         </button>
                       </div>
                     </div>
