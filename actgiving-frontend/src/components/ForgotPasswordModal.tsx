@@ -152,7 +152,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                 Tautan dan token reset kata sandi telah dikirim ke <strong className="text-slate-800">{email}</strong>.
               </p>
               <p className="text-[11px] text-slate-400">
-                (Pada mode lokal/UAT, periksa log di <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-600">storage/logs/laravel.log</code>)
+                Silakan periksa kotak masuk atau folder spam pada email Anda.
               </p>
             </div>
 

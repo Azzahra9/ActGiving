@@ -92,7 +92,7 @@ export default function App() {
       setCompletedPrograms(dynamicCompleted);
     } catch (err: any) {
       console.warn('Gagal memuat kampanye dari backend API:', err);
-      setCampaignError('Tidak dapat terhubung ke REST API Laravel (http://127.0.0.1:8000/api). Pastikan server backend Anda sedang aktif.');
+      setCampaignError('Tidak dapat terhubung ke server ActGiving saat ini. Silakan coba muat ulang beberapa saat lagi.');
       setCampaigns([]);
       setTotalDonationRp(0);
       setTotalVolunteers(0);

@@ -45,7 +45,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [city, setCity] = useState('Bandung');
+  const [city, setCity] = useState('');
   const [selectedRoleType, setSelectedRoleType] = useState<'relawan' | 'inisiator'>(initialRole);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -365,7 +365,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Memproses ke Laravel Sanctum...</span>
+                      <span>Memproses...</span>
                     </>
                   ) : (
                     <span>{tab === 'register' ? 'Daftar Akun Dual-Role' : 'Masuk Akun'}</span>
@@ -384,7 +384,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {notificationMsg || 'Autentikasi Berhasil!'}
             </h3>
             <p className="text-xs text-slate-600">
-              Sesi Anda telah aktif dan terhubung langsung ke REST API Laravel Backend.
+              Akun Anda sudah aktif dan siap digunakan di ActGiving.
             </p>
             <button
               onClick={handleClose}

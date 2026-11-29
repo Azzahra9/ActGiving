@@ -171,7 +171,7 @@ export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
               Gagal Memuat Kampanye
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed mb-6">
-              {error || 'Tidak dapat terhubung ke REST API Laravel (http://127.0.0.1:8000/api). Pastikan server backend Anda sedang aktif.'}
+              {error || 'Tidak dapat terhubung ke server ActGiving saat ini. Silakan coba muat ulang beberapa saat lagi.'}
             </p>
             {onRetry && (
               <button

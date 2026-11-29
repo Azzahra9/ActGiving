@@ -545,7 +545,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Menghubungi Gateway Laravel...</span>
+                    <span>Memproses Pembayaran...</span>
                   </>
                 ) : (
                   <>
@@ -555,7 +555,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
                 )}
               </button>
               <p className="text-[11px] text-center text-slate-400 mt-2">
-                Tidak perlu membuat akun. Transaksi donasi terhubung langsung dengan backend REST API Laravel.
+                Tidak perlu membuat akun. Transaksi donasi Anda diproses secara aman dan transparan.
               </p>
             </div>
 

@@ -434,7 +434,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
       } else if (err.message) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage('Gagal menyimpan kampanye ke database. Silakan periksa kembali isian form Anda.');
+        setErrorMessage('Gagal menyimpan kampanye. Silakan periksa kembali isian formulir Anda.');
       }
     } finally {
       setIsSubmitting(false);
@@ -458,7 +458,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
               <PlusCircle className="w-3.5 h-3.5 text-blue-600" />
-              <span>{campaignToEdit ? 'Perbarui Data Kampanye (REST API)' : 'Inisiasi Kampanye Aksi (REST API)'}</span>
+              <span>{campaignToEdit ? 'Perbarui Data Kampanye' : 'Inisiasi Kampanye Aksi'}</span>
             </div>
             <h3 className="text-base font-bold text-slate-900">
               {campaignToEdit ? 'Edit Inisiasi Kampanye Aksi' : 'Buka Galang Aksi Sosial Baru'}
@@ -719,7 +719,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                       />
                       {categoriesList.length === 0 && (
                         <p className="text-[10px] text-slate-500 mt-1">
-                          Belum ada kategori di database. Kategori baru akan otomatis dibuat.
+                          Belum ada kategori tersedia. Kategori baru akan otomatis dibuat.
                         </p>
                       )}
                     </div>

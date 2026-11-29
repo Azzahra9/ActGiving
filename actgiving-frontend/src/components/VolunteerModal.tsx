@@ -93,11 +93,14 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
       const res = await api.post(`/campaigns/${campaign.id}/volunteer-register`, payload);
       const data = res.data?.data;
 
-      // Auto-Login: simpan Sanctum token & set global profile ke role 'relawan'
+      // Simpan sesi relawan & sinkronkan nomor WhatsApp yang diinput
       if (data?.token && data?.user) {
         setAuthToken(data.token);
         localStorage.setItem('actgiving_preferred_role', 'relawan');
         const newProfile = mapBackendUserToProfile(data.user, 'relawan');
+        if (!newProfile.phone && whatsapp.trim()) {
+          newProfile.phone = whatsapp.trim();
+        }
         setUser(newProfile);
       }
 
@@ -192,7 +195,7 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
                   <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                   <div className="text-xs text-blue-900 leading-relaxed">
                     <span className="font-semibold block text-blue-950">Pembuatan Akun Relawan Otomatis</span>
-                    Formulir ini sekaligus mendaftarkan akun relawan resmi Anda di ActGiving. Anda akan langsung otomatis masuk (auto-login) ke Dashboard Relawan setelah formulir terkirim.
+                    Formulir ini sekaligus mendaftarkan akun relawan resmi Anda di ActGiving. Anda akan langsung masuk ke Dashboard Relawan setelah formulir terkirim.
                   </div>
                 </div>
               ) : (
@@ -364,7 +367,7 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-                Halo <strong className="text-slate-800">{fullName || currentUser?.name || 'Kawan Relawan'}</strong>! Akun Anda telah aktif dengan email <strong className="text-slate-800">{email || currentUser?.email}</strong> dan telah otomatis masuk (auto-login). Lamaran Anda telah terhubung ke misi <strong className="text-slate-800">{campaign.title}</strong>.
+                Halo <strong className="text-slate-800">{fullName || currentUser?.name || 'Kawan Relawan'}</strong>! Akun Anda telah aktif dengan email <strong className="text-slate-800">{email || currentUser?.email}</strong>. Lamaran Anda telah terhubung ke misi <strong className="text-slate-800">{campaign.title}</strong>.
               </p>
 
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-600 text-left space-y-2">
@@ -373,8 +376,8 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
                   <span>Status & Langkah Selanjutnya:</span>
                 </div>
                 <div className="pl-5 space-y-1 text-slate-600 list-disc">
-                  <div>• Akun Anda telah tersimpan di PostgreSQL dan token sesi aktif.</div>
-                  <div>• Undangan grup koordinasi panitia akan dikirimkan ke WhatsApp ({whatsapp || currentUser?.phone}).</div>
+                  <div>• Pendaftaran Anda telah berhasil dikonfirmasi dan akun Anda sudah aktif.</div>
+                  <div>• Undangan grup koordinasi panitia akan dikirimkan ke WhatsApp ({whatsapp.trim() || currentUser?.phone || 'nomor WhatsApp terdaftar'}).</div>
                   <div>• Anda dapat melihat riwayat misi dan kartu relawan di Dashboard Relawan.</div>
                 </div>
               </div>
