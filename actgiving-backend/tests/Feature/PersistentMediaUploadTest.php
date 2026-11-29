@@ -41,6 +41,11 @@ class PersistentMediaUploadTest extends TestCase
             'target_volunteers' => 5,
             'location' => 'Bandung',
             'image' => $image,
+            'first_mission_title' => 'Distribusi Perlengkapan Sekolah',
+            'first_mission_date' => '2026-12-15',
+            'first_mission_start_time' => '09:00',
+            'first_mission_end_time' => '14:00',
+            'first_mission_description' => 'Pengepakan dan distribusi paket sekolah ke SDN 01.',
         ], [
             'Accept' => 'application/json',
         ]);

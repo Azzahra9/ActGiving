@@ -8,6 +8,25 @@ export interface CampaignQueryParams {
   page?: number;
 }
 
+export interface CreateCampaignPayload {
+  category_id?: number | string;
+  category_name?: string;
+  title: string;
+  description: string;
+  campaign_mode: 'fund_only' | 'volunteer_only' | 'both';
+  target_amount: number;
+  target_volunteers: number;
+  location: string;
+  activity_date?: string;
+  image?: File | null;
+  image_url?: string | null;
+  first_mission_title?: string;
+  first_mission_date?: string;
+  first_mission_start_time?: string;
+  first_mission_end_time?: string;
+  first_mission_description?: string;
+}
+
 // URL root backend (tanpa /api)
 const BACKEND_ROOT = API_BASE_URL.replace(/\/api\/?$/, '');
 
@@ -243,6 +262,56 @@ export const campaignService = {
       throw new Error('Data kampanye tidak ditemukan.');
     }
     return mapBackendCampaignToFrontend(campaignData);
+  },
+
+  /**
+   * Membuat kampanye baru (mendukung FormData multipart termasuk atribut misi pertama)
+   * Endpoint: POST /api/campaigns
+   */
+  async createCampaign(payload: FormData | CreateCampaignPayload): Promise<any> {
+    let body: FormData;
+
+    if (payload instanceof FormData) {
+      body = payload;
+    } else {
+      body = new FormData();
+      if (payload.category_id != null) body.append('category_id', String(payload.category_id));
+      if (payload.category_name) body.append('category_name', payload.category_name);
+      body.append('title', payload.title);
+      body.append('description', payload.description);
+      body.append('campaign_mode', payload.campaign_mode);
+      body.append('target_amount', String(payload.target_amount));
+      body.append('target_volunteers', String(payload.target_volunteers));
+      body.append('location', payload.location);
+      if (payload.activity_date) body.append('activity_date', payload.activity_date);
+      if (payload.image) body.append('image', payload.image);
+      if (payload.image_url) body.append('image_url', payload.image_url);
+
+      if (payload.campaign_mode !== 'fund_only') {
+        if (payload.first_mission_title) {
+          body.append('first_mission_title', payload.first_mission_title);
+        }
+        if (payload.first_mission_date) {
+          body.append('first_mission_date', payload.first_mission_date);
+        }
+        if (payload.first_mission_start_time) {
+          body.append('first_mission_start_time', payload.first_mission_start_time);
+        }
+        if (payload.first_mission_end_time) {
+          body.append('first_mission_end_time', payload.first_mission_end_time);
+        }
+        if (payload.first_mission_description) {
+          body.append('first_mission_description', payload.first_mission_description);
+        }
+      }
+    }
+
+    const response = await api.post('/campaigns', body, {
+      headers: {
+        'Content-Type': undefined as any,
+      },
+    });
+    return response.data;
   },
 
   /**

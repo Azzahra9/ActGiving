@@ -81,6 +81,11 @@ class CategoryAndCampaignInputTest extends TestCase
             'target_volunteers' => 10,
             'location' => 'Bandung, Jawa Barat',
             'activity_date' => '2026-12-01',
+            'first_mission_title' => 'Briefing & Registrasi Pasien',
+            'first_mission_date' => '2026-12-01',
+            'first_mission_start_time' => '08:00',
+            'first_mission_end_time' => '12:00',
+            'first_mission_description' => 'Membantu pendataan lansia dan alur pemeriksaan dokter.',
         ];
 
         $response = $this->actingAs($user, 'sanctum')->postJson('/api/campaigns', $payload);
@@ -129,6 +134,11 @@ class CategoryAndCampaignInputTest extends TestCase
             'target_volunteers' => 25,
             'location' => 'Surabaya, Jawa Timur',
             'image' => $image,
+            'first_mission_title' => 'Penanaman Bibit Pesisir Blok A',
+            'first_mission_date' => '2026-12-10',
+            'first_mission_start_time' => '07:00',
+            'first_mission_end_time' => '11:30',
+            'first_mission_description' => 'Membawa bibit mangrove dan menanam di area pasang surut.',
         ], [
             'Accept' => 'application/json',
         ]);

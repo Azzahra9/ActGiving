@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CampaignSchedule;
 use App\Models\Category;
 use App\Models\LpjReport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @group Kampanye Publik
@@ -129,7 +131,9 @@ class CampaignController extends Controller
             }
         }
 
-        $validated = $request->validate([
+        $involvesVolunteers = in_array($request->input('campaign_mode'), ['volunteer_only', 'both'], true);
+
+        $rules = [
             'category_id' => 'required|exists:categories,id',
             'category_name' => 'nullable|string|max:100',
             'title' => 'required|string|max:255',
@@ -141,7 +145,17 @@ class CampaignController extends Controller
             'activity_date' => 'nullable|date',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'image_url' => 'nullable|string|max:500',
-        ], [
+        ];
+
+        if ($involvesVolunteers) {
+            $rules['first_mission_title'] = 'required|string|max:255';
+            $rules['first_mission_date'] = 'required|date';
+            $rules['first_mission_start_time'] = 'required|date_format:H:i';
+            $rules['first_mission_end_time'] = 'required|date_format:H:i|after:first_mission_start_time';
+            $rules['first_mission_description'] = 'required|string|max:3000';
+        }
+
+        $validated = $request->validate($rules, [
             'category_id.required' => 'Kategori kampanye wajib dipilih atau diisi.',
             'category_id.exists' => 'Kategori yang dipilih tidak valid atau belum terdaftar di database.',
             'title.required' => 'Judul kampanye aksi wajib diisi.',
@@ -155,6 +169,15 @@ class CampaignController extends Controller
             'image.image' => 'Berkas banner harus berupa gambar.',
             'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WebP.',
             'image.max' => 'Ukuran gambar maksimal 5 MB.',
+            'first_mission_title.required' => 'Judul misi pertama wajib diisi untuk kampanye relawan.',
+            'first_mission_date.required' => 'Tanggal kegiatan misi pertama wajib diisi.',
+            'first_mission_date.date' => 'Format tanggal kegiatan misi pertama tidak valid.',
+            'first_mission_start_time.required' => 'Jam mulai misi pertama wajib diisi.',
+            'first_mission_start_time.date_format' => 'Format jam mulai misi pertama harus HH:MM (contoh: 08:00).',
+            'first_mission_end_time.required' => 'Jam selesai misi pertama wajib diisi.',
+            'first_mission_end_time.date_format' => 'Format jam selesai misi pertama harus HH:MM (contoh: 16:00).',
+            'first_mission_end_time.after' => 'Jam selesai misi pertama harus lebih besar dari jam mulai.',
+            'first_mission_description.required' => 'Rincian tugas & SOP relawan misi pertama wajib diisi.',
         ]);
 
         $imageUrl = null;
@@ -167,26 +190,41 @@ class CampaignController extends Controller
             $imageUrl = \App\Services\FileUploadService::isDummyImageUrl($candidateUrl) ? null : $candidateUrl;
         }
 
-        $campaign = Campaign::create([
-            'user_id' => $request->user()->id,
-            'category_id' => $validated['category_id'],
-            'title' => $validated['title'],
-            'description' => $validated['description'],
-            'campaign_mode' => $validated['campaign_mode'],
-            'target_amount' => $validated['target_amount'] ?? 0,
-            'current_amount' => 0,
-            'target_volunteers' => $validated['target_volunteers'] ?? 0,
-            'current_volunteers' => 0,
-            'location' => $validated['location'],
-            'activity_date' => $validated['activity_date'] ?? null,
-            'image_url' => $imageUrl,
-            'status' => 'pending', // Menunggu moderasi admin
-        ]);
+        $campaign = DB::transaction(function () use ($request, $validated, $imageUrl, $involvesVolunteers) {
+            $campaign = Campaign::create([
+                'user_id' => $request->user()->id,
+                'category_id' => $validated['category_id'],
+                'title' => $validated['title'],
+                'description' => $validated['description'],
+                'campaign_mode' => $validated['campaign_mode'],
+                'target_amount' => $validated['target_amount'] ?? 0,
+                'current_amount' => 0,
+                'target_volunteers' => $validated['target_volunteers'] ?? 0,
+                'current_volunteers' => 0,
+                'location' => $validated['location'],
+                'activity_date' => $validated['activity_date'] ?? ($validated['first_mission_date'] ?? null),
+                'image_url' => $imageUrl,
+                'status' => 'pending', // Menunggu moderasi admin
+            ]);
+
+            if ($involvesVolunteers) {
+                CampaignSchedule::create([
+                    'campaign_id' => $campaign->id,
+                    'event_date' => $validated['first_mission_date'],
+                    'start_time' => $validated['first_mission_start_time'],
+                    'end_time' => $validated['first_mission_end_time'],
+                    'title' => trim($validated['first_mission_title']),
+                    'description_tasks' => trim($validated['first_mission_description']),
+                ]);
+            }
+
+            return $campaign;
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Pengajuan kampanye berhasil disimpan dan menunggu moderasi Admin.',
-            'data' => $campaign->load('category'),
+            'data' => $campaign->load(['category', 'schedules']),
         ], 201);
     }
 
