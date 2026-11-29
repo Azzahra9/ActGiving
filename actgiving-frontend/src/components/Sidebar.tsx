@@ -36,8 +36,8 @@ interface SidebarProps {
   onSelectRelawanTab: (tab: 'jadwal' | 'riwayat' | 'cari' | 'profil') => void;
   inisiatorTab: 'kampanye' | 'lpj' | 'relawan' | 'panduan';
   onSelectInisiatorTab: (tab: 'kampanye' | 'lpj' | 'relawan' | 'panduan') => void;
-  adminTab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports';
-  onSelectAdminTab: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports') => void;
+  adminTab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
+  onSelectAdminTab: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
   campaigns?: Campaign[];
   volunteerStats?: VolunteerStats;
   pendingVolunteersCount?: number;
@@ -114,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onCloseMobile();
   };
 
-  const handleAdminItemClick = (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports') => {
+  const handleAdminItemClick = (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => {
     onSelectAdminTab(tab);
     onCloseMobile();
   };
@@ -699,6 +699,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <Flag className="w-4 h-4 shrink-0 text-rose-400" />
                     {(!isCollapsedDesktop || isOpenMobile) && (
                       <span className="truncate">Aduan Kampanye</span>
+                    )}
+                  </button>
+
+                  {/* 8. Perpanjangan Tenggat Donasi */}
+                  <button
+                    onClick={() => handleAdminItemClick('deadline_extensions')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      activeView === 'admin_dashboard' && adminTab === 'deadline_extensions'
+                        ? theme.activeBg
+                        : 'text-slate-300 ' + theme.hoverBg
+                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
+                    title="Moderasi Perpanjangan Tenggat Donasi"
+                  >
+                    <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+                    {(!isCollapsedDesktop || isOpenMobile) && (
+                      <span className="truncate">Perpanjangan Tenggat</span>
                     )}
                   </button>
                 </nav>

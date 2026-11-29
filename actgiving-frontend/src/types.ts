@@ -166,10 +166,64 @@ export interface Campaign {
   canUploadLpj?: boolean;
   lpjRequired?: boolean;
   lpjLockReason?: string | null;
+  // Batas Akhir Donasi, Perpanjangan Tenggat & Transparansi Saldo
+  donationDeadline?: string | null;
+  isDonationClosed?: boolean;
+  isDonationOpen?: boolean;
+  isTargetExceeded?: boolean;
+  deadlineExtensionCount?: number;
+  deadlineExtensionLogs?: DeadlineExtensionLog[];
+  deadlineExtensions?: CampaignDeadlineExtensionRecord[];
+  disbursedAmount?: number;
+  remainingDisbursableAmount?: number;
+  canMarkCompleted?: boolean;
+  completionLockReason?: string | null;
   // Jadwal & Misi Harian
   schedules?: CampaignSchedule[];
   // Pencairan Dana (Disbursements)
   disbursements?: DisbursementRecord[];
+}
+
+export interface DeadlineExtensionLog {
+  extension_number?: number;
+  old_deadline?: string | null;
+  new_deadline: string;
+  reason: string;
+  approved_by?: string;
+  approved_at?: string;
+  type?: 'auto_first_extension' | 'admin_approved_extension' | string;
+  admin_note?: string | null;
+}
+
+export interface CampaignDeadlineExtensionRecord {
+  id: number | string;
+  campaign_id: number | string;
+  user_id?: number | string;
+  old_deadline?: string | null;
+  new_deadline: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  admin_note?: string | null;
+  reviewed_by?: number | string | null;
+  reviewed_at?: string | null;
+  created_at?: string;
+  campaign?: {
+    id: number | string;
+    title: string;
+    donation_deadline?: string | null;
+    deadline_extension_count?: number;
+    status?: string;
+    campaign_mode?: string;
+  };
+  user?: {
+    id?: number | string;
+    name: string;
+    email: string;
+  };
+  reviewer?: {
+    id?: number | string;
+    name: string;
+  } | null;
 }
 
 export interface DonationFormState {

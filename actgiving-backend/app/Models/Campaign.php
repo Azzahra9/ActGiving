@@ -25,6 +25,10 @@ class Campaign extends Model
         'current_volunteers',
         'location',
         'activity_date',
+        'donation_deadline',
+        'is_donation_closed',
+        'deadline_extension_count',
+        'deadline_extension_logs',
         'status',
         'campaign_mode',
         'image_url',
@@ -34,6 +38,12 @@ class Campaign extends Model
         'can_upload_lpj',
         'lpj_required',
         'lpj_lock_reason',
+        'is_donation_open',
+        'is_target_exceeded',
+        'disbursed_amount',
+        'remaining_disbursable_amount',
+        'can_mark_completed',
+        'completion_lock_reason',
     ];
 
     protected function casts(): array
@@ -44,6 +54,10 @@ class Campaign extends Model
             'target_volunteers' => 'integer',
             'current_volunteers' => 'integer',
             'activity_date' => 'date',
+            'donation_deadline' => 'date:Y-m-d',
+            'is_donation_closed' => 'boolean',
+            'deadline_extension_count' => 'integer',
+            'deadline_extension_logs' => 'array',
         ];
     }
 
@@ -121,6 +135,15 @@ class Campaign extends Model
         return $this->hasMany(CampaignSchedule::class, 'campaign_id')
             ->orderBy('event_date', 'asc')
             ->orderBy('start_time', 'asc');
+    }
+
+    /**
+     * Pengajuan perpanjangan tenggat donasi kampanye ini.
+     */
+    public function deadlineExtensions(): HasMany
+    {
+        return $this->hasMany(CampaignDeadlineExtension::class, 'campaign_id')
+            ->latest();
     }
 
     /**
@@ -228,5 +251,164 @@ class Campaign extends Model
     public function getLpjLockReasonAttribute(): ?string
     {
         return $this->evaluateLpjEligibility()['lpj_lock_reason'] ?? null;
+    }
+
+    /**
+     * Apakah penerimaan donasi saat ini masih terbuka.
+     */
+    public function isDonationOpen(): bool
+    {
+        if (strtolower((string) ($this->status ?? '')) !== 'active') {
+            return false;
+        }
+
+        if ($this->campaign_mode === 'volunteer_only') {
+            return false;
+        }
+
+        if ((bool) $this->is_donation_closed) {
+            return false;
+        }
+
+        if (! empty($this->donation_deadline)) {
+            $deadlineYmd = Carbon::parse($this->donation_deadline)->format('Y-m-d');
+            $deadlineEnd = Carbon::parse($deadlineYmd, 'Asia/Jakarta')->endOfDay();
+            if (Carbon::now('Asia/Jakarta')->greaterThan($deadlineEnd)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function getIsDonationOpenAttribute(): bool
+    {
+        return $this->isDonationOpen();
+    }
+
+    public function getIsTargetExceededAttribute(): bool
+    {
+        return (float) ($this->target_amount ?? 0) > 0
+            && (float) ($this->current_amount ?? 0) > (float) ($this->target_amount ?? 0);
+    }
+
+    public function getDisbursedAmountAttribute(): float
+    {
+        $disbursements = $this->relationLoaded('disbursements')
+            ? $this->disbursements
+            : $this->disbursements()->get();
+
+        return (float) $disbursements
+            ->filter(fn ($d) => in_array(strtolower((string) ($d->status ?? '')), ['approved', 'disbursed'], true))
+            ->sum('amount');
+    }
+
+    public function getRemainingDisbursableAmountAttribute(): float
+    {
+        return max(0.0, (float) ($this->current_amount ?? 0) - $this->disbursed_amount);
+    }
+
+    /**
+     * Evaluasi syarat penuntasan kampanye menjadi status 'completed'.
+     * - Minimal 1 LPJ telah diunggah.
+     * - Mode berbasis relawan ('volunteer_only' / 'both'): seluruh jadwal misi telah selesai.
+     * - Mode berbasis dana ('fund_only' / 'both'): penerimaan donasi sudah berakhir/ditutup & dana dicairkan.
+     */
+    public function evaluateCompletionEligibility(): array
+    {
+        $status = strtolower((string) ($this->status ?? 'pending'));
+        if (in_array($status, ['draft', 'pending', 'rejected', 'suspended'], true)) {
+            return [
+                'can_mark_completed' => false,
+                'completion_lock_reason' => 'Kampanye harus berstatus aktif sebelum dapat diselesaikan.',
+            ];
+        }
+
+        $hasLpj = ($this->relationLoaded('lpjReports') && $this->lpjReports->isNotEmpty())
+            ? true
+            : $this->lpjReports()->exists();
+
+        if (! $hasLpj) {
+            return [
+                'can_mark_completed' => false,
+                'completion_lock_reason' => 'Minimal 1 Laporan Pertanggungjawaban (LPJ) wajib diunggah sebelum kampanye ditandai selesai.',
+            ];
+        }
+
+        $mode = (string) ($this->campaign_mode ?? 'both');
+        $involvesFunds = in_array($mode, ['fund_only', 'both'], true);
+        $involvesVolunteers = in_array($mode, ['volunteer_only', 'both'], true);
+
+        if ($involvesFunds) {
+            if ($this->isDonationOpen()) {
+                return [
+                    'can_mark_completed' => false,
+                    'completion_lock_reason' => 'Masa penerimaan donasi belum berakhir atau belum ditutup.',
+                ];
+            }
+
+            if ((float) ($this->current_amount ?? 0) > 0 && $this->disbursed_amount <= 0) {
+                return [
+                    'can_mark_completed' => false,
+                    'completion_lock_reason' => 'Dana donasi yang terkumpul belum memiliki pencairan yang disetujui.',
+                ];
+            }
+        }
+
+        if ($involvesVolunteers) {
+            $schedules = $this->relationLoaded('schedules')
+                ? $this->schedules
+                : $this->schedules()->get();
+
+            if ($schedules->isEmpty()) {
+                return [
+                    'can_mark_completed' => false,
+                    'completion_lock_reason' => 'Kampanye relawan belum memiliki jadwal misi yang diselesaikan.',
+                ];
+            }
+
+            $nowJakarta = Carbon::now('Asia/Jakarta');
+            $hasUnfinishedSchedule = $schedules->contains(function ($schedule) use ($nowJakarta) {
+                if (empty($schedule->event_date)) {
+                    return true;
+                }
+                $dateStr = Carbon::parse($schedule->event_date)->format('Y-m-d');
+                $endTimeStr = trim((string) ($schedule->end_time ?? ''));
+                if ($endTimeStr === '') {
+                    $endTimeStr = '23:59:59';
+                } elseif (preg_match('/^\d{1,2}:\d{2}$/', $endTimeStr)) {
+                    $endTimeStr .= ':00';
+                }
+                try {
+                    $scheduleEnd = Carbon::parse("{$dateStr} {$endTimeStr}", 'Asia/Jakarta');
+
+                    return $scheduleEnd->greaterThan($nowJakarta);
+                } catch (\Throwable $e) {
+                    return true;
+                }
+            });
+
+            if ($hasUnfinishedSchedule) {
+                return [
+                    'can_mark_completed' => false,
+                    'completion_lock_reason' => 'Masih ada jadwal misi relawan yang belum selesai dilaksanakan.',
+                ];
+            }
+        }
+
+        return [
+            'can_mark_completed' => true,
+            'completion_lock_reason' => null,
+        ];
+    }
+
+    public function getCanMarkCompletedAttribute(): bool
+    {
+        return (bool) ($this->evaluateCompletionEligibility()['can_mark_completed'] ?? false);
+    }
+
+    public function getCompletionLockReasonAttribute(): ?string
+    {
+        return $this->evaluateCompletionEligibility()['completion_lock_reason'] ?? null;
     }
 }

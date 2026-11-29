@@ -6,7 +6,7 @@ import {
   Ban, Calendar, Clock, X, Info, UserCheck, Phone, Mail, Award, CheckCircle,
   Flag, Download
 } from 'lucide-react';
-import { Campaign, UserProfile, LpjItem, DisbursementRecord, CampaignReportRecord } from '../../types';
+import { Campaign, UserProfile, LpjItem, DisbursementRecord, CampaignReportRecord, CampaignDeadlineExtensionRecord } from '../../types';
 import api, { BACKEND_ROOT_URL } from '../../lib/axios';
 import { mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
 import { formatRupiah } from '../../utils/format';
@@ -76,8 +76,8 @@ interface AdminDashboardViewProps {
   onRejectCampaign: (campaignId: string) => void;
   onOpenLpjModal: (campaign: Campaign) => void;
   onRefreshCampaigns?: () => void;
-  activeTab?: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports';
-  onTabChange?: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports') => void;
+  activeTab?: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
+  onTabChange?: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
 }
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
@@ -91,9 +91,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   activeTab: propActiveTab,
   onTabChange
 }) => {
-  const [internalTab, setInternalTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports'>('moderasi');
+  const [internalTab, setInternalTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions'>('moderasi');
   const activeTab = propActiveTab || internalTab;
-  const setActiveTab = (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports') => {
+  const setActiveTab = (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => {
     setInternalTab(tab);
     onTabChange?.(tab);
   };
@@ -136,6 +136,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'investigating' | 'resolved' | 'dismissed'>('all');
   const [processingReportId, setProcessingReportId] = useState<number | string | null>(null);
   const [selectedReportDetail, setSelectedReportDetail] = useState<CampaignReportRecord | null>(null);
+
+  // States untuk Moderasi Perpanjangan Tenggat Donasi
+  const [adminDeadlineExtensions, setAdminDeadlineExtensions] = useState<CampaignDeadlineExtensionRecord[]>([]);
+  const [autoExtensionLogs, setAutoExtensionLogs] = useState<any[]>([]);
+  const [isLoadingExtensions, setIsLoadingExtensions] = useState<boolean>(false);
+  const [processingExtensionId, setProcessingExtensionId] = useState<number | string | null>(null);
+  const [extensionNoteMap, setExtensionNoteMap] = useState<Record<string, string>>({});
 
   const fetchAdminCampaigns = async () => {
     try {
@@ -439,6 +446,50 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
+  const fetchAdminDeadlineExtensions = async () => {
+    setIsLoadingExtensions(true);
+    try {
+      const res = await api.get('/admin/deadline-extensions');
+      const items = res.data?.data;
+      const autoLogs = res.data?.auto_logs;
+      if (Array.isArray(items)) {
+        setAdminDeadlineExtensions(items);
+      }
+      if (Array.isArray(autoLogs)) {
+        setAutoExtensionLogs(autoLogs);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat daftar perpanjangan tenggat admin:', err);
+    } finally {
+      setIsLoadingExtensions(false);
+    }
+  };
+
+  const handleModerateDeadlineExtension = async (
+    extensionId: number | string,
+    action: 'approve' | 'reject'
+  ) => {
+    setProcessingExtensionId(extensionId);
+    const note = (extensionNoteMap[String(extensionId)] || '').trim();
+    try {
+      const res = await api.post(`/admin/deadline-extensions/${extensionId}/${action}`, {
+        admin_note: note || undefined,
+      });
+      showToast(
+        res.data?.message ||
+          (action === 'approve'
+            ? 'Perpanjangan tenggat donasi berhasil disetujui.'
+            : 'Permohonan perpanjangan tenggat donasi ditolak.')
+      );
+      await Promise.all([fetchAdminDeadlineExtensions(), fetchAdminCampaigns()]);
+      onRefreshCampaigns?.();
+    } catch (err: any) {
+      showToast(`Error: ${err?.response?.data?.message || 'Gagal memproses permohonan perpanjangan tenggat.'}`);
+    } finally {
+      setProcessingExtensionId(null);
+    }
+  };
+
   useEffect(() => {
     fetchAdminCampaigns();
     fetchAdminDonations();
@@ -446,7 +497,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     fetchAdminUsers();
     fetchAdminDisbursements();
     fetchAdminReports();
+    fetchAdminDeadlineExtensions();
   }, []);
+
+  const pendingExtensionsCount = adminDeadlineExtensions.filter((e) => e.status === 'pending').length;
 
   const displayCampaigns = adminCampaigns.length > 0 ? adminCampaigns : campaigns;
   const pendingCampaigns = displayCampaigns.filter((c) => c.status === 'pending_approval' || c.status === 'pending');
@@ -917,6 +971,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </span>
                 </>
               )}
+              {activeTab === 'deadline_extensions' && (
+                <>
+                  <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+                  <span>Pengajuan Perpanjangan Tenggat Donasi</span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                    {pendingExtensionsCount} Menunggu Review
+                  </span>
+                </>
+              )}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Panel administrasi dan audit dapat diakses melalui tombol tab di bawah maupun <strong>Sidebar Admin</strong> di sebelah kiri.
@@ -1020,6 +1083,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             {pendingReportsCount > 0 && (
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'reports' ? 'bg-rose-800 text-white' : 'bg-rose-100 text-rose-700'}`}>
                 {pendingReportsCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('deadline_extensions')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'deadline_extensions'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <Clock className={`w-4 h-4 ${activeTab === 'deadline_extensions' ? 'text-slate-950' : 'text-amber-500'}`} />
+            <span>Perpanjangan Tenggat</span>
+            {pendingExtensionsCount > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'deadline_extensions' ? 'bg-slate-950 text-white' : 'bg-amber-100 text-amber-800'}`}>
+                {pendingExtensionsCount}
               </span>
             )}
           </button>
@@ -2490,6 +2570,181 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 8: PENGAJUAN PERPANJANGAN TENGGAT DONASI & LOG AUDIT */}
+        {activeTab === 'deadline_extensions' && (
+          <div className="mt-6 space-y-6">
+            {/* 1. Antrean Permohonan Perpanjangan Ke-2+ */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-amber-600" />
+                    <span>Moderasi Pengajuan Perpanjangan Tenggat (Ke-2 dst.)</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Perpanjangan tenggat ke-2 dan seterusnya memerlukan persetujuan Admin. Tinjau alasan inisiator sebelum menyetujui atau menolak.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchAdminDeadlineExtensions}
+                  disabled={isLoadingExtensions}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer self-start sm:self-auto"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingExtensions ? 'animate-spin' : ''}`} />
+                  <span>Muat Ulang</span>
+                </button>
+              </div>
+
+              {adminDeadlineExtensions.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 text-xs">
+                  <Clock className="w-8 h-8 text-amber-400 mx-auto mb-2 opacity-70" />
+                  <p className="font-bold text-slate-700">Belum ada pengajuan perpanjangan tenggat ke-2+</p>
+                  <p className="text-slate-400 mt-0.5">
+                    Permohonan perpanjangan lanjutan dari inisiator akan muncul di antrean ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {adminDeadlineExtensions.map((ext) => {
+                    const isProcessing = processingExtensionId === ext.id;
+                    return (
+                      <div
+                        key={ext.id}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+                      >
+                        <div className="space-y-1.5 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-sm text-slate-900">
+                              {ext.campaign?.title || `Kampanye #${ext.campaign_id}`}
+                            </span>
+                            {ext.status === 'pending' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                Menunggu Persetujuan
+                              </span>
+                            )}
+                            {ext.status === 'approved' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                Disetujui
+                              </span>
+                            )}
+                            {ext.status === 'rejected' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                Ditolak
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-slate-600">
+                            Inisiator: <strong>{ext.user?.name || 'Inisiator'}</strong> ({ext.user?.email || '-'})
+                          </div>
+                          <div className="text-slate-700 font-medium">
+                            Perubahan Tenggat: <span className="text-slate-500">{ext.old_deadline || '-'}</span> →{' '}
+                            <strong className="text-blue-700">{ext.new_deadline}</strong>
+                          </div>
+                          <div className="bg-white p-2.5 rounded-xl border border-slate-200 text-slate-700">
+                            <span className="font-semibold text-slate-500 block text-[10px]">Alasan Inisiator:</span>
+                            {ext.reason}
+                          </div>
+                          {ext.admin_note && (
+                            <div className="text-[11px] text-slate-500">
+                              Catatan Admin: <strong>{ext.admin_note}</strong>
+                            </div>
+                          )}
+                        </div>
+
+                        {ext.status === 'pending' && (
+                          <div className="flex flex-col gap-2 w-full lg:w-72 shrink-0">
+                            <input
+                              type="text"
+                              placeholder="Catatan moderasi Admin (opsional)..."
+                              value={extensionNoteMap[String(ext.id)] || ''}
+                              onChange={(e) =>
+                                setExtensionNoteMap((prev) => ({ ...prev, [String(ext.id)]: e.target.value }))
+                              }
+                              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => handleModerateDeadlineExtension(ext.id, 'approve')}
+                                className="flex-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Setujui</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => handleModerateDeadlineExtension(ext.id, 'reject')}
+                                className="flex-1 px-3 py-2 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                <span>Tolak</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Log Audit Perpanjangan Tenggat (Otomatis Ke-1 & Disetujui) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Log Audit Riwayat Perpanjangan Tenggat (Termasuk Otomatis Ke-1)
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Seluruh perpanjangan ke-1 yang disetujui otomatis sistem tetap terekam di sini untuk keterbukaan audit Admin.
+                </p>
+              </div>
+
+              {autoExtensionLogs.length === 0 ? (
+                <div className="p-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+                  Belum ada riwayat perpanjangan tenggat yang tercatat.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
+                        <th className="p-3 rounded-l-xl">Kampanye</th>
+                        <th className="p-3">Inisiator</th>
+                        <th className="p-3">Tahap</th>
+                        <th className="p-3">Perubahan Tanggal</th>
+                        <th className="p-3">Alasan</th>
+                        <th className="p-3 rounded-r-xl">Persetujuan</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {autoExtensionLogs.map((log, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50">
+                          <td className="p-3 font-semibold text-slate-900">{log.campaign_title}</td>
+                          <td className="p-3 text-slate-600">{log.initiator_name}</td>
+                          <td className="p-3">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+                              Ke-{log.extension_number || 1}
+                            </span>
+                          </td>
+                          <td className="p-3 text-slate-700 whitespace-nowrap">
+                            {log.old_deadline || '-'} → <strong>{log.new_deadline}</strong>
+                          </td>
+                          <td className="p-3 text-slate-600 max-w-xs">{log.reason}</td>
+                          <td className="p-3 text-slate-700">{log.approved_by}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

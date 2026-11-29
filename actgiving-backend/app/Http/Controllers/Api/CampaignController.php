@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CampaignDeadlineExtension;
 use App\Models\CampaignSchedule;
 use App\Models\Category;
 use App\Models\LpjReport;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,22 +33,24 @@ class CampaignController extends Controller
         $query = Campaign::with([
             'category:id,category_name',
             'user:id,name,is_verified',
+            'disbursements',
+            'schedules',
             'lpjReports' => function ($q) {
                 $q->whereIn('status', ['verified', 'sah'])->latest();
             },
         ]);
 
-        // Filter status kampanye: HANYA status 'active' dan 'closed' (disetujui) untuk endpoint publik.
+        // Filter status kampanye: HANYA status 'active', 'closed', dan 'completed' (disetujui) untuk endpoint publik.
         // Status 'draft', 'pending', 'rejected', dan 'suspended' dilarang keras tampil pada katalog publik.
         if ($request->filled('status')) {
             $requestedStatus = (string) $request->status;
-            if (in_array($requestedStatus, ['active', 'closed'], true)) {
+            if (in_array($requestedStatus, ['active', 'closed', 'completed'], true)) {
                 $query->where('status', $requestedStatus);
             } else {
                 $query->whereRaw('1 = 0');
             }
         } else {
-            $query->whereIn('status', ['active', 'closed']);
+            $query->whereIn('status', ['active', 'closed', 'completed']);
         }
 
         // Filter berdasarkan kategori
@@ -89,6 +93,7 @@ class CampaignController extends Controller
             'category:id,category_name',
             'user:id,name,city_domicile,is_verified',
             'schedules',
+            'disbursements',
             'lpjReports' => function ($q) {
                 $q->whereIn('status', ['verified', 'sah'])->latest();
             },
@@ -146,6 +151,7 @@ class CampaignController extends Controller
         }
 
         $involvesVolunteers = in_array($request->input('campaign_mode'), ['volunteer_only', 'both'], true);
+        $involvesFunds = in_array($request->input('campaign_mode'), ['fund_only', 'both'], true);
 
         if ($isDraft) {
             $rules = [
@@ -159,6 +165,7 @@ class CampaignController extends Controller
                 'target_volunteers' => 'nullable|integer|min:0',
                 'location' => 'nullable|string|max:255',
                 'activity_date' => 'nullable|date',
+                'donation_deadline' => 'nullable|date',
                 'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
                 'image_url' => 'nullable|string|max:500',
                 'first_mission_title' => 'nullable|string|max:255',
@@ -181,6 +188,9 @@ class CampaignController extends Controller
                 'target_volunteers' => 'required_if:campaign_mode,volunteer_only,both|integer|min:0',
                 'location' => 'required|string|max:255',
                 'activity_date' => 'nullable|date',
+                'donation_deadline' => ($involvesFunds && $targetStatus === 'active')
+                    ? 'required|date|after_or_equal:today'
+                    : 'nullable|date',
                 'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
                 'image_url' => 'nullable|string|max:500',
             ];
@@ -205,6 +215,9 @@ class CampaignController extends Controller
             'target_volunteers.required_if' => 'Target kuota relawan wajib diisi untuk mode relawan.',
             'location.required' => 'Kota/lokasi kegiatan wajib diisi.',
             'activity_date.date' => 'Format tanggal kegiatan tidak valid.',
+            'donation_deadline.required' => 'Batas akhir donasi wajib diisi untuk kampanye berbasis dana.',
+            'donation_deadline.date' => 'Format batas akhir donasi tidak valid.',
+            'donation_deadline.after_or_equal' => 'Batas akhir donasi tidak boleh di masa lalu.',
             'image.image' => 'Berkas banner harus berupa gambar.',
             'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WebP.',
             'image.max' => 'Ukuran gambar maksimal 5 MB.',
@@ -242,6 +255,7 @@ class CampaignController extends Controller
                 'current_volunteers' => 0,
                 'location' => isset($validated['location']) ? trim((string) $validated['location']) : null,
                 'activity_date' => $validated['activity_date'] ?? ($validated['first_mission_date'] ?? null),
+                'donation_deadline' => $validated['donation_deadline'] ?? null,
                 'image_url' => $imageUrl,
                 'status' => $targetStatus,
             ]);
@@ -283,7 +297,7 @@ class CampaignController extends Controller
      */
     public function myCampaigns(Request $request): JsonResponse
     {
-        $campaigns = Campaign::with(['category', 'lpjReports', 'schedules', 'disbursements'])
+        $campaigns = Campaign::with(['category', 'lpjReports', 'schedules', 'disbursements', 'deadlineExtensions'])
             ->where('user_id', $request->user()->id)
             ->latest()
             ->paginate(10);
@@ -334,6 +348,7 @@ class CampaignController extends Controller
 
         $nextMode = (string) $request->input('campaign_mode', $campaign->campaign_mode);
         $involvesVolunteers = in_array($nextMode, ['volunteer_only', 'both'], true);
+        $involvesFunds = in_array($nextMode, ['fund_only', 'both'], true);
         $hasExistingSchedule = $campaign->schedules()->exists();
 
         $rules = [
@@ -345,6 +360,7 @@ class CampaignController extends Controller
             'campaign_mode' => 'sometimes|required|in:fund_only,volunteer_only,both',
             'location' => $isDraft ? 'nullable|string|max:255' : 'sometimes|required|string|max:255',
             'activity_date' => 'nullable|date',
+            'donation_deadline' => 'nullable|date',
             'target_amount' => 'sometimes|nullable|numeric|min:0',
             'target_volunteers' => 'sometimes|nullable|integer|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
@@ -390,12 +406,14 @@ class CampaignController extends Controller
             'first_mission_end_time.date_format' => 'Format jam selesai misi pertama harus HH:MM (contoh: 16:00).',
             'first_mission_end_time.after' => 'Jam selesai misi pertama harus lebih besar dari jam mulai.',
             'first_mission_description.required' => 'Rincian tugas & SOP relawan misi pertama wajib diisi.',
+            'donation_deadline.date' => 'Format batas akhir donasi tidak valid.',
         ]);
 
         // Saat menerbitkan draft menjadi active/pending, pastikan field wajib kampanye sudah terisi (baik dari request atau data tersimpan)
         if ($nextStatus === 'active' || $isPublishing) {
             $mergedDescription = array_key_exists('description', $validated) ? $validated['description'] : $campaign->description;
             $mergedLocation = array_key_exists('location', $validated) ? $validated['location'] : $campaign->location;
+            $mergedDeadline = array_key_exists('donation_deadline', $validated) ? $validated['donation_deadline'] : $campaign->donation_deadline;
             $publishErrors = [];
 
             if (blank($mergedDescription)) {
@@ -403,6 +421,9 @@ class CampaignController extends Controller
             }
             if (blank($mergedLocation)) {
                 $publishErrors['location'] = ['Kota/lokasi kegiatan wajib diisi sebelum diterbitkan.'];
+            }
+            if ($nextStatus === 'active' && $involvesFunds && blank($mergedDeadline)) {
+                $publishErrors['donation_deadline'] = ['Batas akhir donasi wajib diisi sebelum kampanye berbasis dana diterbitkan.'];
             }
 
             if (! empty($publishErrors)) {
@@ -529,5 +550,200 @@ class CampaignController extends Controller
             'message' => 'Laporan Pertanggungjawaban (LPJ) berhasil disimpan.',
             'data' => $lpj,
         ], 201);
+    }
+
+    /**
+     * Tutup Penerimaan Donasi Lebih Awal (Inisiator)
+     * Endpoint: POST /api/campaigns/{id}/close-donation
+     */
+    public function closeDonation(Request $request, $id): JsonResponse
+    {
+        $campaign = Campaign::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        if (! in_array($campaign->campaign_mode, ['fund_only', 'both'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye ini bukan kampanye penggalangan dana.',
+            ], 422);
+        }
+
+        if ($campaign->status !== 'active') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Penerimaan donasi hanya dapat ditutup pada kampanye yang berstatus aktif.',
+            ], 422);
+        }
+
+        if ($campaign->is_donation_closed) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Penerimaan donasi kampanye ini sudah ditutup sebelumnya.',
+                'data' => $campaign->load(['category', 'schedules', 'disbursements', 'lpjReports', 'deadlineExtensions']),
+            ]);
+        }
+
+        $campaign->is_donation_closed = true;
+        $campaign->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Penerimaan donasi berhasil ditutup lebih awal.',
+            'data' => $campaign->load(['category', 'schedules', 'disbursements', 'lpjReports', 'deadlineExtensions']),
+        ]);
+    }
+
+    /**
+     * Perpanjang Tenggat Donasi Kampanye (Inisiator)
+     * - Perpanjangan ke-1: otomatis disetujui & dicatat ke deadline_extension_logs
+     * - Perpanjangan ke-2+: masuk antrean moderasi Admin (campaign_deadline_extensions status=pending)
+     * Endpoint: POST /api/campaigns/{id}/extend-deadline
+     */
+    public function extendDeadline(Request $request, $id): JsonResponse
+    {
+        $campaign = Campaign::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        if (! in_array($campaign->campaign_mode, ['fund_only', 'both'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Perpanjangan batas akhir donasi hanya berlaku untuk kampanye berbasis dana.',
+            ], 422);
+        }
+
+        if ($campaign->status !== 'active') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tenggat donasi hanya dapat diperpanjang pada kampanye yang berstatus aktif.',
+            ], 422);
+        }
+
+        if ($campaign->is_donation_closed) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Penerimaan donasi telah ditutup secara permanen oleh inisiator.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'new_deadline' => 'required|date|after:today',
+            'reason' => 'required|string|min:5|max:1000',
+        ], [
+            'new_deadline.required' => 'Tanggal tenggat donasi baru wajib diisi.',
+            'new_deadline.date' => 'Format tanggal tenggat donasi baru tidak valid.',
+            'new_deadline.after' => 'Tanggal tenggat donasi baru harus lebih besar dari hari ini.',
+            'reason.required' => 'Alasan perpanjangan tenggat wajib diisi.',
+            'reason.min' => 'Alasan perpanjangan tenggat minimal 5 karakter.',
+        ]);
+
+        $newDeadlineStr = Carbon::parse($validated['new_deadline'])->format('Y-m-d');
+        $oldDeadlineStr = $campaign->donation_deadline
+            ? Carbon::parse($campaign->donation_deadline)->format('Y-m-d')
+            : null;
+
+        if ($oldDeadlineStr && Carbon::parse($newDeadlineStr)->lessThanOrEqualTo(Carbon::parse($oldDeadlineStr))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tanggal tenggat baru harus lebih besar dari tenggat donasi saat ini.',
+                'errors' => [
+                    'new_deadline' => ['Tanggal tenggat baru harus lebih besar dari tenggat donasi saat ini.'],
+                ],
+            ], 422);
+        }
+
+        $extensionCount = (int) ($campaign->deadline_extension_count ?? 0);
+
+        if ($extensionCount === 0) {
+            $updatedCampaign = DB::transaction(function () use ($campaign, $oldDeadlineStr, $newDeadlineStr, $validated) {
+                $locked = Campaign::where('id', $campaign->id)->lockForUpdate()->firstOrFail();
+                $logs = is_array($locked->deadline_extension_logs) ? $locked->deadline_extension_logs : [];
+                $logs[] = [
+                    'extension_number' => 1,
+                    'old_deadline' => $oldDeadlineStr,
+                    'new_deadline' => $newDeadlineStr,
+                    'reason' => trim($validated['reason']),
+                    'approved_by' => 'Sistem (Otomatis Perpanjangan Ke-1)',
+                    'approved_at' => now('Asia/Jakarta')->toIso8601String(),
+                    'type' => 'auto_first_extension',
+                ];
+
+                $locked->donation_deadline = $newDeadlineStr;
+                $locked->deadline_extension_count = 1;
+                $locked->deadline_extension_logs = $logs;
+                $locked->save();
+
+                return $locked;
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Perpanjangan tenggat donasi pertama berhasil diterapkan secara otomatis.',
+                'data' => [
+                    'auto_approved' => true,
+                    'campaign' => $updatedCampaign->load(['category', 'schedules', 'disbursements', 'lpjReports', 'deadlineExtensions']),
+                ],
+            ]);
+        }
+
+        $hasPendingRequest = CampaignDeadlineExtension::where('campaign_id', $campaign->id)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPendingRequest) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masih ada permohonan perpanjangan tenggat yang sedang menunggu persetujuan Admin.',
+            ], 422);
+        }
+
+        $extension = CampaignDeadlineExtension::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $request->user()->id,
+            'old_deadline' => $oldDeadlineStr,
+            'new_deadline' => $newDeadlineStr,
+            'reason' => trim($validated['reason']),
+            'status' => 'pending',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Permohonan perpanjangan tenggat ke-' . ($extensionCount + 1) . ' telah dikirim dan menunggu persetujuan Admin.',
+            'data' => [
+                'auto_approved' => false,
+                'extension_request' => $extension,
+                'campaign' => $campaign->fresh(['category', 'schedules', 'disbursements', 'lpjReports', 'deadlineExtensions']),
+            ],
+        ], 201);
+    }
+
+    /**
+     * Tandai Kampanye Selesai / Tuntas (completed) oleh Inisiator setelah seluruh syarat terpenuhi.
+     * Endpoint: POST /api/campaigns/{id}/complete
+     */
+    public function complete(Request $request, $id): JsonResponse
+    {
+        $campaign = Campaign::with(['schedules', 'disbursements', 'lpjReports'])
+            ->where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        $eligibility = $campaign->evaluateCompletionEligibility();
+        if (! ($eligibility['can_mark_completed'] ?? false)) {
+            return response()->json([
+                'success' => false,
+                'message' => $eligibility['completion_lock_reason'] ?? 'Kampanye belum memenuhi syarat untuk ditandai selesai.',
+            ], 422);
+        }
+
+        $campaign->status = 'completed';
+        $campaign->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kampanye berhasil ditandai selesai (completed).',
+            'data' => $campaign->fresh(['category', 'schedules', 'disbursements', 'lpjReports', 'deadlineExtensions']),
+        ]);
     }
 }

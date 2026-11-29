@@ -13,11 +13,12 @@ import {
 
   Camera,
   Flag,
-  Eye
+  Eye,
+  Lock
 } from 'lucide-react';
 import { Campaign } from '../types';
 import { formatRupiah } from '../utils/format';
-import { resolveImageUrl } from '../services/campaignService';
+import { getDonationDeadlineSummary, resolveImageUrl } from '../services/campaignService';
 
 interface CampaignCardProps {
   campaign: Campaign;
@@ -52,6 +53,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
   const isRelawanMode = campaign.mode === 'relawan';
   const isKeduanyaMode = campaign.mode === 'keduanya';
   const isClosed = campaign.status === 'closed' || campaign.status === 'completed';
+  const donationSummary = getDonationDeadlineSummary(campaign);
 
   const fundPercent = campaign.targetFunds && campaign.collectedFunds 
     ? Math.min(100, Math.round((campaign.collectedFunds / campaign.targetFunds) * 100))
@@ -84,10 +86,21 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
           <span className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-950/70 backdrop-blur-xs text-white border border-white/10 shadow-xs">
             {campaign.category}
           </span>
-          {isClosed && (
+          {isClosed ? (
             <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-600/90 text-white backdrop-blur-xs flex items-center gap-1 shadow-md border border-emerald-400/30">
               <CheckCircle2 className="w-3 h-3 text-emerald-200" />
-              Selesai & Sah
+              Selesai / Ditutup
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 rounded-md text-[10px] font-semibold bg-blue-600/85 text-white backdrop-blur-xs flex items-center gap-1 shadow-md border border-blue-400/30">
+              <Clock className="w-3 h-3 text-sky-200" />
+              Sedang Berjalan
+            </span>
+          )}
+          {(isDanaMode || isKeduanyaMode) && donationSummary.isTargetExceeded && !isClosed && (
+            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-500/95 text-slate-950 backdrop-blur-xs flex items-center gap-1 shadow-md border border-amber-300/60">
+              <ShieldCheck className="w-3 h-3 text-slate-900" />
+              Target Terlampaui
             </span>
           )}
         </div>
@@ -180,9 +193,27 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               {/* Slim Progress Bar */}
               <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden flex">
                 <div 
-                  className="h-full rounded-full transition-all duration-500 bg-brand-blue"
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    donationSummary.isTargetExceeded ? 'bg-amber-500' : 'bg-brand-blue'
+                  }`}
                   style={{ width: `${fundPercent}%` }}
                 />
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                <span className={`font-semibold ${
+                  donationSummary.isClosedManually
+                    ? 'text-rose-600'
+                    : donationSummary.isExpired
+                    ? 'text-amber-700'
+                    : 'text-slate-600'
+                }`}>
+                  {donationSummary.statusLabel}
+                </span>
+                {donationSummary.disbursedAmount > 0 && (
+                  <span className="font-medium text-emerald-700">
+                    Dicairkan: {formatRupiah(donationSummary.disbursedAmount)}
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -231,13 +262,24 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               {/* Mode 1: Hanya Butuh Dana */}
               {isDanaMode && (
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => onDonateClick(campaign)}
-                    className="flex-1 py-2 px-4 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-lg text-xs font-semibold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Coins className="w-3.5 h-3.5" />
-                    Donasi Sekarang
-                  </button>
+                  {donationSummary.isOpen ? (
+                    <button
+                      onClick={() => onDonateClick(campaign)}
+                      className="flex-1 py-2 px-4 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-lg text-xs font-semibold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Coins className="w-3.5 h-3.5" />
+                      Donasi Sekarang
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="flex-1 py-2 px-4 bg-slate-200 text-slate-500 border border-slate-300 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>{donationSummary.isClosedManually ? 'Donasi Ditutup' : 'Masa Donasi Berakhir'}</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => onViewLpjClick(campaign)}
                     title="Lihat Formulir LPJ Digital & Foto Dokumentasi"
@@ -264,13 +306,26 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               {/* Mode 3: Dana & Relawan */}
               {isKeduanyaMode && (
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => onDonateClick(campaign)}
-                    className="py-2 px-3 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-lg text-xs font-semibold transition-colors shadow-xs flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Coins className="w-3.5 h-3.5" />
-                    <span>Donasi Sekarang</span>
-                  </button>
+                  {donationSummary.isOpen ? (
+                    <button
+                      onClick={() => onDonateClick(campaign)}
+                      className="py-2 px-3 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-lg text-xs font-semibold transition-colors shadow-xs flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Coins className="w-3.5 h-3.5" />
+                      <span>Donasi Sekarang</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="py-2 px-3 bg-slate-200 text-slate-500 border border-slate-300 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 cursor-not-allowed"
+                    >
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {donationSummary.isClosedManually ? 'Donasi Ditutup' : 'Masa Donasi Berakhir'}
+                      </span>
+                    </button>
+                  )}
                   <button
                     onClick={() => onVolunteerClick(campaign)}
                     title="Daftar Akun Baru (Dual-Role) - Relawan"

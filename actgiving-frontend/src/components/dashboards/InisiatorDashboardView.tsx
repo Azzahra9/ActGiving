@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Campaign, UserProfile, LpjItem, LpjBudgetItem, DisbursementRecord } from '../../types';
 import api, { getAuthToken } from '../../lib/axios';
-import { evaluateCampaignLpjStatus, mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
+import { evaluateCampaignLpjStatus, getDonationDeadlineSummary, mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
 import { formatRupiah } from '../../utils/format';
 import { CampaignScheduleModal } from '../CampaignScheduleModal';
 import { DisbursementModal } from '../DisbursementModal';
@@ -118,6 +118,109 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
   const [disbursementModalCampaign, setDisbursementModalCampaign] = useState<Campaign | null>(null);
   const [isDisbursementModalOpen, setIsDisbursementModalOpen] = useState(false);
+
+  // Kontrol Penutupan & Perpanjangan Tenggat Donasi
+  const [closingDonationCampId, setClosingDonationCampId] = useState<string | null>(null);
+  const [completingCampId, setCompletingCampId] = useState<string | null>(null);
+  const [extendModalCampaign, setExtendModalCampaign] = useState<Campaign | null>(null);
+  const [extendNewDeadline, setExtendNewDeadline] = useState<string>('');
+  const [extendReason, setExtendReason] = useState<string>('');
+  const [extendError, setExtendError] = useState<string | null>(null);
+  const [isSubmittingExtend, setIsSubmittingExtend] = useState<boolean>(false);
+
+  const handleCloseDonationEarly = async (camp: Campaign) => {
+    const confirmed = window.confirm(
+      `Tutup penerimaan donasi lebih awal untuk kampanye "${camp.title}"? Status kampanye tetap berjalan sampai jadwal misi & LPJ selesai, namun tidak ada donasi baru yang masuk.`
+    );
+    if (!confirmed) return;
+
+    setClosingDonationCampId(camp.id);
+    try {
+      const res = await api.post(`/campaigns/${camp.id}/close-donation`);
+      showToast(res.data?.message || 'Penerimaan donasi berhasil ditutup lebih awal.');
+      setInitiatorCampaigns((prev) =>
+        prev.map((c) =>
+          c.id === camp.id ? { ...c, isDonationClosed: true, isDonationOpen: false } : c
+        )
+      );
+      fetchInitiatorData();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal menutup penerimaan donasi.');
+    } finally {
+      setClosingDonationCampId(null);
+    }
+  };
+
+  const handleOpenExtendModal = (camp: Campaign) => {
+    const baseDate = camp.donationDeadline
+      ? new Date(`${String(camp.donationDeadline).slice(0, 10)}T00:00:00`)
+      : new Date();
+    const minBase = baseDate.getTime() > Date.now() ? baseDate : new Date();
+    minBase.setDate(minBase.getDate() + 7);
+    setExtendModalCampaign(camp);
+    setExtendNewDeadline(minBase.toISOString().split('T')[0]);
+    setExtendReason('');
+    setExtendError(null);
+  };
+
+  const handleCloseExtendModal = () => {
+    setExtendModalCampaign(null);
+    setExtendNewDeadline('');
+    setExtendReason('');
+    setExtendError(null);
+  };
+
+  const handleSubmitExtendDeadline = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!extendModalCampaign || isSubmittingExtend) return;
+    if (!extendNewDeadline) {
+      setExtendError('Pilih tanggal batas akhir donasi baru.');
+      return;
+    }
+    if (extendReason.trim().length < 5) {
+      setExtendError('Alasan perpanjangan tenggat minimal 5 karakter.');
+      return;
+    }
+
+    setExtendError(null);
+    setIsSubmittingExtend(true);
+    try {
+      const res = await api.post(`/campaigns/${extendModalCampaign.id}/extend-deadline`, {
+        new_deadline: extendNewDeadline,
+        reason: extendReason.trim(),
+      });
+      showToast(res.data?.message || 'Permintaan perpanjangan tenggat berhasil diproses.');
+      handleCloseExtendModal();
+      fetchInitiatorData();
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.errors?.new_deadline?.[0] ||
+        err?.response?.data?.errors?.reason?.[0] ||
+        err?.response?.data?.message ||
+        'Gagal memperpanjang tenggat donasi.';
+      setExtendError(msg);
+    } finally {
+      setIsSubmittingExtend(false);
+    }
+  };
+
+  const handleMarkCampaignCompleted = async (camp: Campaign) => {
+    const confirmed = window.confirm(
+      `Tandai kampanye "${camp.title}" sebagai Selesai (Completed)?`
+    );
+    if (!confirmed) return;
+
+    setCompletingCampId(camp.id);
+    try {
+      const res = await api.post(`/campaigns/${camp.id}/complete`);
+      showToast(res.data?.message || 'Kampanye berhasil ditandai selesai.');
+      fetchInitiatorData();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Kampanye belum memenuhi syarat untuk ditandai selesai.');
+    } finally {
+      setCompletingCampId(null);
+    }
+  };
 
   const handleOpenScheduleModal = (camp: Campaign) => {
     setScheduleModalCampaign(camp);
@@ -984,6 +1087,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                   String(camp.user_id) === String(currentUser.id) &&
                   camp.status !== 'draft';
                 const lpjEval = evaluateCampaignLpjStatus(camp);
+                const donationSummary = getDonationDeadlineSummary(camp);
                 const percentDana = camp.targetFunds
                   ? Math.min(100, Math.round(((camp.collectedFunds || 0) / camp.targetFunds) * 100))
                   : 0;
@@ -1064,19 +1168,51 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                         {/* Progress bars */}
                         <div className="space-y-2 pt-2 border-t border-slate-100">
                           {(camp.mode === 'dana' || camp.mode === 'keduanya') && (
-                            <div>
-                              <div className="flex items-center justify-between text-[11px] mb-1">
-                                <span className="text-slate-500">Donasi:</span>
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-500 flex items-center gap-1.5">
+                                  <span>Donasi:</span>
+                                  {donationSummary.isTargetExceeded && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                                      Target Terlampaui
+                                    </span>
+                                  )}
+                                </span>
                                 <span className="font-bold text-slate-900">
                                   {formatRupiah(camp.collectedFunds || 0)} ({percentDana}%)
                                 </span>
                               </div>
                               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                                 <div
-                                  className="bg-blue-600 h-full rounded-full transition-all"
+                                  className={`h-full rounded-full transition-all ${
+                                    donationSummary.isTargetExceeded ? 'bg-amber-500' : 'bg-blue-600'
+                                  }`}
                                   style={{ width: `${percentDana}%` }}
                                 ></div>
                               </div>
+                              {camp.status !== 'draft' && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] pt-0.5">
+                                  <span className={`font-bold px-2 py-0.5 rounded border ${
+                                    donationSummary.isClosedManually
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : donationSummary.isExpired
+                                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                                  }`}>
+                                    {donationSummary.statusLabel}
+                                    {donationSummary.formattedDate && donationSummary.isOpen
+                                      ? ` (${donationSummary.formattedDate})`
+                                      : ''}
+                                  </span>
+                                  {(donationSummary.disbursedAmount > 0 || (camp.collectedFunds || 0) > 0) && (
+                                    <span className="text-slate-600">
+                                      Dicairkan: <strong className="text-emerald-700">{formatRupiah(donationSummary.disbursedAmount)}</strong>
+                                      {' • '}
+                                      Sisa: <strong className="text-blue-700">{formatRupiah(donationSummary.remainingDisbursableAmount)}</strong>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -1185,6 +1321,49 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             <Trash2 className="w-3.5 h-3.5 text-rose-600" />
                             <span>Hapus</span>
                           </button>
+
+                          {/* Tombol Tutup Donasi Lebih Awal & Perpanjang Tenggat */}
+                          {camp.status === 'active' && (camp.mode === 'dana' || camp.mode === 'keduanya') && (
+                            <>
+                              {donationSummary.isOpen && (
+                                <button
+                                  type="button"
+                                  disabled={closingDonationCampId === camp.id}
+                                  onClick={() => handleCloseDonationEarly(camp)}
+                                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs disabled:opacity-50"
+                                  title="Tutup penerimaan donasi lebih awal tanpa mengubah kampanye menjadi selesai"
+                                >
+                                  <Lock className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>{closingDonationCampId === camp.id ? 'Menutup...' : 'Tutup Donasi Lebih Awal'}</span>
+                                </button>
+                              )}
+                              {!camp.isDonationClosed && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenExtendModal(camp)}
+                                  className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                                  title="Perpanjang batas akhir donasi"
+                                >
+                                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>Perpanjang Tenggat</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+
+                          {/* Tombol Tandai Kampanye Selesai (Completed) */}
+                          {camp.status === 'active' && camp.canMarkCompleted && (
+                            <button
+                              type="button"
+                              disabled={completingCampId === camp.id}
+                              onClick={() => handleMarkCampaignCompleted(camp)}
+                              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs disabled:opacity-50"
+                              title="Tandai kampanye selesai karena seluruh syarat telah terpenuhi"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{completingCampId === camp.id ? 'Menyimpan...' : 'Tandai Selesai'}</span>
+                            </button>
+                          )}
 
                           {/* Kontrol LPJ (disembunyikan sepenuhnya untuk kampanye draft) */}
                           {camp.status !== 'draft' && (
@@ -2501,6 +2680,122 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           onClose={handleCloseDisbursementModal}
           onSuccess={handleDisbursementSuccess}
         />
+
+        {/* Modal Perpanjang Tenggat Donasi */}
+        {extendModalCampaign && (
+          <div
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) handleCloseExtendModal();
+            }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-amber-50 to-white">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-xs">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Perpanjang Tenggat Donasi</h3>
+                    <p className="text-[11px] text-slate-500 line-clamp-1">{extendModalCampaign.title}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseExtendModal}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitExtendDeadline} className="p-6 space-y-4 text-xs">
+                {(extendModalCampaign.deadlineExtensionCount || 0) === 0 ? (
+                  <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>Perpanjangan Ke-1: Otomatis Disetujui</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-800 leading-relaxed">
+                      Perpanjangan pertama langsung aktif secara otomatis dan tercatat pada log transparansi publik serta audit Admin.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>Perpanjangan Ke-{(extendModalCampaign.deadlineExtensionCount || 0) + 1}: Butuh Persetujuan Admin</span>
+                    </div>
+                    <p className="text-[11px] text-amber-800 leading-relaxed">
+                      Karena tenggat sudah pernah diperpanjang sebelumnya, permohonan ini akan masuk antrean moderasi Admin sebelum tanggal tenggat diperbarui.
+                    </p>
+                  </div>
+                )}
+
+                {extendModalCampaign.donationDeadline && (
+                  <div className="text-[11px] text-slate-600">
+                    Batas akhir saat ini: <strong className="text-slate-900">{extendModalCampaign.donationDeadline}</strong>
+                  </div>
+                )}
+
+                {extendError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                    {extendError}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Tanggal Tenggat Donasi Baru <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={new Date(Date.now() + 86400000).toISOString().split('T')[0]}
+                    value={extendNewDeadline}
+                    onChange={(e) => setExtendNewDeadline(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden font-medium text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Alasan Perpanjangan Tenggat <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={extendReason}
+                    onChange={(e) => setExtendReason(e.target.value)}
+                    placeholder="Jelaskan alasan perpanjangan (tampil di transparansi publik & audit Admin)..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleCloseExtendModal}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingExtend}
+                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    {isSubmittingExtend
+                      ? 'Mengirim...'
+                      : (extendModalCampaign.deadlineExtensionCount || 0) === 0
+                      ? 'Terapkan Perpanjangan Ke-1'
+                      : 'Kirim Pengajuan ke Admin'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

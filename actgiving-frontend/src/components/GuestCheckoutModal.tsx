@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Campaign, DigitalInvoice, UserProfile } from '../types';
 import { formatRupiah } from '../utils/format';
+import { getDonationDeadlineSummary } from '../services/campaignService';
 import api from '../lib/axios';
 
 interface GuestCheckoutModalProps {
@@ -141,6 +142,18 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
   const handleProceedToPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return; // Strict Anti Double-Submit
+
+    if (campaign) {
+      const donationSummary = getDonationDeadlineSummary(campaign);
+      if (!donationSummary.isOpen) {
+        setApiError(
+          donationSummary.isClosedManually
+            ? 'Penerimaan donasi untuk kampanye ini telah ditutup lebih awal oleh inisiator.'
+            : 'Masa penerimaan donasi untuk kampanye ini telah berakhir.'
+        );
+        return;
+      }
+    }
 
     // 1. Amount validation
     if (selectedAmount < 10000) {

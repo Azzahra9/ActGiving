@@ -147,12 +147,13 @@ class CampaignDraftTest extends TestCase
                 'first_mission_description',
             ]);
 
-        // Terbitkan dengan misi pertama lengkap -> 200 & status active & muncul di katalog publik
+        // Terbitkan dengan misi pertama dan batas akhir donasi lengkap -> 200 & status active & muncul di katalog publik
         $publishRes = $this->actingAs($initiator, 'sanctum')
             ->putJson("/api/campaigns/{$draftId}", [
                 'status' => 'active',
                 'description' => 'Membangun kelas sementara untuk anak terdampak.',
                 'location' => 'Cianjur',
+                'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
                 'first_mission_title' => 'Pembersihan Lahan & Tenda Belajar',
                 'first_mission_date' => '2026-12-29',
                 'first_mission_start_time' => '08:00',

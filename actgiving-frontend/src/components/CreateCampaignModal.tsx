@@ -181,6 +181,11 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
   // Mode Dana fields
   const [targetFundsStr, setTargetFundsStr] = useState('25000000');
   const [deadlineDays, setDeadlineDays] = useState(30);
+  const [donationDeadline, setDonationDeadline] = useState(() => {
+    const future = new Date();
+    future.setDate(future.getDate() + 30);
+    return future.toISOString().split('T')[0];
+  });
 
   // Mode Relawan fields
   const [targetVolunteersStr, setTargetVolunteersStr] = useState('20');
@@ -232,6 +237,15 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         setLocationCity(campaignToEdit.locationCity || (currentUser?.city || 'Bandung'));
         setDescription(campaignToEdit.description || '');
         setTargetFundsStr(String(campaignToEdit.targetFunds || 25000000));
+        setDonationDeadline(
+          campaignToEdit.donationDeadline
+            ? String(campaignToEdit.donationDeadline).slice(0, 10)
+            : (() => {
+                const future = new Date();
+                future.setDate(future.getDate() + 30);
+                return future.toISOString().split('T')[0];
+              })()
+        );
         setTargetVolunteersStr(String(campaignToEdit.targetVolunteers || 20));
         setEventTime(campaignToEdit.eventTime || '08:00 - 16:00 WIB');
         if (campaignToEdit.rawActivityDate) {
@@ -265,6 +279,11 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         setImageFile(null);
         setImagePreview(null);
         setRemoveExistingImage(false);
+        setDonationDeadline(() => {
+          const future = new Date();
+          future.setDate(future.getDate() + 30);
+          return future.toISOString().split('T')[0];
+        });
         setFirstMissionTitle('');
         setFirstMissionDate(activityDate);
         setFirstMissionStartTime('08:00');
@@ -324,6 +343,11 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
       if ((mode === 'dana' || mode === 'keduanya') && targetAmount <= 0) {
         showValidationError('Target nominal dana harus lebih besar dari Rp 0.');
+        return;
+      }
+
+      if ((mode === 'dana' || mode === 'keduanya') && !donationDeadline) {
+        showValidationError('Batas akhir donasi wajib diisi untuk kampanye berbasis dana.');
         return;
       }
 
@@ -419,6 +443,9 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         formData.append('activity_date', activityDate);
       } else if (showFirstMissionBlock && firstMissionDate) {
         formData.append('activity_date', firstMissionDate);
+      }
+      if ((mode === 'dana' || mode === 'keduanya') && donationDeadline) {
+        formData.append('donation_deadline', donationDeadline);
       }
 
       const shouldIncludeFirstMission =
@@ -907,24 +934,42 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
               {/* Mode Conditional Inputs: Dana */}
               {(mode === 'dana' || mode === 'keduanya') && (
-                <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2">
+                <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2.5">
                   <span className="font-bold text-amber-900 block">Atribut Penggalangan Dana:</span>
-                  <div>
-                    <label htmlFor="campaign-target-funds" className="block font-semibold text-slate-700 mb-1">
-                      Target Nominal Dana (Rp)
-                    </label>
-                    <input
-                      id="campaign-target-funds"
-                      type="number"
-                      min={0}
-                      step={1000000}
-                      inputMode="numeric"
-                      value={targetFundsStr}
-                      onChange={(e) => setTargetFundsStr(e.target.value)}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden font-bold text-slate-900 transition-colors"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="campaign-target-funds" className="block font-semibold text-slate-700 mb-1">
+                        Target Nominal Dana (Rp)
+                      </label>
+                      <input
+                        id="campaign-target-funds"
+                        type="number"
+                        min={0}
+                        step={1000000}
+                        inputMode="numeric"
+                        value={targetFundsStr}
+                        onChange={(e) => setTargetFundsStr(e.target.value)}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden font-bold text-slate-900 transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="campaign-donation-deadline" className="block font-semibold text-slate-700 mb-1">
+                        Batas Akhir Donasi <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        id="campaign-donation-deadline"
+                        type="date"
+                        min={new Date().toISOString().split('T')[0]}
+                        value={donationDeadline}
+                        onChange={(e) => setDonationDeadline(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden font-medium text-slate-900 transition-colors text-xs"
+                      />
+                    </div>
                   </div>
+                  <p className="text-[11px] text-amber-900/80 leading-relaxed">
+                    Terpisah dari jadwal kegiatan relawan. Donasi tetap dapat masuk meskipun melampaui 100% target hingga batas akhir ini berakhir atau ditutup lebih awal oleh inisiator.
+                  </p>
                 </div>
               )}
 

@@ -19,6 +19,7 @@ export interface CreateCampaignPayload {
   target_volunteers?: number;
   location?: string;
   activity_date?: string;
+  donation_deadline?: string;
   image?: File | null;
   image_url?: string | null;
   first_mission_title?: string;
@@ -196,7 +197,9 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
       ? 'rejected' 
       : item.status === 'suspended'
       ? 'suspended'
-      : (item.status === 'closed' || item.status === 'completed')
+      : item.status === 'completed'
+      ? 'completed'
+      : item.status === 'closed'
       ? 'closed'
       : 'pending_approval',
     targetFunds: targetFunds,
@@ -226,8 +229,110 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
     canUploadLpj: typeof item.can_upload_lpj === 'boolean' ? item.can_upload_lpj : undefined,
     lpjRequired: typeof item.lpj_required === 'boolean' ? item.lpj_required : undefined,
     lpjLockReason: item.lpj_lock_reason ?? null,
+    donationDeadline: item.donation_deadline ? String(item.donation_deadline).slice(0, 10) : null,
+    isDonationClosed: Boolean(item.is_donation_closed),
+    isDonationOpen: typeof item.is_donation_open === 'boolean' ? item.is_donation_open : undefined,
+    isTargetExceeded: typeof item.is_target_exceeded === 'boolean' ? item.is_target_exceeded : undefined,
+    deadlineExtensionCount: Number(item.deadline_extension_count || 0),
+    deadlineExtensionLogs: Array.isArray(item.deadline_extension_logs) ? item.deadline_extension_logs : [],
+    deadlineExtensions: Array.isArray(item.deadline_extensions) ? item.deadline_extensions : [],
+    disbursedAmount: item.disbursed_amount != null ? Number(item.disbursed_amount) : undefined,
+    remainingDisbursableAmount:
+      item.remaining_disbursable_amount != null ? Number(item.remaining_disbursable_amount) : undefined,
+    canMarkCompleted: typeof item.can_mark_completed === 'boolean' ? item.can_mark_completed : undefined,
+    completionLockReason: item.completion_lock_reason ?? null,
     schedules: Array.isArray(item.schedules) ? item.schedules : [],
     disbursements: Array.isArray(item.disbursements) ? item.disbursements : [],
+  };
+};
+
+export interface DonationDeadlineSummary {
+  isOpen: boolean;
+  isClosedManually: boolean;
+  isExpired: boolean;
+  daysLeft: number | null;
+  formattedDate: string | null;
+  statusLabel: string;
+  isTargetExceeded: boolean;
+  disbursedAmount: number;
+  remainingDisbursableAmount: number;
+  approvedDisbursementsCount: number;
+}
+
+/**
+ * Evaluasi status batas akhir donasi, ketercapaian target (>100%), dan rincian saldo dicairkan.
+ */
+export const getDonationDeadlineSummary = (camp: Campaign): DonationDeadlineSummary => {
+  const status = camp.status || 'pending_approval';
+  const isClosedManually = Boolean(camp.isDonationClosed);
+  const rawDeadline = camp.donationDeadline ? String(camp.donationDeadline).slice(0, 10) : null;
+
+  let isExpired = false;
+  let daysLeft: number | null = null;
+  let formattedDate: string | null = null;
+
+  if (rawDeadline) {
+    const endOfDeadline = new Date(`${rawDeadline}T23:59:59+07:00`);
+    if (!Number.isNaN(endOfDeadline.getTime())) {
+      const diffMs = endOfDeadline.getTime() - Date.now();
+      isExpired = diffMs < 0;
+      daysLeft = Math.max(0, Math.ceil(diffMs / 86400000));
+      formattedDate = new Date(`${rawDeadline}T00:00:00+07:00`).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+  }
+
+  const fallbackOpen =
+    status === 'active' &&
+    camp.mode !== 'relawan' &&
+    !isClosedManually &&
+    !isExpired;
+
+  const isOpen = typeof camp.isDonationOpen === 'boolean' ? camp.isDonationOpen : fallbackOpen;
+
+  const collected = Number(camp.collectedFunds || 0);
+  const target = Number(camp.targetFunds || 0);
+  const isTargetExceeded =
+    typeof camp.isTargetExceeded === 'boolean'
+      ? camp.isTargetExceeded
+      : target > 0 && collected > target;
+
+  const approvedDisbursements = Array.isArray(camp.disbursements)
+    ? camp.disbursements.filter((d) => ['approved', 'disbursed'].includes(String(d?.status || '').toLowerCase()))
+    : [];
+
+  const fallbackDisbursed = approvedDisbursements.reduce((sum, d) => sum + Number(d?.amount || 0), 0);
+  const disbursedAmount = typeof camp.disbursedAmount === 'number' ? camp.disbursedAmount : fallbackDisbursed;
+  const remainingDisbursableAmount =
+    typeof camp.remainingDisbursableAmount === 'number'
+      ? camp.remainingDisbursableAmount
+      : Math.max(0, collected - disbursedAmount);
+
+  let statusLabel = 'Donasi Dibuka';
+  if (status === 'closed' || status === 'completed') {
+    statusLabel = 'Kampanye Selesai';
+  } else if (isClosedManually) {
+    statusLabel = 'Donasi Ditutup';
+  } else if (isExpired) {
+    statusLabel = 'Masa Donasi Berakhir';
+  } else if (daysLeft !== null) {
+    statusLabel = daysLeft === 0 ? 'Hari Terakhir Donasi' : `Sisa ${daysLeft} Hari Donasi`;
+  }
+
+  return {
+    isOpen,
+    isClosedManually,
+    isExpired,
+    daysLeft,
+    formattedDate,
+    statusLabel,
+    isTargetExceeded,
+    disbursedAmount,
+    remainingDisbursableAmount,
+    approvedDisbursementsCount: approvedDisbursements.length,
   };
 };
 

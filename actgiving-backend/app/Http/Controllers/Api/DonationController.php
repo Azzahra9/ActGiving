@@ -20,6 +20,39 @@ use Illuminate\Support\Str;
  */
 class DonationController extends Controller
 {
+    private function validateCampaignDonationAvailability(Campaign $campaign): ?JsonResponse
+    {
+        if ($campaign->status !== 'active') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye ini tidak sedang menerima donasi.',
+            ], 422);
+        }
+
+        if ($campaign->campaign_mode === 'volunteer_only') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye ini hanya menerima pendaftaran relawan, bukan penggalangan dana.',
+            ], 422);
+        }
+
+        if ((bool) $campaign->is_donation_closed) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Penerimaan donasi telah ditutup oleh inisiator.',
+            ], 422);
+        }
+
+        if (! $campaign->isDonationOpen()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masa penerimaan donasi kampanye ini telah berakhir melewati batas waktu.',
+            ], 422);
+        }
+
+        return null;
+    }
+
     /**
      * Helper untuk membuat data dummy pembayaran (QRIS / Virtual Account).
      */
@@ -89,12 +122,9 @@ class DonationController extends Controller
             ], 404);
         }
 
-        // UC-04 A2: kampanye yang dibekukan / belum aktif tidak menerima donasi
-        if ($campaign->status !== 'active') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Kampanye ini tidak sedang menerima donasi.',
-            ], 422);
+        // UC-04 A2: kampanye yang dibekukan / belum aktif / ditutup / lewat tenggat tidak menerima donasi
+        if ($blocked = $this->validateCampaignDonationAvailability($campaign)) {
+            return $blocked;
         }
 
         $rawChannel = $validated['payment_channel'] ?? $validated['payment_method'] ?? 'qris';
@@ -201,19 +231,8 @@ class DonationController extends Controller
 
         $campaign = Campaign::findOrFail($validated['campaign_id']);
 
-        // Validasi status kampanye
-        if ($campaign->status !== 'active') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Donasi tidak dapat diproses karena kampanye belum aktif atau telah ditutup.',
-            ], 422);
-        }
-
-        if ($campaign->campaign_mode === 'volunteer_only') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Kampanye ini hanya menerima pendaftaran relawan, bukan penggalangan dana.',
-            ], 422);
+        if ($blocked = $this->validateCampaignDonationAvailability($campaign)) {
+            return $blocked;
         }
 
         $refCode = 'INV-GST-'.date('Ymd').'-'.strtoupper(Str::random(6));
@@ -266,11 +285,8 @@ class DonationController extends Controller
 
         $campaign = Campaign::findOrFail($validated['campaign_id']);
 
-        if ($campaign->status !== 'active' || $campaign->campaign_mode === 'volunteer_only') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Kampanye tidak aktif atau tidak menerima donasi dana.',
-            ], 422);
+        if ($blocked = $this->validateCampaignDonationAvailability($campaign)) {
+            return $blocked;
         }
 
         $refCode = 'INV-USR-'.date('Ymd').'-'.strtoupper(Str::random(6));

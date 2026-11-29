@@ -72,6 +72,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/my-campaigns', [CampaignController::class, 'myCampaigns']);
     Route::put('/campaigns/{id}', [CampaignController::class, 'update']);
     Route::delete('/campaigns/{id}', [CampaignController::class, 'destroy']);
+    Route::post('/campaigns/{id}/close-donation', [CampaignController::class, 'closeDonation']);
+    Route::post('/campaigns/{id}/extend-deadline', [CampaignController::class, 'extendDeadline']);
+    Route::post('/campaigns/{id}/complete', [CampaignController::class, 'complete']);
     Route::post('/campaigns/{id}/lpj', [LPJController::class, 'store']); // FR-12: Upload LPJ via FileUploadService
     Route::put('/campaigns/{campaign_id}/lpj/{id}', [LPJController::class, 'update']);
     Route::patch('/campaigns/{campaign_id}/lpj/{id}', [LPJController::class, 'update']);
@@ -121,6 +124,11 @@ Route::middleware('auth:sanctum')->group(function () {
         // FR-13 / REP-02: Monitoring & Tindak Lanjut Aduan Kampanye Fiktif
         Route::get('/reports', [AdminController::class, 'indexReports']);
         Route::patch('/reports/{id}/status', [AdminController::class, 'updateReportStatus']);
+
+        // Moderasi Perpanjangan Tenggat Donasi (Ke-2+) & Audit Log Perpanjangan
+        Route::get('/deadline-extensions', [AdminController::class, 'indexDeadlineExtensions']);
+        Route::post('/deadline-extensions/{id}/approve', [AdminController::class, 'approveDeadlineExtension']);
+        Route::post('/deadline-extensions/{id}/reject', [AdminController::class, 'rejectDeadlineExtension']);
 
         // Verifikasi & Pengelolaan Role User
         Route::get('/users', [AdminController::class, 'indexUsers']);

@@ -12,11 +12,12 @@ import {
   Camera,
   Share2,
   Flag,
-  Check
+  Check,
+  Lock
 } from 'lucide-react';
 import { Campaign } from '../types';
 import { formatRupiah } from '../utils/format';
-import campaignService, { resolveImageUrl } from '../services/campaignService';
+import campaignService, { getDonationDeadlineSummary, resolveImageUrl } from '../services/campaignService';
 
 interface CampaignDetailModalProps {
   campaign: Campaign | null;
@@ -72,6 +73,12 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
   const isRelawanMode = active.mode === 'relawan';
   const isKeduanyaMode = active.mode === 'keduanya';
   const isClosed = active.status === 'closed' || active.status === 'completed';
+  const donationSummary = getDonationDeadlineSummary(active);
+  const verifiedLpjCount = (active.lpjReports || []).filter(
+    (r) => r && (r.status === 'verified' || r.status === 'sah')
+  ).length;
+  const totalLpjCount = (active.lpjReports || []).length;
+  const extensionLogs = Array.isArray(active.deadlineExtensionLogs) ? active.deadlineExtensionLogs : [];
 
   const fundPercent =
     active.targetFunds && active.collectedFunds
@@ -144,10 +151,21 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
                 ? 'Mode: Butuh Relawan'
                 : 'Mode: Dana & Relawan'}
             </span>
-            {isClosed && (
+            {isClosed ? (
               <span className="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Selesai & Sah
+                Selesai / Ditutup
+              </span>
+            ) : (
+              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-blue-600/90 text-white flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" />
+                Sedang Berjalan
+              </span>
+            )}
+            {(isDanaMode || isKeduanyaMode) && donationSummary.isTargetExceeded && !isClosed && (
+              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-slate-900" />
+                Target Terlampaui
               </span>
             )}
           </div>
@@ -220,13 +238,20 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
           {/* Progress Metrik */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {(isDanaMode || isKeduanyaMode) && (
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/70 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/70 space-y-3">
+                <div className="flex items-center justify-between text-xs gap-2">
                   <span className="font-semibold text-slate-600 flex items-center gap-1.5">
                     <Coins className="w-4 h-4 text-brand-blue" />
-                    Dana Terkumpul
+                    Total Dana Terkumpul
                   </span>
-                  <span className="font-bold text-brand-blue">{fundPercent}%</span>
+                  <div className="flex items-center gap-1.5">
+                    {donationSummary.isTargetExceeded && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        Target Terlampaui ({Math.round(((active.collectedFunds || 0) / (active.targetFunds || 1)) * 100)}%)
+                      </span>
+                    )}
+                    <span className="font-bold text-brand-blue">{fundPercent}%</span>
+                  </div>
                 </div>
                 <div className="text-base font-extrabold text-slate-900">
                   {formatRupiah(active.collectedFunds || 0)}
@@ -236,9 +261,72 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
                 </div>
                 <div className="w-full bg-white h-2 rounded-full overflow-hidden border border-blue-100">
                   <div
-                    className="h-full bg-brand-blue rounded-full transition-all duration-500"
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      donationSummary.isTargetExceeded ? 'bg-amber-500' : 'bg-brand-blue'
+                    }`}
                     style={{ width: `${fundPercent}%` }}
                   />
+                </div>
+
+                {/* Masa Donasi & Batas Akhir */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-0.5">
+                  <span className={`font-bold ${
+                    donationSummary.isClosedManually
+                      ? 'text-rose-700'
+                      : donationSummary.isExpired
+                      ? 'text-amber-700'
+                      : 'text-blue-800'
+                  }`}>
+                    {donationSummary.statusLabel}
+                  </span>
+                  {donationSummary.formattedDate && (
+                    <span className="text-slate-500">
+                      Tenggat: <strong className="text-slate-700">{donationSummary.formattedDate}</strong>
+                    </span>
+                  )}
+                </div>
+
+                {/* Rincian Transparansi Saldo */}
+                <div className="bg-white/90 rounded-xl p-3 border border-blue-100 space-y-2 text-[11px]">
+                  <div className="font-bold text-slate-800 text-[10px] uppercase tracking-wider">
+                    Rincian Transparansi Saldo
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Total Terkumpul</span>
+                    <span className="font-bold text-slate-900">{formatRupiah(active.collectedFunds || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-slate-500 flex items-center gap-1.5 flex-wrap">
+                      <span>Sudah Dicairkan</span>
+                      {donationSummary.approvedDisbursementsCount > 0 && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          {donationSummary.approvedDisbursementsCount === 1
+                            ? 'Dana Tahap 1 Dicairkan'
+                            : `${donationSummary.approvedDisbursementsCount} Tahap Dicairkan`}
+                        </span>
+                      )}
+                      {donationSummary.disbursedAmount > 0 && (
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                          verifiedLpjCount > 0
+                            ? 'bg-blue-50 text-blue-800 border-blue-200'
+                            : totalLpjCount > 0
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}>
+                          {verifiedLpjCount > 0
+                            ? 'LPJ Terverifikasi'
+                            : totalLpjCount > 0
+                            ? 'LPJ Menunggu Audit'
+                            : 'Belum Ada LPJ'}
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-bold text-emerald-700">{formatRupiah(donationSummary.disbursedAmount)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                    <span className="text-slate-600 font-medium">Sisa Saldo Belum Dicairkan</span>
+                    <span className="font-bold text-brand-blue">{formatRupiah(donationSummary.remainingDisbursableAmount)}</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -336,21 +424,62 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
             );
           })()}
 
+          {/* Riwayat Perpanjangan Tenggat Donasi Publik */}
+          {extensionLogs.length > 0 && (
+            <div className="space-y-2.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-amber-600" />
+                <span>Riwayat Perpanjangan Tenggat Donasi ({extensionLogs.length}x)</span>
+              </h4>
+              <div className="space-y-2">
+                {extensionLogs.map((log, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-2xl bg-amber-50/60 border border-amber-200/80 text-xs space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-amber-950">
+                        Perpanjangan Ke-{log.extension_number || idx + 1}: {log.old_deadline || '-'} → {log.new_deadline}
+                      </span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-amber-200 text-amber-800">
+                        {log.approved_by || 'Disetujui'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-700 leading-relaxed">
+                      Alasan: {log.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Action CTA & Tombol Bagikan */}
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">
               {!isClosed && (isDanaMode || isKeduanyaMode) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onDonateClick(active);
-                  }}
-                  className="flex-1 min-w-[160px] py-2.5 px-4 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Coins className="w-4 h-4" />
-                  <span>Donasi Sekarang</span>
-                </button>
+                donationSummary.isOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onDonateClick(active);
+                    }}
+                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Coins className="w-4 h-4" />
+                    <span>Donasi Sekarang</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-slate-200 text-slate-500 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>{donationSummary.isClosedManually ? 'Donasi Ditutup' : 'Masa Donasi Berakhir'}</span>
+                  </button>
+                )
               )}
 
               {!isClosed && (isRelawanMode || isKeduanyaMode) && (

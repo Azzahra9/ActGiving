@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CampaignDeadlineExtension;
 use App\Models\CampaignReport;
 use App\Models\Disbursement;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,7 @@ class AdminController extends Controller
      */
     public function indexCampaigns(Request $request): JsonResponse
     {
-        $query = Campaign::with(['category', 'user:id,name,email,is_verified', 'lpjReports']);
+        $query = Campaign::with(['category', 'user:id,name,email,is_verified', 'lpjReports', 'disbursements', 'schedules', 'deadlineExtensions']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -49,8 +51,18 @@ class AdminController extends Controller
         $campaign = Campaign::findOrFail($id);
 
         $validated = $request->validate([
-            'status' => 'required|in:active,rejected,closed,suspended',
+            'status' => 'required|in:active,rejected,closed,completed,suspended',
         ]);
+
+        if ($validated['status'] === 'completed') {
+            $eligibility = $campaign->evaluateCompletionEligibility();
+            if (! ($eligibility['can_mark_completed'] ?? false)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $eligibility['completion_lock_reason'] ?? 'Kampanye belum memenuhi syarat untuk diselesaikan (completed).',
+                ], 422);
+            }
+        }
 
         $campaign->status = $validated['status'];
         $campaign->save();
@@ -393,5 +405,159 @@ class AdminController extends Controller
             'message' => "Status laporan aduan berhasil diubah menjadi: {$report->status}.",
             'data' => $report,
         ]);
+    }
+
+    /**
+     * Daftar Pengajuan Perpanjangan Tenggat Donasi & Log Perpanjangan Otomatis (Admin)
+     * Endpoint: GET /api/admin/deadline-extensions
+     */
+    public function indexDeadlineExtensions(Request $request): JsonResponse
+    {
+        $query = CampaignDeadlineExtension::with([
+            'campaign:id,title,user_id,donation_deadline,deadline_extension_count,status,campaign_mode',
+            'user:id,name,email',
+            'reviewer:id,name',
+        ]);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $extensions = $query
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->latest()
+            ->get();
+
+        // Kumpulkan pula log perpanjangan otomatis ke-1 untuk keperluan audit Admin
+        $campaignsWithLogs = Campaign::with('user:id,name,email')
+            ->where('deadline_extension_count', '>', 0)
+            ->get(['id', 'user_id', 'title', 'donation_deadline', 'deadline_extension_count', 'deadline_extension_logs', 'status']);
+
+        $autoLogs = [];
+        foreach ($campaignsWithLogs as $camp) {
+            $logs = is_array($camp->deadline_extension_logs) ? $camp->deadline_extension_logs : [];
+            foreach ($logs as $log) {
+                $autoLogs[] = [
+                    'campaign_id' => $camp->id,
+                    'campaign_title' => $camp->title,
+                    'initiator_name' => $camp->user?->name ?? 'Inisiator',
+                    'extension_number' => $log['extension_number'] ?? 1,
+                    'old_deadline' => $log['old_deadline'] ?? null,
+                    'new_deadline' => $log['new_deadline'] ?? null,
+                    'reason' => $log['reason'] ?? '',
+                    'approved_by' => $log['approved_by'] ?? 'Sistem',
+                    'approved_at' => $log['approved_at'] ?? null,
+                    'type' => $log['type'] ?? 'auto_first_extension',
+                ];
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $extensions,
+            'auto_logs' => $autoLogs,
+        ]);
+    }
+
+    /**
+     * Setujui Pengajuan Perpanjangan Tenggat Ke-2+ (Admin)
+     * Endpoint: POST /api/admin/deadline-extensions/{id}/approve
+     */
+    public function approveDeadlineExtension(Request $request, $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'admin_note' => 'nullable|string|max:1000',
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $validated) {
+            $extension = CampaignDeadlineExtension::where('id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($extension->status !== 'pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Pengajuan perpanjangan ini sudah diproses dengan status: {$extension->status}.",
+                ], 422);
+            }
+
+            $campaign = Campaign::where('id', $extension->campaign_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $newDeadlineStr = Carbon::parse($extension->new_deadline)->format('Y-m-d');
+            $oldDeadlineStr = $campaign->donation_deadline
+                ? Carbon::parse($campaign->donation_deadline)->format('Y-m-d')
+                : ($extension->old_deadline ? Carbon::parse($extension->old_deadline)->format('Y-m-d') : null);
+
+            $nextCount = ((int) ($campaign->deadline_extension_count ?? 0)) + 1;
+            $logs = is_array($campaign->deadline_extension_logs) ? $campaign->deadline_extension_logs : [];
+            $logs[] = [
+                'extension_number' => $nextCount,
+                'old_deadline' => $oldDeadlineStr,
+                'new_deadline' => $newDeadlineStr,
+                'reason' => $extension->reason,
+                'approved_by' => 'Admin: ' . ($request->user()?->name ?? 'Administrator'),
+                'approved_at' => now('Asia/Jakarta')->toIso8601String(),
+                'type' => 'admin_approved_extension',
+                'admin_note' => $validated['admin_note'] ?? null,
+            ];
+
+            $campaign->donation_deadline = $newDeadlineStr;
+            $campaign->deadline_extension_count = $nextCount;
+            $campaign->deadline_extension_logs = $logs;
+            $campaign->save();
+
+            $extension->status = 'approved';
+            $extension->admin_note = $validated['admin_note'] ?? null;
+            $extension->reviewed_by = $request->user()?->id;
+            $extension->reviewed_at = now();
+            $extension->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pengajuan perpanjangan tenggat donasi berhasil disetujui.',
+                'data' => [
+                    'extension' => $extension->fresh(['campaign', 'user:id,name,email', 'reviewer:id,name']),
+                    'campaign' => $campaign->fresh(),
+                ],
+            ]);
+        });
+    }
+
+    /**
+     * Tolak Pengajuan Perpanjangan Tenggat Ke-2+ (Admin)
+     * Endpoint: POST /api/admin/deadline-extensions/{id}/reject
+     */
+    public function rejectDeadlineExtension(Request $request, $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'admin_note' => 'nullable|string|max:1000',
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $validated) {
+            $extension = CampaignDeadlineExtension::where('id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($extension->status !== 'pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Pengajuan perpanjangan ini sudah diproses dengan status: {$extension->status}.",
+                ], 422);
+            }
+
+            $extension->status = 'rejected';
+            $extension->admin_note = $validated['admin_note'] ?? null;
+            $extension->reviewed_by = $request->user()?->id;
+            $extension->reviewed_at = now();
+            $extension->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pengajuan perpanjangan tenggat donasi telah ditolak.',
+                'data' => $extension->fresh(['campaign', 'user:id,name,email', 'reviewer:id,name']),
+            ]);
+        });
     }
 }
