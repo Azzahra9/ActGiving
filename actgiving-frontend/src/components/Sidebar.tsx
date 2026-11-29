@@ -40,6 +40,7 @@ interface SidebarProps {
   onSelectAdminTab: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports') => void;
   campaigns?: Campaign[];
   volunteerStats?: VolunteerStats;
+  pendingVolunteersCount?: number;
   onOpenCreateCampaign: () => void;
   onOpenAuth: () => void;
   onOpenSourceModal: () => void;
@@ -62,6 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectAdminTab,
   campaigns = [],
   volunteerStats,
+  pendingVolunteersCount = 0,
   onOpenCreateCampaign,
   onOpenAuth,
   onOpenSourceModal,
@@ -474,11 +476,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         ? theme.activeBg
                         : 'text-slate-300 ' + theme.hoverBg
                     } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Pendaftar Relawan Lapangan"
+                    title={
+                      pendingVolunteersCount > 0
+                        ? `Pendaftar Relawan Lapangan (${pendingVolunteersCount} menunggu persetujuan)`
+                        : 'Pendaftar Relawan Lapangan'
+                    }
                   >
-                    <Users className="w-4 h-4 shrink-0 text-sky-400" />
+                    <div className="relative shrink-0">
+                      <Users className="w-4 h-4 text-sky-400" />
+                      {isCollapsedDesktop && !isOpenMobile && pendingVolunteersCount > 0 && (
+                        <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-slate-900 animate-pulse" />
+                      )}
+                    </div>
                     {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Pendaftar Relawan</span>
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Pendaftar Relawan</span>
+                        {pendingVolunteersCount > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-rose-500 text-white font-bold shadow-xs shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                            <span>{pendingVolunteersCount}</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </button>
 

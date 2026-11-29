@@ -58,10 +58,12 @@ export default function App() {
   const [inisiatorTab, setInisiatorTab] = useState<'kampanye' | 'lpj' | 'relawan' | 'panduan'>('kampanye');
   const [adminTab, setAdminTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports'>('moderasi');
   const [volunteerStats, setVolunteerStats] = useState<VolunteerStats>(DEFAULT_VOLUNTEER_STATS);
+  const [pendingVolunteersCount, setPendingVolunteersCount] = useState<number>(0);
 
   useEffect(() => {
     if (currentUser.role === 'guest') {
       setVolunteerStats(DEFAULT_VOLUNTEER_STATS);
+      setPendingVolunteersCount(0);
     }
   }, [currentUser.id, currentUser.role]);
 
@@ -417,6 +419,7 @@ export default function App() {
           }}
           campaigns={campaigns}
           volunteerStats={volunteerStats}
+          pendingVolunteersCount={pendingVolunteersCount}
           onOpenCreateCampaign={handleOpenCreateCampaign}
           onOpenAuth={() => setIsAuthOpen(true)}
           onOpenSourceModal={() => setIsSourceOpen(true)}
@@ -485,6 +488,7 @@ export default function App() {
                 onOpenLpjModal={(camp) => setLpjCampaign(camp)}
                 activeTab={inisiatorTab}
                 onTabChange={setInisiatorTab}
+                onPendingVolunteersCountChange={setPendingVolunteersCount}
               />
             </ErrorBoundary>
           )}

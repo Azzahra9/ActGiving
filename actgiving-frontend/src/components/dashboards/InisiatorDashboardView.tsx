@@ -26,6 +26,7 @@ interface InisiatorDashboardViewProps {
   onOpenLpjModal: (campaign: Campaign) => void;
   activeTab?: 'kampanye' | 'lpj' | 'relawan' | 'panduan';
   onTabChange?: (tab: 'kampanye' | 'lpj' | 'relawan' | 'panduan') => void;
+  onPendingVolunteersCountChange?: (count: number) => void;
 }
 
 export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
@@ -40,7 +41,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   onDeleteLpj,
   onOpenLpjModal,
   activeTab: propActiveTab,
-  onTabChange
+  onTabChange,
+  onPendingVolunteersCountChange
 }) => {
   const [internalTab, setInternalTab] = useState<'kampanye' | 'lpj' | 'relawan' | 'panduan'>('kampanye');
   const activeTab = propActiveTab || internalTab;
@@ -76,6 +78,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   const calculatedBudgetTotal = budgetItems.reduce((sum, item) => sum + item.amount, 0);
 
   const [initiatorCampaigns, setInitiatorCampaigns] = useState<Campaign[]>([]);
+  const initiatorCampaignsRef = useRef<Campaign[]>([]);
+  initiatorCampaignsRef.current = initiatorCampaigns;
   const [volunteersList, setVolunteersList] = useState<any[]>([]);
   const [isLoadingVolunteers, setIsLoadingVolunteers] = useState<boolean>(false);
   const [selectedVolunteerModal, setSelectedVolunteerModal] = useState<any | null>(null);
@@ -136,7 +140,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
       // 2. Fallback: hanya jika request /initiator/volunteers gagal (res === null)
       // Gunakan HANYA kampanye milik inisiator sendiri (initiatorCampaigns), jangan ambil seluruh kampanye publik
-      const sourceCampaigns = initiatorCampaigns.length > 0 ? initiatorCampaigns : [];
+      const sourceCampaigns = initiatorCampaignsRef.current.length > 0 ? initiatorCampaignsRef.current : [];
       if (sourceCampaigns.length > 0) {
         const regPromises = sourceCampaigns.map((c: Campaign) =>
           api.get(`/campaigns/${c.id}/registrations`).catch(() => null)
@@ -166,7 +170,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     } finally {
       setIsLoadingVolunteers(false);
     }
-  }, [initiatorCampaigns]);
+  }, []);
 
   // Fetch real initiator campaigns from Laravel REST API
   // Fetch real initiator campaigns from Laravel REST API
@@ -187,6 +191,19 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     fetchInitiatorData();
     fetchVolunteersList();
   }, [fetchInitiatorData, fetchVolunteersList, campaigns]);
+
+  // Hitung jumlah pendaftar relawan baru berstatus pending secara reaktif & sinkronkan ke parent/Sidebar
+  const pendingVolunteersCount = React.useMemo(
+    () =>
+      volunteersList.filter(
+        (v) => !v.status || String(v.status).toLowerCase() === 'pending'
+      ).length,
+    [volunteersList]
+  );
+
+  useEffect(() => {
+    onPendingVolunteersCountChange?.(pendingVolunteersCount);
+  }, [pendingVolunteersCount, onPendingVolunteersCountChange]);
 
   // Refetch saat tab relawan dibuka
   useEffect(() => {
@@ -727,6 +744,11 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                 <>
                   <Users className="w-5 h-5 text-blue-600 shrink-0" />
                   <span>Pendaftar Relawan Lapangan</span>
+                  {pendingVolunteersCount > 0 && (
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 font-bold">
+                      {pendingVolunteersCount} Menunggu Persetujuan
+                    </span>
+                  )}
                 </>
               )}
               {activeTab === 'panduan' && (
