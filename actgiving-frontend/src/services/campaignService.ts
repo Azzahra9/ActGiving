@@ -9,14 +9,15 @@ export interface CampaignQueryParams {
 }
 
 export interface CreateCampaignPayload {
+  status?: 'draft' | 'pending' | 'active';
   category_id?: number | string;
   category_name?: string;
   title: string;
-  description: string;
+  description?: string;
   campaign_mode: 'fund_only' | 'volunteer_only' | 'both';
-  target_amount: number;
-  target_volunteers: number;
-  location: string;
+  target_amount?: number;
+  target_volunteers?: number;
+  location?: string;
   activity_date?: string;
   image?: File | null;
   image_url?: string | null;
@@ -189,6 +190,8 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
     description: item.description || '',
     status: item.status === 'active' 
       ? 'active' 
+      : item.status === 'draft'
+      ? 'draft'
       : item.status === 'rejected' 
       ? 'rejected' 
       : item.status === 'suspended'
@@ -275,14 +278,15 @@ export const campaignService = {
       body = payload;
     } else {
       body = new FormData();
+      if (payload.status) body.append('status', payload.status);
       if (payload.category_id != null) body.append('category_id', String(payload.category_id));
       if (payload.category_name) body.append('category_name', payload.category_name);
       body.append('title', payload.title);
-      body.append('description', payload.description);
+      if (payload.description != null) body.append('description', payload.description);
       body.append('campaign_mode', payload.campaign_mode);
-      body.append('target_amount', String(payload.target_amount));
-      body.append('target_volunteers', String(payload.target_volunteers));
-      body.append('location', payload.location);
+      body.append('target_amount', String(payload.target_amount ?? 0));
+      body.append('target_volunteers', String(payload.target_volunteers ?? 0));
+      if (payload.location != null) body.append('location', payload.location);
       if (payload.activity_date) body.append('activity_date', payload.activity_date);
       if (payload.image) body.append('image', payload.image);
       if (payload.image_url) body.append('image_url', payload.image_url);

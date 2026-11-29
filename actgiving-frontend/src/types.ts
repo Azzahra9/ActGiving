@@ -146,7 +146,7 @@ export interface Campaign {
   imageUrl?: string;
   description: string;
   initiatorAvatar?: string;
-  status?: 'active' | 'pending' | 'pending_approval' | 'rejected' | 'completed' | 'closed' | 'suspended';
+  status?: 'draft' | 'active' | 'pending' | 'pending_approval' | 'rejected' | 'completed' | 'closed' | 'suspended';
   // Mode Dana
   targetFunds?: number;
   collectedFunds?: number;

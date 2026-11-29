@@ -1,0 +1,202 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Campaign;
+use App\Models\CampaignSchedule;
+use App\Models\Category;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class CampaignDraftTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_initiator_can_save_minimal_draft_without_description_location_or_first_mission(): void
+    {
+        $initiator = User::factory()->create();
+
+        $response = $this->actingAs($initiator, 'sanctum')->postJson('/api/campaigns', [
+            'title' => 'Draft Aksi Banjir',
+            'campaign_mode' => 'both',
+            'status' => 'draft',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.title', 'Draft Aksi Banjir')
+            ->assertJsonPath('data.status', 'draft')
+            ->assertJsonCount(0, 'data.schedules');
+
+        $this->assertDatabaseHas('campaigns', [
+            'title' => 'Draft Aksi Banjir',
+            'status' => 'draft',
+        ]);
+        $this->assertEquals(0, CampaignSchedule::count());
+    }
+
+    public function test_draft_with_first_mission_data_persists_schedule(): void
+    {
+        $initiator = User::factory()->create();
+        $category = Category::create(['category_name' => 'Sosial']);
+
+        $response = $this->actingAs($initiator, 'sanctum')->postJson('/api/campaigns', [
+            'category_id' => $category->id,
+            'title' => 'Draft Dengan Misi Awal',
+            'campaign_mode' => 'volunteer_only',
+            'status' => 'draft',
+            'first_mission_title' => 'Persiapan Posko',
+            'first_mission_date' => '2026-12-28',
+            'first_mission_start_time' => '08:00',
+            'first_mission_end_time' => '12:00',
+            'first_mission_description' => 'Menata logistik awal di posko.',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.status', 'draft')
+            ->assertJsonCount(1, 'data.schedules');
+
+        $this->assertEquals(1, CampaignSchedule::count());
+    }
+
+    public function test_draft_is_hidden_from_public_and_rejects_donations_and_volunteers_but_visible_in_my_campaigns(): void
+    {
+        $initiator = User::factory()->create();
+        $volunteer = User::factory()->create();
+        $category = Category::create(['category_name' => 'Bencana']);
+
+        $draft = Campaign::create([
+            'user_id' => $initiator->id,
+            'category_id' => $category->id,
+            'title' => 'Draft Tersembunyi',
+            'description' => null,
+            'location' => null,
+            'campaign_mode' => 'both',
+            'target_amount' => 10000000,
+            'target_volunteers' => 10,
+            'status' => 'draft',
+        ]);
+
+        // Tidak muncul di endpoint publik
+        $this->getJson('/api/campaigns')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.data');
+
+        $this->getJson('/api/campaigns?status=draft')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.data');
+
+        // Muncul di /api/my-campaigns milik inisiator
+        $this->actingAs($initiator, 'sanctum')
+            ->getJson('/api/my-campaigns')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.data')
+            ->assertJsonPath('data.data.0.status', 'draft');
+
+        // Donasi dan pendaftaran relawan ditolak (422)
+        $this->postJson('/api/donations', [
+            'campaign_id' => $draft->id,
+            'amount' => 50000,
+        ])->assertStatus(422);
+
+        $this->postJson('/api/donations/guest-checkout', [
+            'campaign_id' => $draft->id,
+            'amount' => 50000,
+            'donor_name' => 'Donatur',
+            'donor_email' => 'donatur@example.com',
+            'payment_channel' => 'qris',
+        ])->assertStatus(422);
+
+        $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$draft->id}/volunteer-register", [
+                'skills' => 'P3K',
+            ])
+            ->assertStatus(422);
+    }
+
+    public function test_publishing_draft_requires_complete_data_and_first_mission_unless_schedule_exists(): void
+    {
+        $initiator = User::factory()->create();
+        $category = Category::create(['category_name' => 'Pendidikan']);
+
+        $draftRes = $this->actingAs($initiator, 'sanctum')->postJson('/api/campaigns', [
+            'category_id' => $category->id,
+            'title' => 'Draft Sekolah Darurat',
+            'campaign_mode' => 'both',
+            'target_amount' => 15000000,
+            'target_volunteers' => 10,
+            'status' => 'draft',
+        ])->assertStatus(201);
+
+        $draftId = $draftRes->json('data.id');
+
+        // Terbitkan tanpa misi pertama dan tanpa deskripsi/lokasi -> 422
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftId}", [
+                'status' => 'active',
+                'description' => 'Membangun kelas sementara untuk anak terdampak.',
+                'location' => 'Cianjur',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors([
+                'first_mission_title',
+                'first_mission_date',
+                'first_mission_start_time',
+                'first_mission_end_time',
+                'first_mission_description',
+            ]);
+
+        // Terbitkan dengan misi pertama lengkap -> 200 & status active & muncul di katalog publik
+        $publishRes = $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftId}", [
+                'status' => 'active',
+                'description' => 'Membangun kelas sementara untuk anak terdampak.',
+                'location' => 'Cianjur',
+                'first_mission_title' => 'Pembersihan Lahan & Tenda Belajar',
+                'first_mission_date' => '2026-12-29',
+                'first_mission_start_time' => '08:00',
+                'first_mission_end_time' => '15:00',
+                'first_mission_description' => 'Mendirikan tenda belajar dan menyusun meja lipat.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonCount(1, 'data.schedules');
+
+        $this->assertEquals(1, CampaignSchedule::where('campaign_id', $draftId)->count());
+        $this->assertEquals('active', $publishRes->json('data.status'));
+
+        // Sekarang muncul di list publik
+        $this->getJson('/api/campaigns')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.data')
+            ->assertJsonPath('data.data.0.id', $draftId);
+
+        // Terbitkan draft yang SUDAH punya schedule di DB tanpa mengirim ulang first_mission_* -> berhasil
+        $draftWithSched = Campaign::create([
+            'user_id' => $initiator->id,
+            'category_id' => $category->id,
+            'title' => 'Draft Sudah Punya Jadwal',
+            'description' => 'Deskripsi lengkap.',
+            'location' => 'Garut',
+            'campaign_mode' => 'volunteer_only',
+            'target_volunteers' => 5,
+            'status' => 'draft',
+        ]);
+        CampaignSchedule::create([
+            'campaign_id' => $draftWithSched->id,
+            'event_date' => '2026-12-30',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'title' => 'Jadwal Tersimpan',
+            'description_tasks' => 'Koordinasi lapangan.',
+        ]);
+
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftWithSched->id}", [
+                'status' => 'active',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active');
+    }
+}

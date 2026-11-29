@@ -154,6 +154,9 @@ export default function App() {
         ? { ...updated, imageUrl: undefined }
         : updated;
     setCampaigns((prev) => prev.map((c) => (c.id === cleanUpdated.id ? cleanUpdated : c)));
+    if (cleanUpdated.status === 'active') {
+      fetchCampaigns();
+    }
   };
 
   const handleDeleteCampaign = (campaignId: string) => {

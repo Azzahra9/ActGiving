@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X,
   Upload,
@@ -16,7 +16,8 @@ import {
   Loader2,
   AlertCircle,
   Calendar,
-  Clock
+  Clock,
+  FileText
 } from 'lucide-react';
 import { Campaign, CampaignMode, Category, UserProfile } from '../types';
 import api, { getAuthToken, setAuthToken } from '../lib/axios';
@@ -205,7 +206,22 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
   // API Interaction States
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [savingAction, setSavingAction] = useState<'draft' | 'publish' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const formBodyRef = useRef<HTMLDivElement>(null);
+
+  const isVolunteerMode = mode === 'relawan' || mode === 'keduanya';
+  const hasExistingSchedules = Boolean(
+    campaignToEdit?.schedules && campaignToEdit.schedules.length > 0
+  );
+  const showFirstMissionBlock =
+    isVolunteerMode &&
+    (!campaignToEdit || (campaignToEdit.status === 'draft' && !hasExistingSchedules));
+
+  const showValidationError = (msg: string) => {
+    setErrorMessage(msg);
+    formBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -213,11 +229,14 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         setTitle(campaignToEdit.title || '');
         setCategoryName(campaignToEdit.category || '');
         setMode(campaignToEdit.mode || 'keduanya');
-        setLocationCity(campaignToEdit.locationCity || 'Bandung');
+        setLocationCity(campaignToEdit.locationCity || (currentUser?.city || 'Bandung'));
         setDescription(campaignToEdit.description || '');
         setTargetFundsStr(String(campaignToEdit.targetFunds || 25000000));
         setTargetVolunteersStr(String(campaignToEdit.targetVolunteers || 20));
         setEventTime(campaignToEdit.eventTime || '08:00 - 16:00 WIB');
+        if (campaignToEdit.rawActivityDate) {
+          setActivityDate(String(campaignToEdit.rawActivityDate).split('T')[0]);
+        }
         setTasksStr(
           Array.isArray(campaignToEdit.taskCriteria)
             ? campaignToEdit.taskCriteria.join(', ')
@@ -226,11 +245,21 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         setImagePreview(campaignToEdit.imageUrl || null);
         setImageFile(null);
         setRemoveExistingImage(false);
+        setFirstMissionTitle('');
+        setFirstMissionDate(
+          campaignToEdit.rawActivityDate
+            ? String(campaignToEdit.rawActivityDate).split('T')[0]
+            : activityDate
+        );
+        setFirstMissionStartTime('08:00');
+        setFirstMissionEndTime('16:00');
+        setFirstMissionDescription('');
       } else {
         if (currentUser && currentUser.role !== 'guest') {
           setInitiatorName(currentUser.name);
           if (currentUser.city) setLocationCity(currentUser.city);
         }
+        setMode('keduanya');
         setTitle('');
         setDescription('');
         setImageFile(null);
@@ -244,6 +273,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
       }
       setErrorMessage(null);
       setIsSubmitting(false);
+      setSavingAction(null);
     }
   }, [isOpen, campaignToEdit, currentUser]);
 
@@ -259,80 +289,92 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
     setFirstMissionEndTime('16:00');
     setFirstMissionDescription('');
     setIsSubmitting(false);
+    setSavingAction(null);
     onClose();
   };
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (targetStatus: 'draft' | 'active') => {
     if (isSubmitting) return; // Strict Anti Double-Submit
+    const isDraftSave = targetStatus === 'draft';
 
     if (!title.trim()) {
-      setErrorMessage('Silakan isi judul kampanye aksi terlebih dahulu.');
-      return;
-    }
-
-    if (!description.trim()) {
-      setErrorMessage('Silakan isi deskripsi & urgensi lapangan kampanye.');
+      showValidationError('Silakan isi judul kampanye aksi terlebih dahulu.');
       return;
     }
 
     const trimmedCatName = categoryName.trim();
-    if (isNewCategoryMode || selectedCategoryId === 'new' || !selectedCategoryId) {
-      if (!trimmedCatName) {
-        setErrorMessage('Silakan isi nama kategori isu kampanye terlebih dahulu.');
-        return;
-      }
-    }
-
     const backendMode = mode === 'dana' ? 'fund_only' : mode === 'relawan' ? 'volunteer_only' : 'both';
     const targetAmount = mode === 'relawan' ? 0 : parseInt(targetFundsStr.replace(/\D/g, '') || '0', 10);
     const targetVolunteers = mode === 'dana' ? 0 : parseInt(targetVolunteersStr.replace(/\D/g, '') || '0', 10);
 
-    if ((mode === 'dana' || mode === 'keduanya') && targetAmount <= 0) {
-      setErrorMessage('Target nominal dana harus lebih besar dari Rp 0.');
-      return;
-    }
+    if (!isDraftSave) {
+      if (!description.trim()) {
+        showValidationError('Silakan isi deskripsi & urgensi lapangan kampanye.');
+        return;
+      }
 
-    if ((mode === 'relawan' || mode === 'keduanya') && targetVolunteers <= 0) {
-      setErrorMessage('Target kuota relawan minimal 1 orang.');
-      return;
-    }
+      if (isNewCategoryMode || selectedCategoryId === 'new' || !selectedCategoryId) {
+        if (!trimmedCatName) {
+          showValidationError('Silakan isi nama kategori isu kampanye terlebih dahulu.');
+          return;
+        }
+      }
 
-    const requiresFirstMission = !campaignToEdit && (mode === 'relawan' || mode === 'keduanya');
-    if (requiresFirstMission) {
-      if (!firstMissionTitle.trim()) {
-        setErrorMessage('Judul misi pertama wajib diisi untuk kampanye relawan.');
+      if ((mode === 'dana' || mode === 'keduanya') && targetAmount <= 0) {
+        showValidationError('Target nominal dana harus lebih besar dari Rp 0.');
         return;
       }
-      if (!firstMissionDate) {
-        setErrorMessage('Tanggal kegiatan misi pertama wajib diisi.');
+
+      if (isVolunteerMode && targetVolunteers <= 0) {
+        showValidationError('Target kuota relawan minimal 1 orang.');
         return;
       }
-      if (!firstMissionStartTime || !firstMissionEndTime) {
-        setErrorMessage('Jam mulai dan jam selesai misi pertama wajib diisi.');
-        return;
+
+      if (showFirstMissionBlock) {
+        if (!firstMissionTitle.trim()) {
+          showValidationError('Judul misi pertama wajib diisi untuk kampanye relawan.');
+          return;
+        }
+        if (!firstMissionDate) {
+          showValidationError('Tanggal kegiatan misi pertama wajib diisi.');
+          return;
+        }
+        if (!firstMissionStartTime || !firstMissionEndTime) {
+          showValidationError('Jam mulai dan jam selesai misi pertama wajib diisi.');
+          return;
+        }
+        if (firstMissionEndTime <= firstMissionStartTime) {
+          showValidationError('Jam selesai misi pertama harus lebih besar dari jam mulai.');
+          return;
+        }
+        if (!firstMissionDescription.trim()) {
+          showValidationError('Rincian tugas & SOP relawan untuk misi pertama wajib diisi.');
+          return;
+        }
       }
-      if (firstMissionEndTime <= firstMissionStartTime) {
-        setErrorMessage('Jam selesai misi pertama harus lebih besar dari jam mulai.');
-        return;
-      }
-      if (!firstMissionDescription.trim()) {
-        setErrorMessage('Rincian tugas & SOP relawan untuk misi pertama wajib diisi.');
-        return;
-      }
+    } else if (
+      showFirstMissionBlock &&
+      firstMissionStartTime &&
+      firstMissionEndTime &&
+      firstMissionEndTime <= firstMissionStartTime &&
+      (firstMissionTitle.trim() || firstMissionDescription.trim())
+    ) {
+      showValidationError('Jam selesai misi pertama harus lebih besar dari jam mulai.');
+      return;
     }
 
     setErrorMessage(null);
     setIsSubmitting(true);
+    setSavingAction(isDraftSave ? 'draft' : 'publish');
 
     try {
       // 1. Resolusi Kategori: Buat kategori di database jika mengetik baru atau jika daftar kosong
       let finalCategoryId: number | null = typeof selectedCategoryId === 'number' ? selectedCategoryId : null;
       let finalCategoryName = trimmedCatName;
 
-      if (!finalCategoryId || isNewCategoryMode || selectedCategoryId === 'new') {
+      if ((!finalCategoryId || isNewCategoryMode || selectedCategoryId === 'new') && trimmedCatName) {
         try {
           const createdCat = await campaignService.createCategory(trimmedCatName);
           if (createdCat?.id) {
@@ -346,9 +388,8 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
           }
         } catch (catErr) {
           console.warn('Gagal membuat kategori via POST /api/categories mandiri:', catErr);
-          // Backend controller juga mendukung auto-create jika category_name dikirim
         }
-      } else {
+      } else if (finalCategoryId) {
         const found = categoriesList.find((c) => c.id === finalCategoryId);
         if (found) {
           finalCategoryName = found.category_name;
@@ -357,6 +398,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
       // 2. Siapkan FormData multipart untuk teks dan file gambar
       const formData = new FormData();
+      formData.append('status', targetStatus);
       if (finalCategoryId) {
         formData.append('category_id', String(finalCategoryId));
       }
@@ -364,17 +406,26 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         formData.append('category_name', finalCategoryName);
       }
       formData.append('title', title.trim());
-      formData.append('description', description.trim());
+      if (description.trim() || !isDraftSave) {
+        formData.append('description', description.trim());
+      }
       formData.append('campaign_mode', backendMode);
       formData.append('target_amount', String(targetAmount));
       formData.append('target_volunteers', String(targetVolunteers));
-      formData.append('location', locationCity);
+      if (locationCity || !isDraftSave) {
+        formData.append('location', locationCity);
+      }
       if (activityDate) {
         formData.append('activity_date', activityDate);
-      } else if (requiresFirstMission && firstMissionDate) {
+      } else if (showFirstMissionBlock && firstMissionDate) {
         formData.append('activity_date', firstMissionDate);
       }
-      if (requiresFirstMission) {
+
+      const shouldIncludeFirstMission =
+        showFirstMissionBlock &&
+        (!isDraftSave || Boolean(firstMissionTitle.trim() && firstMissionDate));
+
+      if (shouldIncludeFirstMission) {
         formData.append('first_mission_title', firstMissionTitle.trim());
         formData.append('first_mission_date', firstMissionDate);
         formData.append('first_mission_start_time', firstMissionStartTime);
@@ -400,7 +451,6 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             return true;
           }
         } catch (loginErr) {
-          // Jika belum ada user di database PostgreSQL tanpa seeder, daftarkan otomatis akun inisiator default
           try {
             const regRes = await api.post('/auth/register', {
               name: initiatorName.trim() || currentUser?.name || 'Inisiator Kemanusiaan',
@@ -456,7 +506,6 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
         if (responseData?.data) {
           const createdCampaign = mapBackendCampaignToFrontend(responseData.data);
-          // Jika backend belum mengembalikan URL gambar saat file baru dipilih, gunakan preview lokal sementara
           if ((!createdCampaign.imageUrl || isDummyImageUrl(createdCampaign.imageUrl)) && imageFile && imagePreview) {
             createdCampaign.imageUrl = imagePreview;
           }
@@ -472,19 +521,25 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         const errors = err.response.data.errors;
         const firstKey = Object.keys(errors)[0];
         const msg = Array.isArray(errors[firstKey]) ? errors[firstKey][0] : errors[firstKey];
-        setErrorMessage(msg);
+        showValidationError(msg);
       } else if (err.response?.data?.message) {
-        setErrorMessage(err.response.data.message);
+        showValidationError(err.response.data.message);
       } else if (err instanceof Error) {
-        setErrorMessage(err.message);
+        showValidationError(err.message);
       } else if (err.message) {
-        setErrorMessage(err.message);
+        showValidationError(err.message);
       } else {
-        setErrorMessage('Gagal menyimpan kampanye. Silakan periksa kembali isian formulir Anda.');
+        showValidationError('Gagal menyimpan kampanye. Silakan periksa kembali isian formulir Anda.');
       }
     } finally {
       setIsSubmitting(false);
+      setSavingAction(null);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSave('active');
   };
 
   return (
@@ -586,9 +641,9 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 overflow-hidden min-h-0">
             {/* Scrollable Form Fields */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            <div ref={formBodyRef} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
               
               {/* Error Notification Banner */}
               {errorMessage && (
@@ -642,6 +697,101 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Jadwal & Misi Pertama (Wajib untuk mode relawan/keduanya saat buat baru atau edit draft tanpa jadwal) */}
+              {showFirstMissionBlock && (
+                <div className="p-4 bg-blue-50/80 border border-blue-300 rounded-2xl space-y-3 shadow-2xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-blue-950 flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>Jadwal &amp; Misi Pertama (Wajib)</span>
+                      </span>
+                      <p className="text-[11px] text-blue-700 mt-0.5">
+                        Misi awal akan otomatis menjadi jadwal lapangan pertama bagi relawan yang mendaftar.
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white shrink-0">
+                      Wajib
+                    </span>
+                  </div>
+
+                  <div>
+                    <label htmlFor="first-mission-title" className="block font-semibold text-slate-700 mb-1">
+                      Judul Misi Pertama <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      id="first-mission-title"
+                      type="text"
+                      value={firstMissionTitle}
+                      onChange={(e) => setFirstMissionTitle(e.target.value)}
+                      placeholder="Misal: Briefing & Distribusi Logistik Hari Pertama"
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label htmlFor="first-mission-date" className="block font-semibold text-slate-700 mb-1">
+                        Tanggal Kegiatan <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        id="first-mission-date"
+                        type="date"
+                        value={firstMissionDate}
+                        onChange={(e) => setFirstMissionDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="first-mission-start" className="block font-semibold text-slate-700 mb-1">
+                        Jam Mulai <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                        <input
+                          id="first-mission-start"
+                          type="time"
+                          value={firstMissionStartTime}
+                          onChange={(e) => setFirstMissionStartTime(e.target.value)}
+                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="first-mission-end" className="block font-semibold text-slate-700 mb-1">
+                        Jam Selesai <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                        <input
+                          id="first-mission-end"
+                          type="time"
+                          value={firstMissionEndTime}
+                          onChange={(e) => setFirstMissionEndTime(e.target.value)}
+                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="first-mission-desc" className="block font-semibold text-slate-700 mb-1">
+                      Rincian Tugas &amp; SOP Relawan <span className="text-rose-500">*</span>
+                    </label>
+                    <textarea
+                      id="first-mission-desc"
+                      rows={3}
+                      value={firstMissionDescription}
+                      onChange={(e) => setFirstMissionDescription(e.target.value)}
+                      placeholder="Tuliskan rincian tugas lapangan, perlengkapan yang perlu dibawa, dan SOP keselamatan relawan..."
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Upload Foto Banner Kampanye */}
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
@@ -897,134 +1047,61 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                   </div>
                 </div>
               )}
-
-              {/* Jadwal & Misi Pertama (Wajib untuk pembuatan kampanye baru mode relawan / keduanya) */}
-              {!campaignToEdit && (mode === 'relawan' || mode === 'keduanya') && (
-                <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-bold text-blue-950 flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span>Jadwal &amp; Misi Pertama (Wajib)</span>
-                      </span>
-                      <p className="text-[11px] text-blue-700 mt-0.5">
-                        Misi awal akan otomatis menjadi jadwal lapangan pertama bagi relawan yang mendaftar.
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white shrink-0">
-                      Wajib
-                    </span>
-                  </div>
-
-                  <div>
-                    <label htmlFor="first-mission-title" className="block font-semibold text-slate-700 mb-1">
-                      Judul Misi Pertama <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="first-mission-title"
-                      type="text"
-                      required
-                      value={firstMissionTitle}
-                      onChange={(e) => setFirstMissionTitle(e.target.value)}
-                      placeholder="Misal: Briefing & Distribusi Logistik Hari Pertama"
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label htmlFor="first-mission-date" className="block font-semibold text-slate-700 mb-1">
-                        Tanggal Kegiatan <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="first-mission-date"
-                        type="date"
-                        required
-                        value={firstMissionDate}
-                        onChange={(e) => setFirstMissionDate(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="first-mission-start" className="block font-semibold text-slate-700 mb-1">
-                        Jam Mulai <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-                        <input
-                          id="first-mission-start"
-                          type="time"
-                          required
-                          value={firstMissionStartTime}
-                          onChange={(e) => setFirstMissionStartTime(e.target.value)}
-                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="first-mission-end" className="block font-semibold text-slate-700 mb-1">
-                        Jam Selesai <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-                        <input
-                          id="first-mission-end"
-                          type="time"
-                          required
-                          value={firstMissionEndTime}
-                          onChange={(e) => setFirstMissionEndTime(e.target.value)}
-                          className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="first-mission-desc" className="block font-semibold text-slate-700 mb-1">
-                      Rincian Tugas &amp; SOP Relawan <span className="text-rose-500">*</span>
-                    </label>
-                    <textarea
-                      id="first-mission-desc"
-                      required
-                      rows={3}
-                      value={firstMissionDescription}
-                      onChange={(e) => setFirstMissionDescription(e.target.value)}
-                      placeholder="Tuliskan rincian tugas lapangan, perlengkapan yang perlu dibawa, dan SOP keselamatan relawan..."
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
-                    />
-                  </div>
-                </div>
-              )}
             </div>
 
-            {/* Sticky Footer: Tombol Batal/Keluar & Tombol Simpan Terbitkan */}
-            <div className="shrink-0 px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3 z-10">
+            {/* Sticky Footer: Tombol Batal/Keluar, Simpan Draft & Simpan Terbitkan */}
+            <div className="shrink-0 px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5 z-10">
               <button
                 type="button"
                 onClick={handleResetAndClose}
                 disabled={isSubmitting}
-                className="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                className="px-3.5 py-2.5 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
               >
                 <X className="w-4 h-4 text-slate-500" />
                 <span>Batal / Keluar</span>
               </button>
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-bold rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-2 text-xs"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Menyimpan ke Backend...</span>
-                  </>
-                ) : (
-                  <span>{campaignToEdit ? 'Simpan Perubahan' : 'Simpan & Terbitkan Kampanye Aksi Baru'}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {(!campaignToEdit || campaignToEdit.status === 'draft') && (
+                  <button
+                    type="button"
+                    onClick={() => handleSave('draft')}
+                    disabled={isSubmitting}
+                    className="px-4 py-2.5 bg-white hover:bg-slate-100 disabled:bg-slate-100 text-slate-800 font-bold rounded-xl border border-slate-300 shadow-xs transition-all cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 text-xs"
+                  >
+                    {savingAction === 'draft' ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-slate-600" />
+                        <span>Menyimpan Draft...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="w-4 h-4 text-slate-600" />
+                        <span>Simpan Draft</span>
+                      </>
+                    )}
+                  </button>
                 )}
-              </button>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-not-allowed flex items-center gap-2 text-xs"
+                >
+                  {savingAction === 'publish' ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menerbitkan...</span>
+                    </>
+                  ) : (
+                    <span>
+                      {campaignToEdit && campaignToEdit.status !== 'draft'
+                        ? 'Simpan Perubahan'
+                        : 'Simpan & Terbitkan'}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         )}

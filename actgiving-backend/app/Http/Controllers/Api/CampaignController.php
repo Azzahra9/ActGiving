@@ -37,9 +37,14 @@ class CampaignController extends Controller
         ]);
 
         // Filter status kampanye: HANYA status 'active' dan 'closed' (disetujui) untuk endpoint publik.
-        // Status 'pending' dan 'rejected' dilarang keras tampil pada katalog publik/donatur luar.
+        // Status 'draft', 'pending', 'rejected', dan 'suspended' dilarang keras tampil pada katalog publik.
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $requestedStatus = (string) $request->status;
+            if (in_array($requestedStatus, ['active', 'closed'], true)) {
+                $query->where('status', $requestedStatus);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         } else {
             $query->whereIn('status', ['active', 'closed']);
         }
@@ -111,6 +116,12 @@ class CampaignController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $requestedStatus = $request->input('status');
+        $targetStatus = in_array($requestedStatus, ['draft', 'pending', 'active'], true)
+            ? $requestedStatus
+            : 'pending';
+        $isDraft = $targetStatus === 'draft';
+
         // Resolusi Kategori Otomatis: jika user mengetik nama kategori baru atau mengirim category_name
         if ($request->filled('category_name') && ! $request->filled('category_id')) {
             $categoryName = trim($request->category_name);
@@ -129,30 +140,58 @@ class CampaignController extends Controller
                     ?? Category::create(['category_name' => $categoryName]);
                 $request->merge(['category_id' => $cat->id]);
             }
+        } elseif ($isDraft && ! $request->filled('category_id')) {
+            $defaultCategory = Category::first() ?? Category::create(['category_name' => 'Umum']);
+            $request->merge(['category_id' => $defaultCategory->id]);
         }
 
         $involvesVolunteers = in_array($request->input('campaign_mode'), ['volunteer_only', 'both'], true);
 
-        $rules = [
-            'category_id' => 'required|exists:categories,id',
-            'category_name' => 'nullable|string|max:100',
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
-            'campaign_mode' => 'required|in:fund_only,volunteer_only,both',
-            'target_amount' => 'required_if:campaign_mode,fund_only,both|numeric|min:0',
-            'target_volunteers' => 'required_if:campaign_mode,volunteer_only,both|integer|min:0',
-            'location' => 'required|string|max:255',
-            'activity_date' => 'nullable|date',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
-            'image_url' => 'nullable|string|max:500',
-        ];
+        if ($isDraft) {
+            $rules = [
+                'status' => 'nullable|in:draft,pending,active',
+                'category_id' => 'nullable|exists:categories,id',
+                'category_name' => 'nullable|string|max:100',
+                'title' => 'required|string|max:255',
+                'description' => 'nullable|string',
+                'campaign_mode' => 'required|in:fund_only,volunteer_only,both',
+                'target_amount' => 'nullable|numeric|min:0',
+                'target_volunteers' => 'nullable|integer|min:0',
+                'location' => 'nullable|string|max:255',
+                'activity_date' => 'nullable|date',
+                'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+                'image_url' => 'nullable|string|max:500',
+                'first_mission_title' => 'nullable|string|max:255',
+                'first_mission_date' => 'nullable|date',
+                'first_mission_start_time' => 'nullable|date_format:H:i',
+                'first_mission_end_time' => $request->filled('first_mission_start_time')
+                    ? 'nullable|date_format:H:i|after:first_mission_start_time'
+                    : 'nullable|date_format:H:i',
+                'first_mission_description' => 'nullable|string|max:3000',
+            ];
+        } else {
+            $rules = [
+                'status' => 'nullable|in:draft,pending,active',
+                'category_id' => 'required|exists:categories,id',
+                'category_name' => 'nullable|string|max:100',
+                'title' => 'required|string|max:255',
+                'description' => 'required|string',
+                'campaign_mode' => 'required|in:fund_only,volunteer_only,both',
+                'target_amount' => 'required_if:campaign_mode,fund_only,both|numeric|min:0',
+                'target_volunteers' => 'required_if:campaign_mode,volunteer_only,both|integer|min:0',
+                'location' => 'required|string|max:255',
+                'activity_date' => 'nullable|date',
+                'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+                'image_url' => 'nullable|string|max:500',
+            ];
 
-        if ($involvesVolunteers) {
-            $rules['first_mission_title'] = 'required|string|max:255';
-            $rules['first_mission_date'] = 'required|date';
-            $rules['first_mission_start_time'] = 'required|date_format:H:i';
-            $rules['first_mission_end_time'] = 'required|date_format:H:i|after:first_mission_start_time';
-            $rules['first_mission_description'] = 'required|string|max:3000';
+            if ($involvesVolunteers) {
+                $rules['first_mission_title'] = 'required|string|max:255';
+                $rules['first_mission_date'] = 'required|date';
+                $rules['first_mission_start_time'] = 'required|date_format:H:i';
+                $rules['first_mission_end_time'] = 'required|date_format:H:i|after:first_mission_start_time';
+                $rules['first_mission_description'] = 'required|string|max:3000';
+            }
         }
 
         $validated = $request->validate($rules, [
@@ -190,40 +229,49 @@ class CampaignController extends Controller
             $imageUrl = \App\Services\FileUploadService::isDummyImageUrl($candidateUrl) ? null : $candidateUrl;
         }
 
-        $campaign = DB::transaction(function () use ($request, $validated, $imageUrl, $involvesVolunteers) {
+        $campaign = DB::transaction(function () use ($request, $validated, $imageUrl, $involvesVolunteers, $targetStatus, $isDraft) {
             $campaign = Campaign::create([
                 'user_id' => $request->user()->id,
                 'category_id' => $validated['category_id'],
-                'title' => $validated['title'],
-                'description' => $validated['description'],
+                'title' => trim($validated['title']),
+                'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
                 'campaign_mode' => $validated['campaign_mode'],
                 'target_amount' => $validated['target_amount'] ?? 0,
                 'current_amount' => 0,
                 'target_volunteers' => $validated['target_volunteers'] ?? 0,
                 'current_volunteers' => 0,
-                'location' => $validated['location'],
+                'location' => isset($validated['location']) ? trim((string) $validated['location']) : null,
                 'activity_date' => $validated['activity_date'] ?? ($validated['first_mission_date'] ?? null),
                 'image_url' => $imageUrl,
-                'status' => 'pending', // Menunggu moderasi admin
+                'status' => $targetStatus,
             ]);
 
-            if ($involvesVolunteers) {
+            $hasFirstMissionData = ! empty($validated['first_mission_title']) && ! empty($validated['first_mission_date']);
+            if ($involvesVolunteers && (! $isDraft || $hasFirstMissionData)) {
                 CampaignSchedule::create([
                     'campaign_id' => $campaign->id,
                     'event_date' => $validated['first_mission_date'],
-                    'start_time' => $validated['first_mission_start_time'],
-                    'end_time' => $validated['first_mission_end_time'],
-                    'title' => trim($validated['first_mission_title']),
-                    'description_tasks' => trim($validated['first_mission_description']),
+                    'start_time' => $validated['first_mission_start_time'] ?? null,
+                    'end_time' => $validated['first_mission_end_time'] ?? null,
+                    'title' => trim((string) $validated['first_mission_title']),
+                    'description_tasks' => isset($validated['first_mission_description'])
+                        ? trim((string) $validated['first_mission_description'])
+                        : null,
                 ]);
             }
 
             return $campaign;
         });
 
+        $message = $isDraft
+            ? 'Draft kampanye berhasil disimpan.'
+            : ($targetStatus === 'active'
+                ? 'Kampanye berhasil diterbitkan.'
+                : 'Pengajuan kampanye berhasil disimpan dan menunggu moderasi Admin.');
+
         return response()->json([
             'success' => true,
-            'message' => 'Pengajuan kampanye berhasil disimpan dan menunggu moderasi Admin.',
+            'message' => $message,
             'data' => $campaign->load(['category', 'schedules']),
         ], 201);
     }
@@ -257,6 +305,20 @@ class CampaignController extends Controller
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
+        $requestedStatus = $request->input('status');
+        if ($campaign->status === 'suspended' && in_array($requestedStatus, ['active', 'pending'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye yang dibekukan tidak dapat diaktifkan kembali oleh inisiator.',
+            ], 422);
+        }
+
+        $nextStatus = in_array($requestedStatus, ['draft', 'pending', 'active'], true)
+            ? $requestedStatus
+            : $campaign->status;
+        $isDraft = $nextStatus === 'draft';
+        $isPublishing = in_array($nextStatus, ['active', 'pending'], true) && $campaign->status === 'draft';
+
         // Resolusi Kategori Otomatis jika memperbarui kategori
         if ($request->filled('category_name') && ! $request->filled('category_id')) {
             $categoryName = trim($request->category_name);
@@ -270,27 +332,86 @@ class CampaignController extends Controller
             $request->merge(['category_id' => $cat->id]);
         }
 
-        $validated = $request->validate([
-            'category_id' => 'sometimes|exists:categories,id',
+        $nextMode = (string) $request->input('campaign_mode', $campaign->campaign_mode);
+        $involvesVolunteers = in_array($nextMode, ['volunteer_only', 'both'], true);
+        $hasExistingSchedule = $campaign->schedules()->exists();
+
+        $rules = [
+            'status' => 'nullable|in:draft,pending,active',
+            'category_id' => 'sometimes|nullable|exists:categories,id',
             'category_name' => 'nullable|string|max:100',
-            'title' => 'sometimes|string|max:255',
-            'description' => 'sometimes|string',
-            'campaign_mode' => 'sometimes|in:fund_only,volunteer_only,both',
-            'location' => 'sometimes|string|max:255',
+            'title' => $isDraft ? 'sometimes|required|string|max:255' : 'sometimes|required|string|max:255',
+            'description' => $isDraft ? 'nullable|string' : 'sometimes|required|string',
+            'campaign_mode' => 'sometimes|required|in:fund_only,volunteer_only,both',
+            'location' => $isDraft ? 'nullable|string|max:255' : 'sometimes|required|string|max:255',
             'activity_date' => 'nullable|date',
-            'target_amount' => 'sometimes|numeric|min:0',
-            'target_volunteers' => 'sometimes|integer|min:0',
+            'target_amount' => 'sometimes|nullable|numeric|min:0',
+            'target_volunteers' => 'sometimes|nullable|integer|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'image_url' => 'nullable|string|max:500',
             'remove_image' => 'nullable|boolean',
-        ], [
+            'first_mission_title' => 'nullable|string|max:255',
+            'first_mission_date' => 'nullable|date',
+            'first_mission_start_time' => 'nullable|date_format:H:i',
+            'first_mission_end_time' => $request->filled('first_mission_start_time')
+                ? 'nullable|date_format:H:i|after:first_mission_start_time'
+                : 'nullable|date_format:H:i',
+            'first_mission_description' => 'nullable|string|max:3000',
+        ];
+
+        $needsFirstMissionOnPublish = ($nextStatus === 'active' || $isPublishing)
+            && $involvesVolunteers
+            && ! $hasExistingSchedule;
+
+        if ($needsFirstMissionOnPublish) {
+            $rules['first_mission_title'] = 'required|string|max:255';
+            $rules['first_mission_date'] = 'required|date';
+            $rules['first_mission_start_time'] = 'required|date_format:H:i';
+            $rules['first_mission_end_time'] = 'required|date_format:H:i|after:first_mission_start_time';
+            $rules['first_mission_description'] = 'required|string|max:3000';
+        }
+
+        $validated = $request->validate($rules, [
             'category_id.exists' => 'Kategori yang dipilih tidak valid atau belum terdaftar di database.',
+            'title.required' => 'Judul kampanye aksi wajib diisi.',
+            'description.required' => 'Deskripsi urgensi lapangan kampanye wajib diisi.',
+            'location.required' => 'Kota/lokasi kegiatan wajib diisi.',
             'campaign_mode.in' => 'Mode kampanye harus salah satu dari: fund_only, volunteer_only, both.',
             'activity_date.date' => 'Format tanggal kegiatan tidak valid.',
             'image.image' => 'Berkas banner harus berupa gambar.',
             'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WebP.',
             'image.max' => 'Ukuran gambar maksimal 5 MB.',
+            'first_mission_title.required' => 'Judul misi pertama wajib diisi untuk kampanye relawan.',
+            'first_mission_date.required' => 'Tanggal kegiatan misi pertama wajib diisi.',
+            'first_mission_date.date' => 'Format tanggal kegiatan misi pertama tidak valid.',
+            'first_mission_start_time.required' => 'Jam mulai misi pertama wajib diisi.',
+            'first_mission_start_time.date_format' => 'Format jam mulai misi pertama harus HH:MM (contoh: 08:00).',
+            'first_mission_end_time.required' => 'Jam selesai misi pertama wajib diisi.',
+            'first_mission_end_time.date_format' => 'Format jam selesai misi pertama harus HH:MM (contoh: 16:00).',
+            'first_mission_end_time.after' => 'Jam selesai misi pertama harus lebih besar dari jam mulai.',
+            'first_mission_description.required' => 'Rincian tugas & SOP relawan misi pertama wajib diisi.',
         ]);
+
+        // Saat menerbitkan draft menjadi active/pending, pastikan field wajib kampanye sudah terisi (baik dari request atau data tersimpan)
+        if ($nextStatus === 'active' || $isPublishing) {
+            $mergedDescription = array_key_exists('description', $validated) ? $validated['description'] : $campaign->description;
+            $mergedLocation = array_key_exists('location', $validated) ? $validated['location'] : $campaign->location;
+            $publishErrors = [];
+
+            if (blank($mergedDescription)) {
+                $publishErrors['description'] = ['Deskripsi urgensi lapangan kampanye wajib diisi sebelum diterbitkan.'];
+            }
+            if (blank($mergedLocation)) {
+                $publishErrors['location'] = ['Kota/lokasi kegiatan wajib diisi sebelum diterbitkan.'];
+            }
+
+            if (! empty($publishErrors)) {
+                return response()->json([
+                    'message' => reset($publishErrors)[0],
+                    'errors' => $publishErrors,
+                ], 422);
+            }
+        }
 
         if ($request->hasFile('image')) {
             $uploader = app(\App\Services\FileUploadService::class);
@@ -311,12 +432,54 @@ class CampaignController extends Controller
             $validated['image_url'] = null;
         }
 
-        $campaign->update($validated);
+        $campaign = DB::transaction(function () use ($campaign, $validated, $nextStatus, $involvesVolunteers, $hasExistingSchedule) {
+            $updateData = collect($validated)->except([
+                'category_name',
+                'image',
+                'remove_image',
+                'first_mission_title',
+                'first_mission_date',
+                'first_mission_start_time',
+                'first_mission_end_time',
+                'first_mission_description',
+            ])->all();
+
+            if (array_key_exists('category_id', $updateData) && empty($updateData['category_id'])) {
+                unset($updateData['category_id']);
+            }
+            if (array_key_exists('target_amount', $updateData) && $updateData['target_amount'] === null) {
+                $updateData['target_amount'] = 0;
+            }
+            if (array_key_exists('target_volunteers', $updateData) && $updateData['target_volunteers'] === null) {
+                $updateData['target_volunteers'] = 0;
+            }
+            $updateData['status'] = $nextStatus;
+
+            $campaign->update($updateData);
+
+            $hasFirstMissionData = ! empty($validated['first_mission_title']) && ! empty($validated['first_mission_date']);
+            if ($involvesVolunteers && $hasFirstMissionData && ! $hasExistingSchedule) {
+                CampaignSchedule::create([
+                    'campaign_id' => $campaign->id,
+                    'event_date' => $validated['first_mission_date'],
+                    'start_time' => $validated['first_mission_start_time'] ?? null,
+                    'end_time' => $validated['first_mission_end_time'] ?? null,
+                    'title' => trim((string) $validated['first_mission_title']),
+                    'description_tasks' => isset($validated['first_mission_description'])
+                        ? trim((string) $validated['first_mission_description'])
+                        : null,
+                ]);
+            }
+
+            return $campaign;
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Data kampanye berhasil diperbarui',
-            'data' => $campaign->load('category'),
+            'message' => $nextStatus === 'draft'
+                ? 'Draft kampanye berhasil diperbarui.'
+                : ($isPublishing ? 'Kampanye berhasil diterbitkan.' : 'Data kampanye berhasil diperbarui'),
+            'data' => $campaign->load(['category', 'schedules']),
         ]);
     }
 
