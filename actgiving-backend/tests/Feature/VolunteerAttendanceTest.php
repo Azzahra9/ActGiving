@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignSchedule;
 use App\Models\Category;
 use App\Models\User;
 use App\Models\VolunteerAttendance;
 use App\Models\VolunteerRegistration;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -140,5 +142,54 @@ class VolunteerAttendanceTest extends TestCase
         $this->actingAs($other, 'sanctum')->getJson('/api/initiator/volunteers')
             ->assertOk()
             ->assertJsonCount(0, 'data');
+    }
+
+    public function test_volunteer_attendance_is_tracked_per_schedule_and_rejects_future_schedules(): void
+    {
+        $owner = User::factory()->create();
+        $volunteer = User::factory()->create();
+        $campaign = $this->campaign($owner);
+        $this->register($campaign, $volunteer, 'accepted');
+
+        $todaySchedule = CampaignSchedule::create([
+            'campaign_id' => $campaign->id,
+            'event_date' => Carbon::now('Asia/Jakarta')->toDateString(),
+            'start_time' => '08:00:00',
+            'end_time' => '12:00:00',
+            'title' => 'Sesi Hari Ini',
+        ]);
+
+        $futureSchedule = CampaignSchedule::create([
+            'campaign_id' => $campaign->id,
+            'event_date' => Carbon::now('Asia/Jakarta')->addDays(2)->toDateString(),
+            'start_time' => '08:00:00',
+            'end_time' => '12:00:00',
+            'title' => 'Sesi Masa Depan',
+        ]);
+
+        // Presensi jadwal hari ini berhasil dan menyimpan campaign_schedule_id
+        $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$campaign->id}/attendance", [
+                'campaign_schedule_id' => $todaySchedule->id,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.campaign_schedule_id', $todaySchedule->id);
+
+        // Presensi jadwal masa depan ditolak (422)
+        $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$campaign->id}/attendance", [
+                'campaign_schedule_id' => $futureSchedule->id,
+            ])
+            ->assertStatus(422);
+
+        // GET /api/my-attendances menyertakan campaign_schedule_id dan data schedule
+        $mineRes = $this->actingAs($volunteer, 'sanctum')
+            ->getJson('/api/my-attendances')
+            ->assertOk();
+
+        $this->assertCount(1, $mineRes->json('data'));
+        $this->assertEquals($todaySchedule->id, $mineRes->json('data.0.campaign_schedule_id'));
+        $this->assertEquals('08:00:00', $mineRes->json('data.0.schedule.start_time'));
+        $this->assertEquals('12:00:00', $mineRes->json('data.0.schedule.end_time'));
     }
 }

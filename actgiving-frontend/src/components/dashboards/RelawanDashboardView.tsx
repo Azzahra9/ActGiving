@@ -5,10 +5,22 @@ import {
   Users, AlertCircle, ArrowLeft, Download, Eye, Sparkles, Check, Phone,
   Plus, X, Loader2, Save, Pencil
 } from 'lucide-react';
-import { Campaign, CampaignSchedule, UserProfile } from '../../types';
+import {
+  Campaign,
+  CampaignSchedule,
+  UserProfile,
+  VolunteerAttendanceRecord,
+  VolunteerStats,
+} from '../../types';
 import api from '../../lib/axios';
 import { useAuth } from '../../context/AuthContext';
 import { mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
+import {
+  AcceptedRegistrationEntry,
+  computeVolunteerDashboardData,
+  getScheduleTimeStatus,
+  isScheduleAttended,
+} from '../../utils/volunteerStats';
 
 const STANDARD_VOLUNTEER_SKILLS = [
   'Pertolongan Pertama (P3K)',
@@ -26,6 +38,7 @@ interface RelawanDashboardViewProps {
   onOpenLpjModal: (campaign: Campaign) => void;
   activeTab?: 'jadwal' | 'riwayat' | 'cari' | 'profil';
   onTabChange?: (tab: 'jadwal' | 'riwayat' | 'cari' | 'profil') => void;
+  onStatsChange?: (stats: VolunteerStats) => void;
 }
 
 export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
@@ -35,7 +48,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   onOpenVolunteerModal,
   onOpenLpjModal,
   activeTab: propActiveTab,
-  onTabChange
+  onTabChange,
+  onStatsChange
 }) => {
   const { user: authUser, updateProfile } = useAuth();
   const activeUser = authUser && authUser.role !== 'guest' ? authUser : currentUser;
@@ -47,8 +61,11 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     onTabChange?.(tab);
   };
   const [selectedCertCamp, setSelectedCertCamp] = useState<Campaign | null>(null);
-  const [showQrModal, setShowQrModal] = useState<Campaign | null>(null);
-  const [checkedInIds, setCheckedInIds] = useState<string[]>([]);
+  const [showQrModal, setShowQrModal] = useState<{
+    campaign: Campaign;
+    schedule?: CampaignSchedule;
+  } | null>(null);
+  const [attendances, setAttendances] = useState<VolunteerAttendanceRecord[]>([]);
   const [toastState, setToastState] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [failedCampImgMap, setFailedCampImgMap] = useState<Record<string, boolean>>({});
@@ -80,7 +97,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const [registeredCampaigns, setRegisteredCampaigns] = useState<Campaign[]>([]);
   const [acceptedCampaigns, setAcceptedCampaigns] = useState<Campaign[]>([]);
   const [acceptedRegistrations, setAcceptedRegistrations] = useState<
-    Array<{ status: string; campaign: Campaign }>
+    AcceptedRegistrationEntry[]
   >([]);
   const [volunteerSchedules, setVolunteerSchedules] = useState<CampaignSchedule[]>([]);
   const [isLoadingSchedules, setIsLoadingSchedules] = useState<boolean>(true);
@@ -99,87 +116,6 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     } catch {
       return dateStr;
     }
-  };
-
-  const parseDateParts = (
-    dateStr?: string
-  ): { year: number; month: number; day: number } | null => {
-    if (!dateStr) return null;
-    try {
-      const dateOnly = String(dateStr).split('T')[0].split(' ')[0];
-      const parts = dateOnly.split('-');
-      if (parts.length === 3 && parts[0].length === 4) {
-        const year = parseInt(parts[0], 10);
-        const month = parseInt(parts[1], 10) - 1;
-        const day = parseInt(parts[2], 10);
-        if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
-          return { year, month, day };
-        }
-      }
-      const parsed = new Date(dateStr);
-      if (isNaN(parsed.getTime())) return null;
-      return {
-        year: parsed.getFullYear(),
-        month: parsed.getMonth(),
-        day: parsed.getDate(),
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  /**
-   * Cek apakah waktu selesai kegiatan/misi sudah terlewati
-   * dengan membandingkan waktu saat ini terhadap tanggal + jam selesai misi.
-   */
-  const isScheduleCompleted = (eventDateStr?: string, endTimeStr?: string): boolean => {
-    const dp = parseDateParts(eventDateStr);
-    if (!dp) return false;
-
-    let hours = 23;
-    let minutes = 59;
-    let seconds = 59;
-
-    if (endTimeStr && /^\d{1,2}:\d{2}/.test(endTimeStr.trim())) {
-      const [hStr, mStr, sStr] = endTimeStr.trim().split(':');
-      const parsedH = parseInt(hStr, 10);
-      const parsedM = parseInt(mStr, 10);
-      const parsedS = sStr ? parseInt(sStr, 10) : 0;
-      if (!isNaN(parsedH) && !isNaN(parsedM)) {
-        hours = parsedH;
-        minutes = parsedM;
-        seconds = !isNaN(parsedS) ? parsedS : 0;
-      }
-    }
-
-    const endDateTime = new Date(dp.year, dp.month, dp.day, hours, minutes, seconds);
-    return Date.now() > endDateTime.getTime();
-  };
-
-  /**
-   * Pembanding Tanggal & Jam Kegiatan Relawan (Dinamis):
-   * - expired: waktu selesai misi sudah terlewati (Kegiatan Selesai)
-   * - today: tanggal kegiatan === hari ini dan belum selesai (Hari-H / Sedang Berlangsung)
-   * - upcoming: tanggal kegiatan > hari ini (Menunggu Hari-H)
-   */
-  const getScheduleTimeStatus = (
-    eventDateStr?: string,
-    endTimeStr?: string
-  ): 'expired' | 'today' | 'upcoming' => {
-    const dp = parseDateParts(eventDateStr);
-    if (!dp) return 'upcoming';
-
-    if (isScheduleCompleted(eventDateStr, endTimeStr)) {
-      return 'expired';
-    }
-
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const targetTime = new Date(dp.year, dp.month, dp.day).getTime();
-
-    if (targetTime < today) return 'expired';
-    if (targetTime === today) return 'today';
-    return 'upcoming';
   };
 
   const handleRegisterVolunteerMission = async (camp: Campaign) => {
@@ -237,11 +173,13 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
         setAcceptedCampaigns([]);
       }
 
-      // 1b. Ambil catatan kehadiran yang sudah tersimpan di server
+      // 1b. Ambil catatan kehadiran yang sudah tersimpan di server (per campaign_schedule_id)
       const attRes = await api.get('/my-attendances').catch(() => null);
       const attItems = attRes?.data?.data || [];
       if (Array.isArray(attItems)) {
-        setCheckedInIds(attItems.map((a: any) => String(a.campaign_id)));
+        setAttendances(attItems);
+      } else {
+        setAttendances([]);
       }
 
       // 2. Ambil data CampaignSchedule riil dari kampanye yang status relawannya 'accepted'
@@ -273,55 +211,35 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     fetchVolunteerData();
   }, [fetchVolunteerData]);
 
-  // Hanya kampanye dengan pendaftaran yang disetujui (accepted/approved/completed)
-  const joinedCampaigns = acceptedCampaigns.length > 0
-    ? acceptedCampaigns
-    : campaigns.filter((c) => currentUser.joinedCampaignIds?.includes(c.id));
-
-  // E-Sertifikat HANYA tersedia jika pendaftaran disetujui DAN (waktu selesai kegiatan terlewati ATAU misi/kehadiran sudah selesai)
-  const eligibleCertificateCampaigns = acceptedRegistrations
-    .filter(({ status: regStatus, campaign: camp }) => {
-      if (regStatus === 'completed') return true;
-      if (camp.status === 'closed') return true;
-      if (checkedInIds.includes(camp.id)) return true;
-
-      const matchingSchedules = volunteerSchedules.filter(
-        (s) => String(s.campaign_id) === camp.id
-      );
-      const schedulesToCheck =
-        matchingSchedules.length > 0
-          ? matchingSchedules
-          : Array.isArray(camp.schedules)
-          ? camp.schedules
-          : [];
-
-      if (schedulesToCheck.length > 0) {
-        return schedulesToCheck.every((s) =>
-          isScheduleCompleted(s.event_date, s.end_time)
-        );
-      }
-
-      if (camp.rawActivityDate) {
-        return isScheduleCompleted(camp.rawActivityDate);
-      }
-
-      return false;
-    })
-    .map((entry) => entry.campaign);
-
-  const totalActions = joinedCampaigns.length;
-  const contributionHours = totalActions > 0 ? totalActions * 6 : 0;
-  const reputationPoints = totalActions > 0 ? totalActions * 100 : 0;
-
-  // Campaigns open for volunteers that user has NOT joined yet
-  const availableVolunteerCampaigns = campaigns.filter(
-    (c) =>
-      (c.mode === 'relawan' || c.mode === 'keduanya') &&
-      !currentUser.joinedCampaignIds?.includes(c.id) &&
-      !registeredCampaigns.some((rc) => rc.id === c.id) &&
-      c.status !== 'pending_approval' &&
-      c.status !== 'rejected'
+  const {
+    joinedCampaigns,
+    availableVolunteerCampaigns,
+    eligibleCertificateCampaigns,
+    stats,
+    getCampaignContributionHours,
+  } = React.useMemo(
+    () =>
+      computeVolunteerDashboardData({
+        campaigns,
+        currentUser: activeUser,
+        acceptedRegistrations,
+        registeredCampaigns,
+        volunteerSchedules,
+        attendances,
+      }),
+    [
+      campaigns,
+      activeUser,
+      acceptedRegistrations,
+      registeredCampaigns,
+      volunteerSchedules,
+      attendances,
+    ]
   );
+
+  useEffect(() => {
+    onStatsChange?.(stats);
+  }, [stats, onStatsChange]);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToastState({ message, type });
@@ -433,16 +351,34 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     (skill) => !STANDARD_VOLUNTEER_SKILLS.some((std) => std.toLowerCase() === skill.toLowerCase())
   );
 
-  // Catat kehadiran ke backend (POST /campaigns/{id}/attendance) agar tersimpan permanen
-  const handleSimulateCheckIn = async (campId: string) => {
-    if (checkedInIds.includes(campId)) return;
+  // Catat kehadiran per jadwal misi ke backend (POST /campaigns/{id}/attendance) agar tersimpan permanen
+  const handleSimulateCheckIn = async (campId: string, scheduleId?: number | string) => {
+    const alreadyCheckedIn =
+      scheduleId != null
+        ? attendances.some(
+            (a) =>
+              a.campaign_schedule_id != null &&
+              String(a.campaign_schedule_id) === String(scheduleId)
+          )
+        : attendances.some(
+            (a) =>
+              (a.campaign_schedule_id == null || a.campaign_schedule_id === '') &&
+              String(a.campaign_id) === String(campId)
+          );
+    if (alreadyCheckedIn) return;
+
     try {
-      await api.post(`/campaigns/${campId}/attendance`);
-      setCheckedInIds((prev) => [...prev, campId]);
+      const payload = scheduleId != null ? { campaign_schedule_id: scheduleId } : {};
+      const res = await api.post(`/campaigns/${campId}/attendance`, payload);
+      const createdAttendance = res?.data?.data;
+      if (createdAttendance) {
+        setAttendances((prev) => [...prev, createdAttendance]);
+      }
       showToast('Kehadiran Anda berhasil dicatat.');
       setShowQrModal(null);
+      fetchVolunteerData();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Gagal mencatat kehadiran. Silakan coba lagi.');
+      showToast(err?.response?.data?.message || 'Gagal mencatat kehadiran. Silakan coba lagi.', 'error');
     }
   };
 
@@ -529,28 +465,28 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full xl:w-auto">
             <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-white font-sans truncate">
-                {joinedCampaigns.length}
+                {stats.joinedActionsCount}
               </div>
               <div className="text-[11px] text-blue-200 mt-0.5 truncate">Aksi Diikuti</div>
             </div>
 
             <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-sky-400 font-sans truncate">
-                {contributionHours} Jam
+                {stats.contributionHours} Jam
               </div>
               <div className="text-[11px] text-blue-200 mt-0.5 truncate">Jam Kontribusi</div>
             </div>
 
             <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-blue-300 font-sans truncate">
-                {eligibleCertificateCampaigns.length}
+                {stats.certificatesCount}
               </div>
               <div className="text-[11px] text-blue-200 mt-0.5 truncate">E-Sertifikat</div>
             </div>
 
             <div className="flex-1 min-w-[160px] w-auto bg-blue-900/60 backdrop-blur-xs border border-blue-700/50 p-3.5 rounded-2xl text-center shadow-xs">
               <div className="text-xl lg:text-2xl font-bold text-blue-200 font-sans truncate">
-                {reputationPoints}
+                {stats.reputationPoints}
               </div>
               <div className="text-[11px] text-blue-200 mt-0.5 truncate">Poin Reputasi</div>
             </div>
@@ -570,7 +506,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                   <Calendar className="w-5 h-5 text-blue-600 shrink-0" />
                   <span>Jadwal & Tugas Lapangan</span>
                   <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">
-                    {volunteerSchedules.length > 0 ? `${volunteerSchedules.length} Misi Terjadwal` : `${acceptedCampaigns.length} Program`}
+                    {volunteerSchedules.length > 0 ? `${stats.scheduledMissionsCount} Misi Terjadwal` : `${stats.scheduledMissionsCount} Program`}
                   </span>
                 </>
               )}
@@ -656,9 +592,9 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                   const initiatorName = camp?.initiatorName || sched.campaign?.user?.name || 'Inisiator Kampanye';
                   const initiatorPhone =
                     camp?.initiatorPhone || sched.campaign?.user?.phone_whatsapp || '6281234567890';
-                  const isCheckedIn = checkedInIds.includes(String(sched.id)) || (camp ? checkedInIds.includes(camp.id) : false);
                   const timeStatus = getScheduleTimeStatus(sched.event_date, sched.end_time);
-                  const isMissionDone = timeStatus === 'expired' || isCheckedIn || camp?.status === 'closed';
+                  const isAttended = isScheduleAttended(sched, attendances);
+                  const showCertificateButton = timeStatus === 'expired' && isAttended;
 
                   return (
                     <div
@@ -773,7 +709,12 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                         {/* Presensi & Action Buttons */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                           <div className="flex items-center gap-2">
-                            {isCheckedIn ? (
+                            {timeStatus === 'upcoming' ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-300">
+                                <Clock className="w-3.5 h-3.5 text-slate-500" />
+                                Menunggu Hari-H
+                              </span>
+                            ) : isAttended ? (
                               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold border border-blue-300">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 Presensi Terkonfirmasi
@@ -783,21 +724,16 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                 Kegiatan Selesai
                               </span>
-                            ) : timeStatus === 'today' ? (
+                            ) : (
                               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300 animate-pulse">
                                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
                                 Sedang Berlangsung / Hari-H
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-300">
-                                <Clock className="w-3.5 h-3.5 text-slate-500" />
-                                Menunggu Hari-H
                               </span>
                             )}
                           </div>
 
                           <div className="flex items-center gap-2">
-                            {isMissionDone ? (
+                            {showCertificateButton ? (
                               <button
                                 onClick={() => {
                                   if (camp) {
@@ -812,9 +748,9 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                                 <Award className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>Lihat Rekap / Unduh Sertifikat</span>
                               </button>
-                            ) : (
+                            ) : timeStatus !== 'expired' && camp ? (
                               <button
-                                onClick={() => setShowQrModal(camp)}
+                                onClick={() => setShowQrModal({ campaign: camp, schedule: sched })}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                                   timeStatus === 'today'
                                     ? 'bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs hover:scale-[1.02]'
@@ -825,7 +761,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                                 <QrCode className={`w-3.5 h-3.5 ${timeStatus === 'today' ? 'text-white' : 'text-blue-600'}`} />
                                 <span>QR Presensi</span>
                               </button>
-                            )}
+                            ) : null}
 
                             <a
                               href={`https://wa.me/${String(initiatorPhone).replace(/[^0-9]/g, '') || '6281234567890'}?text=Halo%20Admin%20${encodeURIComponent(campTitle)},%20saya%20relawan%20${encodeURIComponent(currentUser.name)}%20siap%20hadir%20untuk%20misi%20${encodeURIComponent(sched.title)}.`}
@@ -846,10 +782,12 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
             ) : acceptedCampaigns.length > 0 ? (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {acceptedCampaigns.map((camp) => {
-                  const isCheckedIn = checkedInIds.includes(camp.id);
                   const campTimeStatus = getScheduleTimeStatus(camp.rawActivityDate || camp.eventDate);
-                  const isCampCompleted =
-                    campTimeStatus === 'expired' || isCheckedIn || camp.status === 'closed';
+                  const isCheckedIn =
+                    campTimeStatus !== 'upcoming' &&
+                    attendances.some((a) => String(a.campaign_id) === camp.id);
+                  const showCampCertificate =
+                    campTimeStatus === 'expired' && isCheckedIn;
                   const campImg = resolveImageUrl(camp.imageUrl);
                   return (
                     <div
@@ -956,7 +894,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                           </div>
 
                           <div className="flex items-center gap-2">
-                            {isCampCompleted ? (
+                            {showCampCertificate ? (
                               <button
                                 onClick={() => setSelectedCertCamp(camp)}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
@@ -965,9 +903,9 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                                 <Award className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>Lihat Rekap / Unduh Sertifikat</span>
                               </button>
-                            ) : (
+                            ) : campTimeStatus !== 'expired' ? (
                               <button
-                                onClick={() => setShowQrModal(camp)}
+                                onClick={() => setShowQrModal({ campaign: camp })}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                                   campTimeStatus === 'today'
                                     ? 'bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs hover:scale-[1.02]'
@@ -977,7 +915,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                                 <QrCode className={`w-3.5 h-3.5 ${campTimeStatus === 'today' ? 'text-white' : 'text-blue-600'}`} />
                                 <span>QR Presensi</span>
                               </button>
-                            )}
+                            ) : null}
 
                             <a
                               href={`https://wa.me/${String(camp.initiatorPhone || '6281234567890').replace(/[^0-9]/g, '') || '6281234567890'}?text=Halo%20Admin%20${encodeURIComponent(camp.title)},%20saya%20relawan%20${encodeURIComponent(activeUser.name)}%20ingin%20menanyakan%20jadwal%20kegiatan.`}
@@ -1020,7 +958,9 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
 
               {eligibleCertificateCampaigns.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {eligibleCertificateCampaigns.map((camp, idx) => (
+                  {eligibleCertificateCampaigns.map((camp, idx) => {
+                  const campHours = getCampaignContributionHours(camp.id);
+                  return (
                   <div
                     key={camp.id}
                     className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-slate-50 transition-colors flex items-start justify-between gap-4"
@@ -1036,7 +976,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                         Nomor Registrasi: <strong className="font-mono text-slate-700">ACT-CERT-2025-{1000 + idx * 47}</strong>
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Inisiator: {camp.initiatorName} • 8 Jam Operasional
+                        Inisiator: {camp.initiatorName}{campHours > 0 ? ` • ${campHours} Jam Operasional` : ' • Terverifikasi'}
                       </p>
                     </div>
 
@@ -1058,7 +998,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                       </button>
                     </div>
                   </div>
-                ))}
+                );
+                })}
                 </div>
               ) : (
                 <div className="text-center py-8 text-slate-500">
@@ -1459,62 +1400,87 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
       </div>
 
       {/* MODAL: QR Code Presensi */}
-      {showQrModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900">QR Presensi Kehadiran</h3>
-              <p className="text-xs text-slate-500 mt-1 line-clamp-1">{showQrModal.title}</p>
-            </div>
+      {showQrModal && (() => {
+        const qrCamp = showQrModal.campaign;
+        const qrSched = showQrModal.schedule;
+        const qrTimeStatus = qrSched
+          ? getScheduleTimeStatus(qrSched.event_date, qrSched.end_time)
+          : getScheduleTimeStatus(qrCamp.rawActivityDate || qrCamp.eventDate);
+        const isFutureSchedule = qrTimeStatus === 'upcoming';
+        const isAlreadyCheckedIn = qrSched
+          ? isScheduleAttended(qrSched, attendances)
+          : qrTimeStatus !== 'upcoming' &&
+            attendances.some((a) => String(a.campaign_id) === qrCamp.id);
 
-            {/* Visual QR Code Placeholder */}
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl inline-block shadow-inner">
-              <div className="w-44 h-44 bg-white border-2 border-slate-800 p-2 flex flex-col items-center justify-center rounded-xl relative">
-                <div className="grid grid-cols-6 gap-1 w-full h-full p-1 opacity-80">
-                  {Array.from({ length: 36 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className={`rounded-xs ${
-                        (i % 2 === 0 || i % 5 === 0) ? 'bg-slate-900' : 'bg-transparent'
-                      }`}
-                    ></div>
-                  ))}
-                </div>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="bg-blue-600 text-white p-2 rounded-lg shadow-md">
-                    <HeartHandshake className="w-5 h-5" />
+        return (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
+              <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
+                <QrCode className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">QR Presensi Kehadiran</h3>
+                <p className="text-xs text-slate-500 mt-1 line-clamp-1">{qrCamp.title}</p>
+                {qrSched && (
+                  <p className="text-[11px] font-semibold text-blue-700 mt-0.5 line-clamp-1">
+                    {qrSched.title} ({formatIndoDate(qrSched.event_date)})
+                  </p>
+                )}
+              </div>
+
+              {/* Visual QR Code Placeholder */}
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl inline-block shadow-inner">
+                <div className="w-44 h-44 bg-white border-2 border-slate-800 p-2 flex flex-col items-center justify-center rounded-xl relative">
+                  <div className="grid grid-cols-6 gap-1 w-full h-full p-1 opacity-80">
+                    {Array.from({ length: 36 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={`rounded-xs ${
+                          (i % 2 === 0 || i % 5 === 0) ? 'bg-slate-900' : 'bg-transparent'
+                        }`}
+                      ></div>
+                    ))}
+                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="bg-blue-600 text-white p-2 rounded-lg shadow-md">
+                      <HeartHandshake className="w-5 h-5" />
+                    </div>
                   </div>
                 </div>
+                <p className="font-mono text-[10px] text-slate-500 mt-2 font-bold">
+                  PRESENSI-{qrCamp.id}{qrSched ? `-${qrSched.id}` : ''}-{currentUser.id}
+                </p>
               </div>
-              <p className="font-mono text-[10px] text-slate-500 mt-2 font-bold">
-                PRESENSI-{showQrModal.id}-{currentUser.id}
+
+              <p className="text-[11px] text-slate-500">
+                {isFutureSchedule
+                  ? 'Presensi kehadiran baru dapat dikonfirmasi saat jadwal misi telah memasuki Hari-H.'
+                  : 'Klik konfirmasi untuk mencatat kehadiran Anda pada jadwal misi ini. Catatan kehadiran dapat dilihat oleh inisiator kampanye.'}
               </p>
-            </div>
 
-            <p className="text-[11px] text-slate-500">
-              Klik konfirmasi untuk mencatat kehadiran Anda pada kegiatan ini. Catatan kehadiran dapat dilihat oleh inisiator kampanye:
-            </p>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handleSimulateCheckIn(showQrModal.id)}
-                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors"
-              >
-                Konfirmasi Kehadiran Saya
-              </button>
-              <button
-                onClick={() => setShowQrModal(null)}
-                className="px-4 py-2.5 border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-medium text-slate-700"
-              >
-                Tutup
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleSimulateCheckIn(qrCamp.id, qrSched?.id)}
+                  disabled={isFutureSchedule || isAlreadyCheckedIn}
+                  className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {isAlreadyCheckedIn
+                    ? 'Kehadiran Sudah Tercatat'
+                    : isFutureSchedule
+                    ? 'Presensi Dibuka Saat Hari-H'
+                    : 'Konfirmasi Kehadiran Saya'}
+                </button>
+                <button
+                  onClick={() => setShowQrModal(null)}
+                  className="px-4 py-2.5 border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-medium text-slate-700"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MODAL: Preview E-Sertifikat */}
       {selectedCertCamp && (

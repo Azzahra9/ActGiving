@@ -115,6 +115,23 @@ export interface CampaignSchedule {
   campaign?: any;
 }
 
+export interface VolunteerAttendanceRecord {
+  id?: number | string;
+  campaign_id: number | string;
+  campaign_schedule_id?: number | string | null;
+  checked_in_at?: string;
+  schedule?: CampaignSchedule | null;
+}
+
+export interface VolunteerStats {
+  scheduledMissionsCount: number;
+  joinedActionsCount: number;
+  contributionHours: number;
+  certificatesCount: number;
+  reputationPoints: number;
+  availableMissionsCount: number;
+}
+
 export interface Campaign {
   id: string;
   user_id?: number | string;

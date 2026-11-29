@@ -9,6 +9,7 @@ class VolunteerAttendance extends Model
 {
     protected $fillable = [
         'campaign_id',
+        'campaign_schedule_id',
         'user_id',
         'checked_in_at',
     ];
@@ -23,6 +24,11 @@ class VolunteerAttendance extends Model
     public function campaign(): BelongsTo
     {
         return $this->belongsTo(Campaign::class, 'campaign_id');
+    }
+
+    public function schedule(): BelongsTo
+    {
+        return $this->belongsTo(CampaignSchedule::class, 'campaign_schedule_id');
     }
 
     public function user(): BelongsTo

@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from './context/AuthContext';
 import campaignService, { isDummyImageUrl } from './services/campaignService';
-import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER } from './types';
+import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats } from './types';
+import { DEFAULT_VOLUNTEER_STATS } from './utils/volunteerStats';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { HowItWorks } from './components/HowItWorks';
@@ -56,6 +57,13 @@ export default function App() {
   const [relawanTab, setRelawanTab] = useState<'jadwal' | 'riwayat' | 'cari' | 'profil'>('jadwal');
   const [inisiatorTab, setInisiatorTab] = useState<'kampanye' | 'lpj' | 'relawan' | 'panduan'>('kampanye');
   const [adminTab, setAdminTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports'>('moderasi');
+  const [volunteerStats, setVolunteerStats] = useState<VolunteerStats>(DEFAULT_VOLUNTEER_STATS);
+
+  useEffect(() => {
+    if (currentUser.role === 'guest') {
+      setVolunteerStats(DEFAULT_VOLUNTEER_STATS);
+    }
+  }, [currentUser.id, currentUser.role]);
 
   // Global Application State (REST API & Real Data)
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -405,6 +413,7 @@ export default function App() {
             setActiveView('admin_dashboard');
           }}
           campaigns={campaigns}
+          volunteerStats={volunteerStats}
           onOpenCreateCampaign={handleOpenCreateCampaign}
           onOpenAuth={() => setIsAuthOpen(true)}
           onOpenSourceModal={() => setIsSourceOpen(true)}
@@ -454,6 +463,7 @@ export default function App() {
               onOpenLpjModal={(camp) => setLpjCampaign(camp)}
               activeTab={relawanTab}
               onTabChange={setRelawanTab}
+              onStatsChange={setVolunteerStats}
             />
           )}
 

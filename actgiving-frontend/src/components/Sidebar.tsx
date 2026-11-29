@@ -25,7 +25,7 @@ X,
   UserCheck,
   Flag
 } from 'lucide-react';
-import { Campaign, UserProfile, ActiveView } from '../types';
+import { Campaign, UserProfile, ActiveView, VolunteerStats } from '../types';
 import { formatRupiah } from '../utils/format';
 
 interface SidebarProps {
@@ -39,6 +39,7 @@ interface SidebarProps {
   adminTab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports';
   onSelectAdminTab: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports') => void;
   campaigns?: Campaign[];
+  volunteerStats?: VolunteerStats;
   onOpenCreateCampaign: () => void;
   onOpenAuth: () => void;
   onOpenSourceModal: () => void;
@@ -60,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   adminTab,
   onSelectAdminTab,
   campaigns = [],
+  volunteerStats,
   onOpenCreateCampaign,
   onOpenAuth,
   onOpenSourceModal,
@@ -79,15 +81,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const myCampaignsCount = ownedCampaigns.length;
   const ownedTotalFunds = ownedCampaigns.reduce((acc, c) => acc + (c.collectedFunds || 0), 0);
   const ownedTotalVolunteers = ownedCampaigns.reduce((acc, c) => acc + (c.filledVolunteers || 0), 0);
-  const joinedCampaignsCount = campaigns.filter(
-    c => currentUser.joinedCampaignIds?.includes(c.id)
-  ).length;
-  const availableVolunteerCount = campaigns.filter(
-    c => (c.mode === 'relawan' || c.mode === 'keduanya') && 
-         !currentUser.joinedCampaignIds?.includes(c.id) &&
-         c.status !== 'pending_approval' && 
-         c.status !== 'rejected'
-  ).length;
+  const joinedCampaignsCount = volunteerStats?.scheduledMissionsCount ?? 0;
+  const availableVolunteerCount =
+    volunteerStats?.availableMissionsCount ??
+    campaigns.filter(
+      (c) =>
+        (c.mode === 'relawan' || c.mode === 'keduanya') &&
+        !currentUser.joinedCampaignIds?.includes(c.id) &&
+        c.status !== 'pending_approval' &&
+        c.status !== 'rejected'
+    ).length;
+  const contributionHoursCount = volunteerStats?.contributionHours ?? 0;
+  const certificatesCount = volunteerStats?.certificatesCount ?? 0;
+  const reputationPointsCount = volunteerStats?.reputationPoints ?? 0;
 
   const handlePublicNavClick = (anchorId?: string) => {
     onNavigateView('public', anchorId);
@@ -378,15 +384,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="bg-slate-800/60 rounded-xl p-2.5 border border-slate-700/50 text-[11px] space-y-1.5">
                   <div className="flex justify-between text-slate-400">
                     <span>Jam Kontribusi:</span>
-                    <span className="font-bold text-sky-400">{joinedCampaignsCount * 6} Jam</span>
+                    <span className="font-bold text-sky-400">{contributionHoursCount} Jam</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
                     <span>E-Sertifikat:</span>
-                    <span className="font-bold text-blue-300">{joinedCampaignsCount} File</span>
+                    <span className="font-bold text-blue-300">{certificatesCount} File</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
                     <span>Reputasi Relawan:</span>
-                    <span className="font-bold text-blue-200">{joinedCampaignsCount * 100} Poin</span>
+                    <span className="font-bold text-blue-200">{reputationPointsCount} Poin</span>
                   </div>
                 </div>
               )}
