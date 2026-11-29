@@ -147,6 +147,7 @@ class VolunteerRegistrationController extends Controller
                         'email' => $currentUser->email,
                         'phone_whatsapp' => $currentUser->phone_whatsapp,
                         'city_domicile' => $currentUser->city_domicile,
+                        'skills' => $currentUser->skills ?? [],
                         'role' => 'relawan',
                         'is_verified' => $currentUser->is_verified,
                     ],

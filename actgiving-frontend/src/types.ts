@@ -51,6 +51,7 @@ export interface UserProfile {
   role: UserRole;
   phone?: string;
   city?: string;
+  skills?: string[];
   avatarUrl?: string;
   joinedCampaignIds?: string[]; // IDs of campaigns applied to as volunteer
   managedCampaignIds?: string[]; // IDs of campaigns created/managed as initiator
@@ -62,6 +63,7 @@ export const DEFAULT_GUEST_USER: UserProfile = {
   email: '',
   role: 'guest',
   city: 'Indonesia',
+  skills: [],
   joinedCampaignIds: [],
   managedCampaignIds: [],
 };

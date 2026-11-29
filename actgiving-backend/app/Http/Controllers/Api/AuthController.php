@@ -46,6 +46,7 @@ class AuthController extends Controller
             'password' => Hash::make($validated['password']),
             'phone_whatsapp' => $validated['phone_whatsapp'] ?? null,
             'city_domicile' => $validated['city_domicile'] ?? null,
+            'skills' => [],
             'identity_doc_url' => $validated['identity_doc_url'] ?? null,
             'is_verified' => false,
             'role' => 'user',
@@ -104,6 +105,84 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'data' => $request->user(),
+        ]);
+    }
+
+    /**
+     * Perbarui Profil & Data Kesiapan Operasional User yang Sedang Login.
+     */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'phone_whatsapp' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s().]{6,30}$/'],
+            'whatsapp' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s().]{6,30}$/'],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s().]{6,30}$/'],
+            'city_domicile' => 'nullable|string|max:100',
+            'domicile' => 'nullable|string|max:100',
+            'city' => 'nullable|string|max:100',
+            'skills' => 'nullable|array|max:30',
+            'skills.*' => 'nullable|string|max:100',
+        ], [
+            'name.required' => 'Nama lengkap tidak boleh kosong.',
+            'phone_whatsapp.regex' => 'Format nomor WhatsApp tidak valid (gunakan 6-30 karakter angka, +, -, atau spasi).',
+            'whatsapp.regex' => 'Format nomor WhatsApp tidak valid (gunakan 6-30 karakter angka, +, -, atau spasi).',
+            'phone.regex' => 'Format nomor WhatsApp tidak valid (gunakan 6-30 karakter angka, +, -, atau spasi).',
+            'skills.array' => 'Daftar keahlian harus berupa array.',
+            'skills.*.string' => 'Setiap keahlian harus berupa teks.',
+            'skills.*.max' => 'Setiap keahlian maksimal 100 karakter.',
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        if (array_key_exists('name', $validated)) {
+            $user->name = trim($validated['name']);
+        }
+
+        foreach (['phone_whatsapp', 'whatsapp', 'phone'] as $phoneKey) {
+            if (array_key_exists($phoneKey, $validated)) {
+                $rawPhone = $validated[$phoneKey];
+                $user->phone_whatsapp = filled($rawPhone) ? trim((string) $rawPhone) : null;
+                break;
+            }
+        }
+
+        foreach (['city_domicile', 'domicile', 'city'] as $cityKey) {
+            if (array_key_exists($cityKey, $validated)) {
+                $rawCity = $validated[$cityKey];
+                $user->city_domicile = filled($rawCity) ? trim((string) $rawCity) : null;
+                break;
+            }
+        }
+
+        if (array_key_exists('skills', $validated)) {
+            $normalizedSkills = [];
+            $seen = [];
+
+            foreach (($validated['skills'] ?? []) as $item) {
+                $trimmed = trim((string) $item);
+                if ($trimmed === '') {
+                    continue;
+                }
+                $key = mb_strtolower($trimmed);
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $normalizedSkills[] = $trimmed;
+            }
+
+            $user->skills = array_values($normalizedSkills);
+        }
+
+        $user->save();
+        $user->refresh();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data kesiapan operasional berhasil diperbarui.',
+            'data' => $user,
         ]);
     }
 

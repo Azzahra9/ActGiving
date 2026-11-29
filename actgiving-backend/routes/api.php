@@ -56,8 +56,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Auth Profile & Logout
     Route::prefix('auth')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+        Route::patch('/profile', [AuthController::class, 'updateProfile']);
+        Route::put('/profile', [AuthController::class, 'updateProfile']);
         Route::post('/logout', [AuthController::class, 'logout']);
     });
+    Route::put('/profile/readiness', [AuthController::class, 'updateProfile']);
+    Route::patch('/profile/readiness', [AuthController::class, 'updateProfile']);
 
     // Donasi oleh User Terdaftar (Dual-Role)
     Route::post('/donations/user-checkout', [DonationController::class, 'userCheckout']);

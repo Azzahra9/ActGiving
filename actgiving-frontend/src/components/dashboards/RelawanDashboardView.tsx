@@ -2,11 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { 
   RefreshCw, HeartHandshake, Calendar, Clock, MapPin, MessageSquare, Award, 
   CheckCircle2, ExternalLink, Compass, QrCode, ShieldCheck, 
-  Users, AlertCircle, ArrowLeft, Download, Eye, Sparkles, Check, Phone
+  Users, AlertCircle, ArrowLeft, Download, Eye, Sparkles, Check, Phone,
+  Plus, X, Loader2, Save
 } from 'lucide-react';
 import { Campaign, CampaignSchedule, UserProfile } from '../../types';
 import api from '../../lib/axios';
+import { useAuth } from '../../context/AuthContext';
 import { mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
+
+const STANDARD_VOLUNTEER_SKILLS = [
+  'Pertolongan Pertama (P3K)',
+  'Logistik Bencana',
+  'Manajemen Dapur Umum',
+  'Psikososial Anak',
+  'SIM B1 (Truk Operasional)',
+];
 
 interface RelawanDashboardViewProps {
   currentUser: UserProfile;
@@ -27,6 +37,9 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   activeTab: propActiveTab,
   onTabChange
 }) => {
+  const { user: authUser, updateProfile } = useAuth();
+  const activeUser = authUser && authUser.role !== 'guest' ? authUser : currentUser;
+
   const [internalTab, setInternalTab] = useState<'jadwal' | 'riwayat' | 'cari' | 'profil'>('jadwal');
   const activeTab = propActiveTab || internalTab;
   const setActiveTab = (tab: 'jadwal' | 'riwayat' | 'cari' | 'profil') => {
@@ -36,9 +49,27 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const [selectedCertCamp, setSelectedCertCamp] = useState<Campaign | null>(null);
   const [showQrModal, setShowQrModal] = useState<Campaign | null>(null);
   const [checkedInIds, setCheckedInIds] = useState<string[]>([]);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [failedCampImgMap, setFailedCampImgMap] = useState<Record<string, boolean>>({});
+
+  // State form Keahlian & Kontak Darurat (Data Kesiapan Operasional Relawan)
+  const [profileName, setProfileName] = useState<string>(activeUser.name || '');
+  const [profilePhone, setProfilePhone] = useState<string>(activeUser.phone || '');
+  const [profileCity, setProfileCity] = useState<string>(activeUser.city || '');
+  const [selectedSkills, setSelectedSkills] = useState<string[]>(
+    Array.isArray(activeUser.skills) ? activeUser.skills : []
+  );
+  const [customSkillInput, setCustomSkillInput] = useState<string>('');
+  const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
+  const [profileFeedback, setProfileFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  useEffect(() => {
+    setProfileName(activeUser.name || '');
+    setProfilePhone(activeUser.phone || '');
+    setProfileCity(activeUser.city || '');
+    setSelectedSkills(Array.isArray(activeUser.skills) ? activeUser.skills : []);
+  }, [activeUser.id, activeUser.name, activeUser.phone, activeUser.city, activeUser.skills]);
 
   const [registeredCampaigns, setRegisteredCampaigns] = useState<Campaign[]>([]);
   const [acceptedCampaigns, setAcceptedCampaigns] = useState<Campaign[]>([]);
@@ -99,7 +130,10 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const handleRegisterVolunteerMission = async (camp: Campaign) => {
     try {
       await api.post(`/campaigns/${camp.id}/volunteer-register`, {
-        skills: 'Relawan aktif terverifikasi ActGiving siap diterjunkan ke lapangan.',
+        skills:
+          activeUser.skills && activeUser.skills.length > 0
+            ? activeUser.skills.join(', ')
+            : 'Relawan aktif terverifikasi ActGiving siap diterjunkan ke lapangan.',
       });
       showToast(`Pendaftaran berhasil! Anda telah resmi mendaftar pada misi "${camp.title}".`);
       setRegisteredCampaigns((prev) => [camp, ...prev.filter((c) => c.id !== camp.id)]);
@@ -189,10 +223,91 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
            c.status !== 'rejected'
   );
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToastState({ message, type });
+    setTimeout(() => setToastState(null), 3500);
   };
+
+  const handleToggleSkill = (skill: string) => {
+    setProfileFeedback(null);
+    setSelectedSkills((prev) => {
+      const exists = prev.some((item) => item.toLowerCase() === skill.toLowerCase());
+      if (exists) {
+        return prev.filter((item) => item.toLowerCase() !== skill.toLowerCase());
+      }
+      return [...prev, skill];
+    });
+  };
+
+  const handleAddCustomSkill = () => {
+    const trimmed = customSkillInput.trim();
+    if (!trimmed) return;
+    setProfileFeedback(null);
+
+    const matchedStandard = STANDARD_VOLUNTEER_SKILLS.find(
+      (std) => std.toLowerCase() === trimmed.toLowerCase()
+    );
+    const skillToAdd = matchedStandard || trimmed;
+
+    setSelectedSkills((prev) => {
+      if (prev.some((item) => item.toLowerCase() === skillToAdd.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, skillToAdd];
+    });
+    setCustomSkillInput('');
+  };
+
+  const handleRemoveSkill = (skillToRemove: string) => {
+    setProfileFeedback(null);
+    setSelectedSkills((prev) =>
+      prev.filter((item) => item.toLowerCase() !== skillToRemove.toLowerCase())
+    );
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = profileName.trim();
+    if (!trimmedName) {
+      const msg = 'Nama lengkap tidak boleh kosong.';
+      setProfileFeedback({ type: 'error', message: msg });
+      showToast(msg, 'error');
+      return;
+    }
+
+    setIsSavingProfile(true);
+    setProfileFeedback(null);
+
+    try {
+      await updateProfile({
+        name: trimmedName,
+        phone_whatsapp: profilePhone.trim() || null,
+        city_domicile: profileCity.trim() || null,
+        skills: selectedSkills,
+      });
+      const successMsg = 'Data kesiapan operasional & keahlian berhasil disimpan.';
+      setProfileFeedback({ type: 'success', message: successMsg });
+      showToast(successMsg, 'success');
+    } catch (err: any) {
+      const validationErrors = err?.response?.data?.errors;
+      const firstValidationMsg = validationErrors
+        ? (Object.values(validationErrors).flat()[0] as string | undefined)
+        : undefined;
+      const errorMsg =
+        firstValidationMsg ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal menyimpan perubahan profil. Silakan coba lagi.';
+      setProfileFeedback({ type: 'error', message: errorMsg });
+      showToast(errorMsg, 'error');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const customSkills = selectedSkills.filter(
+    (skill) => !STANDARD_VOLUNTEER_SKILLS.some((std) => std.toLowerCase() === skill.toLowerCase())
+  );
 
   // Catat kehadiran ke backend (POST /campaigns/{id}/attendance) agar tersimpan permanen
   const handleSimulateCheckIn = async (campId: string) => {
@@ -210,10 +325,18 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   return (
     <div className="min-h-screen bg-slate-50 pb-20">
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-20 right-4 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-blue-600 flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" />
-          <span className="text-xs font-semibold">{toastMessage}</span>
+      {toastState && (
+        <div
+          className={`fixed top-20 right-4 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-3 animate-in fade-in slide-in-from-top-2 ${
+            toastState.type === 'error' ? 'border-rose-500' : 'border-blue-600'
+          }`}
+        >
+          {toastState.type === 'error' ? (
+            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" />
+          )}
+          <span className="text-xs font-semibold">{toastState.message}</span>
         </div>
       )}
 
@@ -256,14 +379,14 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h1 className="text-xl sm:text-2xl font-bold font-sans text-white">
-                  {currentUser.name}
+                  {activeUser.name}
                 </h1>
                 <span className="bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                   Relawan Madya Terverifikasi
                 </span>
               </div>
               <p className="text-blue-200 text-xs sm:text-sm mb-2">
-                Domisili: <span className="text-white font-medium">{currentUser.city || 'Jakarta Selatan'}</span> • Telp: <span className="text-white font-medium">{currentUser.phone || '+62 812-8899-2233'}</span>
+                Domisili: <span className="text-white font-medium">{activeUser.city || 'Belum diisi'}</span> • Telp: <span className="text-white font-medium">{activeUser.phone || 'Belum diisi'}</span>
               </p>
               <div className="flex items-center gap-4 text-xs text-blue-300">
                 <span className="flex items-center gap-1">
@@ -904,7 +1027,10 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
 
         {/* TAB 4: PROFIL & KESIAPAN */}
         {activeTab === 'profil' && (
-          <div className="mt-6 max-w-3xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+          <form
+            onSubmit={handleSaveProfile}
+            className="mt-6 max-w-3xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6"
+          >
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 Data Kesiapan Operasional Relawan Lapangan
@@ -914,61 +1040,202 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
               </p>
             </div>
 
+            {profileFeedback && (
+              <div
+                className={`rounded-2xl px-4 py-3 border text-xs font-medium flex items-center gap-2.5 ${
+                  profileFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                {profileFeedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                )}
+                <span>{profileFeedback.message}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Nama Lengkap</label>
+                <label htmlFor="relawan-name" className="font-semibold text-slate-700">
+                  Nama Lengkap
+                </label>
                 <input
+                  id="relawan-name"
                   type="text"
-                  readOnly
-                  value={currentUser.name}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium cursor-not-allowed"
+                  required
+                  value={profileName}
+                  onChange={(e) => {
+                    setProfileName(e.target.value);
+                    setProfileFeedback(null);
+                  }}
+                  placeholder="Masukkan nama lengkap Anda"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-slate-900 font-medium transition-all"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Email Akun</label>
+                <label htmlFor="relawan-email" className="font-semibold text-slate-700">
+                  Email Akun
+                </label>
                 <input
+                  id="relawan-email"
                   type="text"
                   readOnly
-                  value={currentUser.email}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium cursor-not-allowed"
+                  value={activeUser.email}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-500 font-medium cursor-not-allowed"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Nomor Kontak WhatsApp</label>
+                <label htmlFor="relawan-phone" className="font-semibold text-slate-700">
+                  Nomor Kontak WhatsApp
+                </label>
                 <input
-                  type="text"
-                  readOnly
-                  value={currentUser.phone || '+62 812-8899-2233'}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium cursor-not-allowed"
+                  id="relawan-phone"
+                  type="tel"
+                  value={profilePhone}
+                  onChange={(e) => {
+                    setProfilePhone(e.target.value);
+                    setProfileFeedback(null);
+                  }}
+                  placeholder="Contoh: +62 812-3456-7890"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-slate-900 font-medium transition-all"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Domisili Kota</label>
+                <label htmlFor="relawan-city" className="font-semibold text-slate-700">
+                  Domisili Kota
+                </label>
                 <input
+                  id="relawan-city"
                   type="text"
-                  readOnly
-                  value={currentUser.city || 'Jakarta Selatan'}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium cursor-not-allowed"
+                  value={profileCity}
+                  onChange={(e) => {
+                    setProfileCity(e.target.value);
+                    setProfileFeedback(null);
+                  }}
+                  placeholder="Contoh: Jakarta Selatan"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-slate-900 font-medium transition-all"
                 />
               </div>
             </div>
 
             <div className="border-t border-slate-100 pt-4 space-y-3">
-              <h3 className="text-xs font-bold text-slate-800">Keahlian Khusus & Sertifikasi yang Dimiliki:</h3>
-              <div className="flex flex-wrap gap-2">
-                {['Pertolongan Pertama (P3K)', 'Logistik Bencana', 'Manajemen Dapur Umum', 'Psikososial Anak', 'SIM B1 (Truk Operasional)'].map((skill, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold"
-                  >
-                    <Check className="w-3.5 h-3.5 text-blue-600" />
-                    {skill}
-                  </span>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-slate-800">
+                  Keahlian Khusus & Sertifikasi yang Dimiliki:
+                </h3>
+                <span className="text-[11px] font-medium text-slate-500">
+                  {selectedSkills.length} keahlian dipilih
+                </span>
               </div>
+
+              <div className="flex flex-wrap gap-2">
+                {STANDARD_VOLUNTEER_SKILLS.map((skill) => {
+                  const isSelected = selectedSkills.some(
+                    (item) => item.toLowerCase() === skill.toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => handleToggleSkill(skill)}
+                      aria-pressed={isSelected}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                          : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:bg-blue-50/40'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      )}
+                      <span>{skill}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {customSkills.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Keahlian Tambahan Anda:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {customSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold"
+                      >
+                        <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>{skill}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSkill(skill)}
+                          aria-label={`Hapus keahlian ${skill}`}
+                          className="ml-0.5 p-0.5 rounded-full hover:bg-blue-200/70 text-blue-700 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={customSkillInput}
+                  onChange={(e) => setCustomSkillInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomSkill();
+                    }
+                  }}
+                  placeholder="+ Tambah Keahlian Lainnya (contoh: Evakuasi Air, Medis Lapangan)"
+                  className="flex-1 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none rounded-xl text-xs text-slate-900 font-medium transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomSkill}
+                  disabled={!customSkillInput.trim()}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah Keahlian Lainnya</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-[11px] text-slate-500">
+                Pastikan nomor WhatsApp aktif agar inisiator dapat menghubungi Anda saat penugasan darurat.
+              </p>
+              <button
+                type="submit"
+                disabled={isSavingProfile}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
+              >
+                {isSavingProfile ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Simpan Perubahan</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <div className="border-t border-slate-100 pt-4 bg-blue-50/50 rounded-2xl p-4 border border-blue-200 flex items-center justify-between">
@@ -983,7 +1250,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                 Aktif
               </span>
             </div>
-          </div>
+          </form>
         )}
 
       </div>

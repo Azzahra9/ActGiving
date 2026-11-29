@@ -23,6 +23,19 @@ export interface ResetPasswordResponse {
   message: string;
 }
 
+export interface UpdateProfilePayload {
+  name?: string;
+  phone_whatsapp?: string | null;
+  city_domicile?: string | null;
+  skills?: string[];
+}
+
+export interface UpdateProfileResponse {
+  success: boolean;
+  message: string;
+  data: any;
+}
+
 export const authService = {
   /**
    * Request password reset token and send email
@@ -39,6 +52,15 @@ export const authService = {
    */
   resetPassword: async (payload: ResetPasswordPayload): Promise<ResetPasswordResponse> => {
     const response = await api.post<ResetPasswordResponse>('/auth/reset-password', payload);
+    return response.data;
+  },
+
+  /**
+   * Update authenticated user's profile and volunteer readiness data
+   * PATCH /api/auth/profile
+   */
+  updateProfile: async (payload: UpdateProfilePayload): Promise<UpdateProfileResponse> => {
+    const response = await api.patch<UpdateProfileResponse>('/auth/profile', payload);
     return response.data;
   },
 };

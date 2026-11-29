@@ -24,6 +24,7 @@ class User extends Authenticatable
         'password',
         'phone_whatsapp',
         'city_domicile',
+        'skills',
         'identity_doc_url',
         'is_verified',
         'role',
@@ -50,6 +51,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_verified' => 'boolean',
+            'skills' => 'array',
         ];
     }
 

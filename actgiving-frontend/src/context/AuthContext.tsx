@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api, { getCsrfCookie, getAuthToken, setAuthToken, removeAuthToken } from '../lib/axios';
+import authService, { UpdateProfilePayload } from '../services/authService';
 import { UserProfile, UserRole, DEFAULT_GUEST_USER } from '../types';
 
 export interface LoginCredentials {
@@ -29,6 +30,7 @@ export interface AuthContextType {
   setUser: (user: UserProfile) => void;
   switchDemoPersona: (roleKey: UserRole) => void;
   refreshUser: () => Promise<void>;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<UserProfile>;
 }
 
 // Helper untuk mentransformasikan objek user dari Laravel ke UserProfile frontend
@@ -52,8 +54,11 @@ export const mapBackendUserToProfile = (
     name: backendUser.name || 'Pengguna ActGiving',
     email: backendUser.email || '',
     role: assignedRole,
-    phone: backendUser.phone_whatsapp || '',
-    city: backendUser.city_domicile || 'Bandung',
+    phone: backendUser.phone_whatsapp || backendUser.whatsapp || backendUser.phone || '',
+    city: backendUser.city_domicile || backendUser.domicile || backendUser.city || '',
+    skills: Array.isArray(backendUser.skills)
+      ? backendUser.skills.filter((s: unknown): s is string => typeof s === 'string' && s.trim() !== '')
+      : [],
     avatarUrl:
       backendUser.avatar_url ||
       `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -231,6 +236,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const updateProfile = async (payload: UpdateProfilePayload): Promise<UserProfile> => {
+    const response = await authService.updateProfile(payload);
+    if (!response.success || !response.data) {
+      throw new Error(response.message || 'Gagal memperbarui profil.');
+    }
+    const rolePref = user.role === 'relawan' || user.role === 'inisiator' ? user.role : undefined;
+    const updatedProfile = mapBackendUserToProfile(response.data, rolePref);
+    setUser(updatedProfile);
+    return updatedProfile;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -244,6 +260,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser,
         switchDemoPersona,
         refreshUser,
+        updateProfile,
       }}
     >
       {children}
