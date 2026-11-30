@@ -8,14 +8,16 @@ import {
   Lock,
   Users,
 } from 'lucide-react';
-import { Campaign } from '../types';
+import { Campaign, VolunteerRegistrationStatus } from '../types';
 import { formatRupiah } from '../utils/format';
 import { getDonationDeadlineSummary, resolveImageUrl } from '../services/campaignService';
 
 interface CampaignCardProps {
   campaign: Campaign;
+  volunteerStatus?: VolunteerRegistrationStatus | null;
   onDonateClick: (campaign: Campaign) => void;
   onVolunteerClick: (campaign: Campaign) => void;
+  onGoToVolunteerSchedule?: () => void;
   onViewLpjClick: (campaign: Campaign) => void;
   onDetailClick?: (campaign: Campaign) => void;
   onReportClick?: (campaign: Campaign) => void;
@@ -23,8 +25,10 @@ interface CampaignCardProps {
 
 export const CampaignCard: React.FC<CampaignCardProps> = ({
   campaign,
+  volunteerStatus,
   onDonateClick,
   onVolunteerClick,
+  onGoToVolunteerSchedule,
   onDetailClick,
 }) => {
   const [imgError, setImgError] = useState(false);
@@ -197,14 +201,33 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               </div>
 
               {isKeduanyaMode && (
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
                   <span className="inline-flex items-center gap-1">
                     <Users className="w-3 h-3 text-[#1D63ED]" />
-                    <span>Relawan</span>
+                    <span>Relawan: <strong className="text-[#0B1E45]">{campaign.filledVolunteers || 0} / {campaign.targetVolunteers || 0}</strong></span>
                   </span>
-                  <span className="font-semibold text-[#0B1E45]">
-                    {campaign.filledVolunteers || 0} / {campaign.targetVolunteers || 0} Kuota
-                  </span>
+                  {volunteerStatus === 'pending' && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                      ⏳ Menunggu Persetujuan
+                    </span>
+                  )}
+                  {(volunteerStatus === 'accepted' || volunteerStatus === 'approved' || volunteerStatus === 'completed') && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onGoToVolunteerSchedule?.();
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+                    >
+                      ✓ Terdaftar Relawan
+                    </button>
+                  )}
+                  {volunteerStatus === 'rejected' && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      Pendaftaran Ditolak
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -218,7 +241,38 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             </div>
 
             {isRelawanMode ? (
-              isClosed || isVolunteerQuotaFull ? (
+              volunteerStatus === 'pending' ? (
+                <button
+                  type="button"
+                  disabled
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 text-[11px] font-bold inline-flex items-center gap-1 cursor-not-allowed shrink-0"
+                  title="Pendaftaran Anda sedang ditinjau oleh Inisiator"
+                >
+                  <span>⏳ Menunggu Persetujuan</span>
+                </button>
+              ) : volunteerStatus === 'accepted' || volunteerStatus === 'approved' || volunteerStatus === 'completed' ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onGoToVolunteerSchedule?.();
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                >
+                  <span>✓ Sudah Terdaftar (Siap Bertugas)</span>
+                </button>
+              ) : volunteerStatus === 'rejected' ? (
+                <button
+                  type="button"
+                  disabled
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-not-allowed shrink-0"
+                  title="Lamaran Anda pada misi ini belum disetujui inisiator"
+                >
+                  <span>Pendaftaran Ditolak</span>
+                </button>
+              ) : isClosed || isVolunteerQuotaFull ? (
                 <button
                   type="button"
                   disabled
@@ -237,7 +291,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   }}
                   className="px-4 py-1.5 rounded-full border border-[#1D63ED] text-[#1D63ED] hover:bg-[#1D63ED] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
                 >
-                  Ikut Aksi
+                  Daftar Jadi Relawan
                 </button>
               )
             ) : isClosed || !donationSummary.isOpen ? (

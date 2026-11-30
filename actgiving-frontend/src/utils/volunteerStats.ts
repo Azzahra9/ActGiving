@@ -181,9 +181,10 @@ export const computeVolunteerDashboardData = ({
   const availableVolunteerCampaigns = campaigns.filter(
     (c) =>
       (c.mode === 'relawan' || c.mode === 'keduanya') &&
-      !currentUser.joinedCampaignIds?.includes(c.id) &&
-      !registeredCampaigns.some((rc) => rc.id === c.id) &&
       c.status !== 'pending_approval' &&
+      c.status !== 'pending' &&
+      c.status !== 'draft' &&
+      c.status !== 'suspended' &&
       c.status !== 'rejected'
   );
 

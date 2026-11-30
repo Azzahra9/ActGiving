@@ -140,6 +140,7 @@ class VolunteerRegistrationController extends Controller
                 'message' => 'Akun relawan resmi berhasil dibuat dan lamaran misi telah dikirim!',
                 'data' => [
                     'id' => $registration->id,
+                    'status' => $registration->status,
                     'registration' => $registration,
                     'user' => [
                         'id' => $currentUser->id,
@@ -165,15 +166,16 @@ class VolunteerRegistrationController extends Controller
      */
     public function myRegistrations(Request $request): JsonResponse
     {
+        $perPage = min(50, max(1, (int) $request->input('per_page', 10)));
         $registrations = VolunteerRegistration::with([
-            'campaign:id,title,location,activity_date,status,campaign_mode,image_url,user_id,category_id',
+            'campaign:id,title,description,location,activity_date,status,campaign_mode,target_volunteers,current_volunteers,image_url,user_id,category_id',
             'campaign.category:id,category_name',
             'campaign.user:id,name,phone_whatsapp,email',
             'campaign.schedules'
         ])
             ->where('user_id', $request->user()->id)
             ->latest()
-            ->paginate(10);
+            ->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -426,6 +428,7 @@ class VolunteerRegistrationController extends Controller
                 'message' => "Pendaftaran relawan berhasil diubah menjadi {$newStatus}.",
                 'data' => [
                     'id' => $registration->id,
+                    'status' => $registration->status,
                     'registration' => $registration,
                     'current_volunteers' => $campaign->current_volunteers,
                     'target_volunteers' => $campaign->target_volunteers,

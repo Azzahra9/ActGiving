@@ -15,7 +15,7 @@ import {
   Check,
   Lock
 } from 'lucide-react';
-import { Campaign } from '../types';
+import { Campaign, VolunteerRegistrationStatus } from '../types';
 import { formatRupiah } from '../utils/format';
 import campaignService, { getDonationDeadlineSummary, resolveImageUrl } from '../services/campaignService';
 
@@ -23,8 +23,10 @@ interface CampaignDetailModalProps {
   campaign: Campaign | null;
   isOpen: boolean;
   onClose: () => void;
+  volunteerStatus?: VolunteerRegistrationStatus | null;
   onDonateClick: (campaign: Campaign) => void;
   onVolunteerClick: (campaign: Campaign) => void;
+  onGoToVolunteerSchedule?: () => void;
   onViewLpjClick: (campaign: Campaign) => void;
   onReportClick: (campaign: Campaign) => void;
 }
@@ -33,8 +35,10 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
   campaign,
   isOpen,
   onClose,
+  volunteerStatus,
   onDonateClick,
   onVolunteerClick,
+  onGoToVolunteerSchedule,
   onViewLpjClick,
   onReportClick,
 }) => {
@@ -454,6 +458,43 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
             </div>
           )}
 
+          {/* Status Pendaftaran Relawan (Jika Sudah Mendaftar) */}
+          {(isRelawanMode || isKeduanyaMode) && volunteerStatus && (
+            <div
+              className={`p-4 rounded-2xl border text-xs flex items-start gap-3 ${
+                volunteerStatus === 'pending'
+                  ? 'bg-amber-50 border-amber-200 text-amber-950'
+                  : volunteerStatus === 'rejected'
+                  ? 'bg-rose-50 border-rose-200 text-rose-950'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              }`}
+            >
+              {volunteerStatus === 'pending' ? (
+                <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              ) : volunteerStatus === 'rejected' ? (
+                <Lock className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1 flex-1">
+                <div className="font-bold text-xs sm:text-sm">
+                  {volunteerStatus === 'pending'
+                    ? '⏳ Status Pendaftaran: Menunggu Persetujuan Inisiator'
+                    : volunteerStatus === 'rejected'
+                    ? 'Pendaftaran Relawan Ditolak'
+                    : '✓ Status Pendaftaran: Disetujui & Siap Bertugas'}
+                </div>
+                <p className="leading-relaxed opacity-90">
+                  {volunteerStatus === 'pending'
+                    ? 'Pendaftaran misi Anda telah diterima. Inisiator sedang meninjau profil & keahlian Anda. Anda akan mendapat akses jadwal & QR presensi setelah disetujui.'
+                    : volunteerStatus === 'rejected'
+                    ? 'Maaf, lamaran Anda pada misi ini belum disetujui inisiator. Anda tetap dapat mengikuti misi sosial lain yang tersedia.'
+                    : 'Anda sudah terdaftar resmi pada misi ini. Hadir sesuai tanggal & jam kegiatan untuk melakukan presensi.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Action CTA & Tombol Bagikan */}
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -483,17 +524,49 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
               )}
 
               {!isClosed && (isRelawanMode || isKeduanyaMode) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onVolunteerClick(active);
-                  }}
-                  className="flex-1 min-w-[160px] py-2.5 px-4 bg-white hover:bg-blue-50 text-brand-blue border border-brand-blue rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Users className="w-4 h-4" />
-                  <span>Daftar Jadi Relawan</span>
-                </button>
+                volunteerStatus === 'pending' ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex-1 min-w-[180px] py-2.5 px-4 bg-amber-50 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                  >
+                    <Clock className="w-4 h-4 text-amber-600" />
+                    <span>⏳ Menunggu Persetujuan</span>
+                  </button>
+                ) : volunteerStatus === 'accepted' || volunteerStatus === 'approved' || volunteerStatus === 'completed' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onGoToVolunteerSchedule?.();
+                    }}
+                    className="flex-1 min-w-[200px] py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>✓ Sudah Terdaftar (Siap Bertugas)</span>
+                  </button>
+                ) : volunteerStatus === 'rejected' ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4 text-rose-500" />
+                    <span>Pendaftaran Ditolak</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onVolunteerClick(active);
+                    }}
+                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-white hover:bg-blue-50 text-brand-blue border border-brand-blue rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>Daftar Jadi Relawan</span>
+                  </button>
+                )
               )}
 
               <button

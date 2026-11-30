@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from './context/AuthContext';
+import api from './lib/axios';
 import campaignService, { isDummyImageUrl } from './services/campaignService';
-import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats } from './types';
+import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats, VolunteerRegistrationStatus } from './types';
 import { DEFAULT_VOLUNTEER_STATS } from './utils/volunteerStats';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
@@ -58,16 +59,40 @@ export default function App() {
   const [inisiatorTab, setInisiatorTab] = useState<'kampanye' | 'lpj' | 'relawan' | 'panduan'>('kampanye');
   const [adminTab, setAdminTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions'>('moderasi');
   const [volunteerStats, setVolunteerStats] = useState<VolunteerStats>(DEFAULT_VOLUNTEER_STATS);
+  const [volunteerStatusMap, setVolunteerStatusMap] = useState<Record<string, VolunteerRegistrationStatus>>({});
+  const [volunteerSuccessToast, setVolunteerSuccessToast] = useState<string | null>(null);
   const [pendingVolunteersCount, setPendingVolunteersCount] = useState<number>(0);
   const [pendingLpjCount, setPendingLpjCount] = useState<number>(0);
+
+  const fetchMyVolunteerRegistrations = useCallback(async () => {
+    try {
+      const regRes = await api.get('/my-volunteer-registrations', { params: { per_page: 50 } });
+      const regItems = regRes?.data?.data?.data || regRes?.data?.data || [];
+      if (Array.isArray(regItems)) {
+        const nextMap: Record<string, VolunteerRegistrationStatus> = {};
+        regItems.forEach((r: any) => {
+          const cid = r?.campaign_id ?? r?.campaign?.id;
+          if (cid != null) {
+            nextMap[String(cid)] = String(r.status || 'pending').toLowerCase() as VolunteerRegistrationStatus;
+          }
+        });
+        setVolunteerStatusMap(nextMap);
+      }
+    } catch {
+      // Abaikan jika belum terautentikasi
+    }
+  }, []);
 
   useEffect(() => {
     if (currentUser.role === 'guest') {
       setVolunteerStats(DEFAULT_VOLUNTEER_STATS);
+      setVolunteerStatusMap({});
       setPendingVolunteersCount(0);
       setPendingLpjCount(0);
+    } else {
+      fetchMyVolunteerRegistrations();
     }
-  }, [currentUser.id, currentUser.role]);
+  }, [currentUser.id, currentUser.role, fetchMyVolunteerRegistrations]);
 
   // Global Application State (REST API & Real Data)
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -324,37 +349,49 @@ export default function App() {
   };
 
   // Atomic State Mutation for Volunteer Registration (UC-02)
-  const handleVolunteerSuccess = (campaignId: string) => {
-    // 1. Mutate Campaign volunteer quota
-    setCampaigns((prev) =>
-      prev.map((c) => {
-        if (c.id === campaignId) {
-          return {
-            ...c,
-            filledVolunteers: (c.filledVolunteers || 0) + 1,
-          };
-        }
-        return c;
-      })
-    );
+  const handleVolunteerSuccess = (campaignId: string, status: VolunteerRegistrationStatus = 'pending') => {
+    setVolunteerStatusMap((prev) => ({
+      ...prev,
+      [String(campaignId)]: status,
+    }));
 
-    // 2. Mutate Global Live Counter & PublicStats
-    setTotalVolunteers((prev) => prev + 1);
-    setPublicStats((prev) =>
-      prev
-        ? {
-            ...prev,
-            total_active_volunteers: (prev.total_active_volunteers || 0) + 1,
+    if (status === 'accepted' || status === 'approved') {
+      setCampaigns((prev) =>
+        prev.map((c) => {
+          if (c.id === campaignId) {
+            return {
+              ...c,
+              filledVolunteers: (c.filledVolunteers || 0) + 1,
+            };
           }
-        : prev
-    );
-    fetchPublicStats();
+          return c;
+        })
+      );
+      setTotalVolunteers((prev) => prev + 1);
+      setPublicStats((prev) =>
+        prev
+          ? {
+              ...prev,
+              total_active_volunteers: (prev.total_active_volunteers || 0) + 1,
+            }
+          : prev
+      );
+    }
 
-    // 3. Record in current volunteer's joined campaigns
+    fetchPublicStats();
+    fetchMyVolunteerRegistrations();
+
     setCurrentUser((prev) => ({
       ...prev,
       joinedCampaignIds: Array.from(new Set([...(prev.joinedCampaignIds || []), campaignId]))
     }));
+
+    const notice =
+      'Pendaftaran misi berhasil dikirim! Status kamu saat ini: Menunggu Persetujuan Inisiator. Kamu akan mendapat akses jadwal & QR presensi setelah disetujui.';
+    setVolunteerSuccessToast(notice);
+    setTimeout(() => {
+      setVolunteerSuccessToast((prev) => (prev === notice ? null : prev));
+    }, 7000);
   };
 
   // Inisiasi Kampanye Baru (FR-06)
@@ -524,6 +561,7 @@ export default function App() {
               onExplorePublic={() => setActiveView('public')}
               onOpenVolunteerModal={(camp) => setVolunteerCampaign(camp)}
               onOpenLpjModal={(camp) => setLpjCampaign(camp)}
+              onRegistrationUpdated={fetchMyVolunteerRegistrations}
               activeTab={relawanTab}
               onTabChange={setRelawanTab}
               onStatsChange={setVolunteerStats}
@@ -610,6 +648,7 @@ export default function App() {
               {/* 3. Section Kampanye Terbaru & Eksplorasi Katalog */}
               <CampaignCatalog
                 campaigns={filteredCampaigns}
+                volunteerStatusMap={volunteerStatusMap}
                 isLoading={isLoadingCampaigns}
                 error={campaignError}
                 onRetry={() => {
@@ -618,6 +657,10 @@ export default function App() {
                 }}
                 onDonateClick={(camp) => setCheckoutCampaign(camp)}
                 onVolunteerClick={(camp) => setVolunteerCampaign(camp)}
+                onGoToVolunteerSchedule={() => {
+                  setActiveView('relawan_dashboard');
+                  setRelawanTab('jadwal');
+                }}
                 onViewLpjClick={(camp) => setLpjCampaign(camp)}
                 onDetailClick={(camp) => setDetailCampaign(camp)}
                 onReportClick={(camp) => setReportCampaign(camp)}
@@ -865,8 +908,13 @@ export default function App() {
         campaign={detailCampaign}
         isOpen={!!detailCampaign}
         onClose={() => setDetailCampaign(null)}
+        volunteerStatus={detailCampaign ? volunteerStatusMap[detailCampaign.id] : null}
         onDonateClick={(camp) => setCheckoutCampaign(camp)}
         onVolunteerClick={(camp) => setVolunteerCampaign(camp)}
+        onGoToVolunteerSchedule={() => {
+          setActiveView('relawan_dashboard');
+          setRelawanTab('jadwal');
+        }}
         onViewLpjClick={(camp) => setLpjCampaign(camp)}
         onReportClick={(camp) => setReportCampaign(camp)}
       />
@@ -893,6 +941,27 @@ export default function App() {
         currentUser={currentUser}
         onReportSuccess={handleReportSuccess}
       />
+
+      {/* Global Toast Sukses Pendaftaran Relawan */}
+      {volunteerSuccessToast && (
+        <div
+          role="status"
+          className="fixed top-20 right-4 z-[70] max-w-md bg-amber-950 text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-amber-400/70 flex items-start gap-3 animate-in fade-in slide-in-from-top-2"
+        >
+          <ShieldCheck className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+          <div className="text-xs font-medium leading-relaxed flex-1">
+            {volunteerSuccessToast}
+          </div>
+          <button
+            type="button"
+            onClick={() => setVolunteerSuccessToast(null)}
+            aria-label="Tutup Notifikasi"
+            className="p-1 text-amber-300 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Global Toast Sukses Pengaduan Kampanye (REP-01) */}
       {reportSuccessToast && (

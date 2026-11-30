@@ -123,6 +123,17 @@ export interface VolunteerAttendanceRecord {
   schedule?: CampaignSchedule | null;
 }
 
+export type VolunteerRegistrationStatus = 'pending' | 'accepted' | 'approved' | 'rejected' | 'completed';
+
+export interface VolunteerRegistrationEntry {
+  id: number | string;
+  campaign_id: number | string;
+  status: VolunteerRegistrationStatus;
+  skills?: string;
+  created_at?: string;
+  campaign: Campaign;
+}
+
 export interface VolunteerStats {
   scheduledMissionsCount: number;
   joinedActionsCount: number;

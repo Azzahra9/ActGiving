@@ -12,16 +12,18 @@ import {
   Filter,
   X,
 } from 'lucide-react';
-import { Campaign } from '../types';
+import { Campaign, VolunteerRegistrationStatus } from '../types';
 import { CampaignCard } from './CampaignCard';
 
 interface CampaignCatalogProps {
   campaigns: Campaign[];
+  volunteerStatusMap?: Record<string, VolunteerRegistrationStatus>;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
   onDonateClick: (campaign: Campaign) => void;
   onVolunteerClick: (campaign: Campaign) => void;
+  onGoToVolunteerSchedule?: () => void;
   onViewLpjClick: (campaign: Campaign) => void;
   onDetailClick?: (campaign: Campaign) => void;
   onReportClick?: (campaign: Campaign) => void;
@@ -40,11 +42,13 @@ interface CampaignCatalogProps {
 
 export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
   campaigns,
+  volunteerStatusMap,
   isLoading = false,
   error = null,
   onRetry,
   onDonateClick,
   onVolunteerClick,
+  onGoToVolunteerSchedule,
   onViewLpjClick,
   onDetailClick,
   onReportClick,
@@ -377,8 +381,10 @@ export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
               <CampaignCard
                 key={campaign.id}
                 campaign={campaign}
+                volunteerStatus={volunteerStatusMap?.[campaign.id]}
                 onDonateClick={onDonateClick}
                 onVolunteerClick={onVolunteerClick}
+                onGoToVolunteerSchedule={onGoToVolunteerSchedule}
                 onViewLpjClick={onViewLpjClick}
                 onDetailClick={onDetailClick}
                 onReportClick={onReportClick}
@@ -409,8 +415,10 @@ export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
                 <CampaignCard
                   key={campaign.id}
                   campaign={campaign}
+                  volunteerStatus={volunteerStatusMap?.[campaign.id]}
                   onDonateClick={onDonateClick}
                   onVolunteerClick={onVolunteerClick}
+                  onGoToVolunteerSchedule={onGoToVolunteerSchedule}
                   onViewLpjClick={onViewLpjClick}
                   onDetailClick={onDetailClick}
                   onReportClick={onReportClick}

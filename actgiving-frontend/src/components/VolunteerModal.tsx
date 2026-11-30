@@ -3,7 +3,7 @@ import {
   X, Users, Calendar, Clock, MapPin, CheckCircle2, ShieldCheck, 
   Send, AlertCircle, Lock, Eye, EyeOff, UserPlus, ArrowRight, Loader2 
 } from 'lucide-react';
-import { Campaign, UserProfile } from '../types';
+import { Campaign, UserProfile, VolunteerRegistrationStatus } from '../types';
 import api, { setAuthToken } from '../lib/axios';
 import { useAuth, mapBackendUserToProfile } from '../context/AuthContext';
 
@@ -11,7 +11,7 @@ interface VolunteerModalProps {
   campaign: Campaign | null;
   isOpen: boolean;
   onClose: () => void;
-  onVolunteerSuccess: (campaignId: string) => void;
+  onVolunteerSuccess: (campaignId: string, status?: VolunteerRegistrationStatus) => void;
   currentUser?: UserProfile;
   onNavigateToDashboard?: () => void;
 }
@@ -104,8 +104,11 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
         setUser(newProfile);
       }
 
+      const regStatus: VolunteerRegistrationStatus =
+        data?.registration?.status || data?.status || 'pending';
+
       setIsSuccess(true);
-      onVolunteerSuccess(campaign.id);
+      onVolunteerSuccess(campaign.id, regStatus);
     } catch (err: any) {
       console.error('Pendaftaran relawan gagal:', err);
       const msg = err.response?.data?.message || err.message || 'Gagal mendaftar relawan. Silakan periksa kembali input Anda.';
@@ -357,28 +360,32 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
               </div>
 
               <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold mb-2">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Akun Relawan Resmi Terdaftar & Terautentikasi
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold mb-2">
+                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                  <span>⏳ Status: Menunggu Persetujuan Inisiator</span>
                 </span>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Selamat Datang di Keluarga Relawan ActGiving!
+                  Pendaftaran Misi Berhasil Dikirim!
                 </h3>
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-                Halo <strong className="text-slate-800">{fullName || currentUser?.name || 'Kawan Relawan'}</strong>! Akun Anda telah aktif dengan email <strong className="text-slate-800">{email || currentUser?.email}</strong>. Lamaran Anda telah terhubung ke misi <strong className="text-slate-800">{campaign.title}</strong>.
+                Pendaftaran misi <strong className="text-slate-800">{campaign.title}</strong> untuk akun{' '}
+                <strong className="text-slate-800">{email || currentUser?.email}</strong> telah kami terima.
               </p>
 
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-600 text-left space-y-2">
-                <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-blue-600" />
-                  <span>Status & Langkah Selanjutnya:</span>
+              <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 text-xs text-amber-950 text-left space-y-2">
+                <div className="font-bold text-amber-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Informasi Status &amp; Langkah Berikutnya:</span>
                 </div>
-                <div className="pl-5 space-y-1 text-slate-600 list-disc">
-                  <div>• Pendaftaran Anda telah berhasil dikonfirmasi dan akun Anda sudah aktif.</div>
-                  <div>• Undangan grup koordinasi panitia akan dikirimkan ke WhatsApp ({whatsapp.trim() || currentUser?.phone || 'nomor WhatsApp terdaftar'}).</div>
-                  <div>• Anda dapat melihat riwayat misi dan kartu relawan di Dashboard Relawan.</div>
+                <p className="text-amber-900 leading-relaxed">
+                  Pendaftaran misi berhasil dikirim! Status kamu saat ini:{' '}
+                  <strong>Menunggu Persetujuan Inisiator</strong>. Kamu akan mendapat akses jadwal &amp; QR presensi setelah disetujui.
+                </p>
+                <div className="pt-1 space-y-1 text-[11px] text-amber-800">
+                  <div>• Inisiator sedang meninjau profil &amp; keahlianmu ({whatsapp.trim() || currentUser?.phone || 'kontak terdaftar'}).</div>
+                  <div>• Pantau status pendaftaranmu di Dashboard Relawan secara berkala.</div>
                 </div>
               </div>
 
