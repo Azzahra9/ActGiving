@@ -77,19 +77,9 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="relative bg-gradient-to-b from-[#061026] to-[#081736] text-slate-400 mt-auto font-sans overflow-hidden">
-      {/* Transisi Gelombang Halus dari Section Cara Kerja ActGiving (#EBF2FF) */}
-      <div className="bg-[#EBF2FF] leading-none pointer-events-none">
-        <svg viewBox="0 0 1440 80" className="w-full h-10 sm:h-16 text-[#061026]" preserveAspectRatio="none">
-          <path
-            fill="currentColor"
-            d="M0,44 C260,8 520,76 820,42 C1080,14 1280,26 1440,56 L1440,80 L0,80 Z"
-          />
-        </svg>
-      </div>
-
+    <footer className="relative bg-gradient-to-b from-[#061026] to-[#081736] text-slate-400 mt-auto font-sans border-t border-slate-800/60 overflow-hidden">
       {/* 1. GRID UTAMA 4 KOLOM */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-12 lg:pb-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-16 pb-12 lg:pb-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* KOLOM 1: IDENTITAS BRAND, KONTAK & BADGE KEAMANAN */}
           <div className="lg:col-span-4 space-y-4">
