@@ -200,4 +200,109 @@ class CampaignDraftTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'active');
     }
+
+    public function test_draft_first_mission_is_returned_in_my_campaigns_and_upserted_without_duplicates(): void
+    {
+        $initiator = User::factory()->create();
+        $category = Category::create(['category_name' => 'Kemanusiaan']);
+
+        // 1. Simpan draft dengan misi pertama
+        $createRes = $this->actingAs($initiator, 'sanctum')->postJson('/api/campaigns', [
+            'category_id' => $category->id,
+            'title' => 'Draft Posko Malam',
+            'campaign_mode' => 'both',
+            'status' => 'draft',
+            'first_mission_title' => 'Distribusi Awal',
+            'first_mission_date' => '2026-12-28',
+            'first_mission_start_time' => '08:00',
+            'first_mission_end_time' => '12:00',
+            'first_mission_description' => 'Tugas awal relawan.',
+        ])->assertStatus(201);
+
+        $draftId = $createRes->json('data.id');
+
+        // Pastikan GET /api/my-campaigns langsung mengembalikan schedules misi pertama
+        $this->actingAs($initiator, 'sanctum')
+            ->getJson('/api/my-campaigns')
+            ->assertOk()
+            ->assertJsonPath('data.data.0.id', $draftId)
+            ->assertJsonCount(1, 'data.data.0.schedules')
+            ->assertJsonPath('data.data.0.schedules.0.title', 'Distribusi Awal')
+            ->assertJsonPath('data.data.0.schedules.0.start_time', '08:00')
+            ->assertJsonPath('data.data.0.schedules.0.end_time', '12:00');
+
+        // 2. Edit draft berkali-kali (termasuk jadwal melewati tengah malam 22:00 -> 02:00) -> upsert tanpa duplikasi
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftId}", [
+                'status' => 'draft',
+                'title' => 'Draft Posko Malam Revisi 1',
+                'first_mission_title' => 'Distribusi Malam Revisi 1',
+                'first_mission_date' => '2026-12-29',
+                'first_mission_start_time' => '22:00',
+                'first_mission_end_time' => '02:00',
+                'first_mission_description' => 'Shift malam hingga dini hari.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'draft')
+            ->assertJsonCount(1, 'data.schedules')
+            ->assertJsonPath('data.schedules.0.title', 'Distribusi Malam Revisi 1')
+            ->assertJsonPath('data.schedules.0.start_time', '22:00')
+            ->assertJsonPath('data.schedules.0.end_time', '02:00');
+
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftId}", [
+                'status' => 'draft',
+                'title' => 'Draft Posko Malam Revisi 2',
+                'first_mission_title' => 'Distribusi Malam Final',
+                'first_mission_date' => '2026-12-30',
+                'first_mission_start_time' => '21:00',
+                'first_mission_end_time' => '01:00',
+                'first_mission_description' => 'SOP final shift malam.',
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.schedules')
+            ->assertJsonPath('data.schedules.0.title', 'Distribusi Malam Final');
+
+        $this->assertEquals(1, CampaignSchedule::where('campaign_id', $draftId)->count());
+
+        // 3. Menerbitkan draft dengan field misi pertama tidak lengkap -> 422
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftId}", [
+                'status' => 'active',
+                'description' => 'Deskripsi lengkap aksi malam.',
+                'location' => 'Makassar',
+                'target_amount' => 10000000,
+                'target_volunteers' => 10,
+                'donation_deadline' => now('Asia/Jakarta')->addDays(10)->format('Y-m-d'),
+                'first_mission_title' => 'Distribusi Malam Final',
+                'first_mission_date' => '2026-12-30',
+                'first_mission_start_time' => '21:00',
+                'first_mission_end_time' => '01:00',
+                'first_mission_description' => '',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['first_mission_description']);
+
+        // Menerbitkan draft dengan data lengkap -> 200 & tetap 1 schedule terupdate
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$draftId}", [
+                'status' => 'active',
+                'description' => 'Deskripsi lengkap aksi malam.',
+                'location' => 'Makassar',
+                'target_amount' => 10000000,
+                'target_volunteers' => 10,
+                'donation_deadline' => now('Asia/Jakarta')->addDays(10)->format('Y-m-d'),
+                'first_mission_title' => 'Distribusi Malam Final Terbit',
+                'first_mission_date' => '2026-12-30',
+                'first_mission_start_time' => '21:00',
+                'first_mission_end_time' => '01:00',
+                'first_mission_description' => 'SOP final lengkap saat terbit.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonCount(1, 'data.schedules')
+            ->assertJsonPath('data.schedules.0.title', 'Distribusi Malam Final Terbit');
+
+        $this->assertEquals(1, CampaignSchedule::where('campaign_id', $draftId)->count());
+    }
 }

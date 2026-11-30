@@ -220,8 +220,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
     campaignToEdit?.schedules && campaignToEdit.schedules.length > 0
   );
   const showFirstMissionBlock =
-    isVolunteerMode &&
-    (!campaignToEdit || (campaignToEdit.status === 'draft' && !hasExistingSchedules));
+    isVolunteerMode && (!campaignToEdit || campaignToEdit.status === 'draft');
 
   const showValidationError = (msg: string) => {
     setErrorMessage(msg);
@@ -259,15 +258,51 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         setImagePreview(campaignToEdit.imageUrl || null);
         setImageFile(null);
         setRemoveExistingImage(false);
-        setFirstMissionTitle('');
-        setFirstMissionDate(
-          campaignToEdit.rawActivityDate
-            ? String(campaignToEdit.rawActivityDate).split('T')[0]
-            : activityDate
-        );
-        setFirstMissionStartTime('08:00');
-        setFirstMissionEndTime('16:00');
-        setFirstMissionDescription('');
+
+        const defaultDate = campaignToEdit.rawActivityDate
+          ? String(campaignToEdit.rawActivityDate).split('T')[0]
+          : activityDate;
+        const firstSchedule = Array.isArray(campaignToEdit.schedules)
+          ? campaignToEdit.schedules[0]
+          : undefined;
+
+        if (firstSchedule) {
+          setFirstMissionTitle(firstSchedule.title || '');
+          setFirstMissionDate(
+            firstSchedule.event_date
+              ? String(firstSchedule.event_date).slice(0, 10)
+              : defaultDate
+          );
+          setFirstMissionStartTime(
+            firstSchedule.start_time ? String(firstSchedule.start_time).slice(0, 5) : '08:00'
+          );
+          setFirstMissionEndTime(
+            firstSchedule.end_time ? String(firstSchedule.end_time).slice(0, 5) : '16:00'
+          );
+          setFirstMissionDescription(firstSchedule.description_tasks || '');
+        } else {
+          setFirstMissionTitle('');
+          setFirstMissionDate(defaultDate);
+          setFirstMissionStartTime('08:00');
+          setFirstMissionEndTime('16:00');
+          setFirstMissionDescription('');
+
+          if (campaignToEdit.status === 'draft') {
+            campaignService
+              .getCampaignSchedules(campaignToEdit.id)
+              .then((schedules) => {
+                if (Array.isArray(schedules) && schedules.length > 0) {
+                  const s = schedules[0];
+                  setFirstMissionTitle(s.title || '');
+                  if (s.event_date) setFirstMissionDate(String(s.event_date).slice(0, 10));
+                  if (s.start_time) setFirstMissionStartTime(String(s.start_time).slice(0, 5));
+                  if (s.end_time) setFirstMissionEndTime(String(s.end_time).slice(0, 5));
+                  setFirstMissionDescription(s.description_tasks || '');
+                }
+              })
+              .catch(() => {});
+          }
+        }
       } else {
         if (currentUser && currentUser.role !== 'guest') {
           setInitiatorName(currentUser.name);
@@ -369,7 +404,12 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
           showValidationError('Jam mulai dan jam selesai misi pertama wajib diisi.');
           return;
         }
-        if (firstMissionEndTime <= firstMissionStartTime) {
+        if (campaignToEdit?.status === 'draft') {
+          if (firstMissionEndTime === firstMissionStartTime) {
+            showValidationError('Jam selesai misi pertama tidak boleh sama dengan jam mulai.');
+            return;
+          }
+        } else if (firstMissionEndTime <= firstMissionStartTime) {
           showValidationError('Jam selesai misi pertama harus lebih besar dari jam mulai.');
           return;
         }
@@ -382,10 +422,10 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
       showFirstMissionBlock &&
       firstMissionStartTime &&
       firstMissionEndTime &&
-      firstMissionEndTime <= firstMissionStartTime &&
-      (firstMissionTitle.trim() || firstMissionDescription.trim())
+      firstMissionEndTime === firstMissionStartTime &&
+      (firstMissionTitle.trim() || firstMissionDescription.trim() || hasExistingSchedules)
     ) {
-      showValidationError('Jam selesai misi pertama harus lebih besar dari jam mulai.');
+      showValidationError('Jam selesai misi pertama tidak boleh sama dengan jam mulai.');
       return;
     }
 
@@ -450,7 +490,12 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
       const shouldIncludeFirstMission =
         showFirstMissionBlock &&
-        (!isDraftSave || Boolean(firstMissionTitle.trim() && firstMissionDate));
+        (!isDraftSave ||
+          Boolean(
+            firstMissionTitle.trim() ||
+              firstMissionDescription.trim() ||
+              hasExistingSchedules
+          ));
 
       if (shouldIncludeFirstMission) {
         formData.append('first_mission_title', firstMissionTitle.trim());

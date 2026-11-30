@@ -387,7 +387,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           (c.user_id != null && String(c.user_id) === String(currentUser?.id)))
     );
 
-    const combined = [...initiatorCampaigns, ...fromProps];
+    const freshDraftsFromProps = fromProps.filter((c) => c.status === 'draft');
+    const combined = [...freshDraftsFromProps, ...initiatorCampaigns, ...fromProps];
     const seen = new Set<string | number>();
     return combined.filter((c) => {
       if (!c || seen.has(c.id)) return false;

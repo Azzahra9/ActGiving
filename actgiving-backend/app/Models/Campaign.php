@@ -134,7 +134,8 @@ class Campaign extends Model
     {
         return $this->hasMany(CampaignSchedule::class, 'campaign_id')
             ->orderBy('event_date', 'asc')
-            ->orderBy('start_time', 'asc');
+            ->orderBy('start_time', 'asc')
+            ->orderBy('id', 'asc');
     }
 
     /**

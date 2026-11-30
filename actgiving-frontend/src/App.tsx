@@ -179,7 +179,12 @@ export default function App() {
       updated.imageUrl && isDummyImageUrl(updated.imageUrl)
         ? { ...updated, imageUrl: undefined }
         : updated;
-    setCampaigns((prev) => prev.map((c) => (c.id === cleanUpdated.id ? cleanUpdated : c)));
+    setCampaigns((prev) => {
+      const exists = prev.some((c) => c.id === cleanUpdated.id);
+      return exists
+        ? prev.map((c) => (c.id === cleanUpdated.id ? cleanUpdated : c))
+        : [cleanUpdated, ...prev];
+    });
     if (cleanUpdated.status === 'active') {
       fetchCampaigns();
     }

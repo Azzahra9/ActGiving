@@ -305,8 +305,8 @@ class CampaignController extends Controller
                 'first_mission_title' => 'nullable|string|max:255',
                 'first_mission_date' => 'nullable|date',
                 'first_mission_start_time' => 'nullable|date_format:H:i',
-                'first_mission_end_time' => $request->filled('first_mission_start_time')
-                    ? 'nullable|date_format:H:i|after:first_mission_start_time'
+                'first_mission_end_time' => ($request->filled('first_mission_start_time') && $request->filled('first_mission_end_time'))
+                    ? 'nullable|date_format:H:i|different:first_mission_start_time'
                     : 'nullable|date_format:H:i',
                 'first_mission_description' => 'nullable|string|max:3000',
             ];
@@ -363,6 +363,7 @@ class CampaignController extends Controller
             'first_mission_end_time.required' => 'Jam selesai misi pertama wajib diisi.',
             'first_mission_end_time.date_format' => 'Format jam selesai misi pertama harus HH:MM (contoh: 16:00).',
             'first_mission_end_time.after' => 'Jam selesai misi pertama harus lebih besar dari jam mulai.',
+            'first_mission_end_time.different' => 'Jam selesai misi pertama tidak boleh sama dengan jam mulai.',
             'first_mission_description.required' => 'Rincian tugas & SOP relawan misi pertama wajib diisi.',
         ]);
 
@@ -394,14 +395,17 @@ class CampaignController extends Controller
                 'status' => $targetStatus,
             ]);
 
-            $hasFirstMissionData = ! empty($validated['first_mission_title']) && ! empty($validated['first_mission_date']);
+            $missionTitle = isset($validated['first_mission_title']) ? trim((string) $validated['first_mission_title']) : '';
+            $missionDate = $validated['first_mission_date']
+                ?? ($validated['activity_date'] ?? ($isDraft && ! empty($validated['first_mission_start_time']) ? now('Asia/Jakarta')->format('Y-m-d') : null));
+            $hasFirstMissionData = $missionTitle !== '' && ! empty($missionDate);
             if ($involvesVolunteers && (! $isDraft || $hasFirstMissionData)) {
                 CampaignSchedule::create([
                     'campaign_id' => $campaign->id,
-                    'event_date' => $validated['first_mission_date'],
+                    'event_date' => $missionDate,
                     'start_time' => $validated['first_mission_start_time'] ?? null,
                     'end_time' => $validated['first_mission_end_time'] ?? null,
-                    'title' => trim((string) $validated['first_mission_title']),
+                    'title' => $missionTitle,
                     'description_tasks' => isset($validated['first_mission_description'])
                         ? trim((string) $validated['first_mission_description'])
                         : null,
@@ -420,7 +424,7 @@ class CampaignController extends Controller
         return response()->json([
             'success' => true,
             'message' => $message,
-            'data' => $campaign->load(['category', 'schedules']),
+            'data' => $campaign->load(['category', 'schedules' => fn ($q) => $q->orderBy('id', 'asc')]),
         ], 201);
     }
 
@@ -431,7 +435,13 @@ class CampaignController extends Controller
      */
     public function myCampaigns(Request $request): JsonResponse
     {
-        $campaigns = Campaign::with(['category', 'lpjReports', 'schedules', 'disbursements', 'deadlineExtensions'])
+        $campaigns = Campaign::with([
+            'category',
+            'lpjReports',
+            'schedules' => fn ($q) => $q->orderBy('id', 'asc'),
+            'disbursements',
+            'deadlineExtensions',
+        ])
             ->where('user_id', $request->user()->id)
             ->latest()
             ->paginate(10);
@@ -483,13 +493,26 @@ class CampaignController extends Controller
         $nextMode = (string) $request->input('campaign_mode', $campaign->campaign_mode);
         $involvesVolunteers = in_array($nextMode, ['volunteer_only', 'both'], true);
         $involvesFunds = in_array($nextMode, ['fund_only', 'both'], true);
-        $hasExistingSchedule = $campaign->schedules()->exists();
+        $firstSchedule = $campaign->schedules()->orderBy('id', 'asc')->first();
+        $hasExistingCompleteSchedule = $firstSchedule
+            && filled($firstSchedule->title)
+            && filled($firstSchedule->event_date)
+            && filled($firstSchedule->start_time)
+            && filled($firstSchedule->end_time)
+            && filled($firstSchedule->description_tasks);
+        $hasAnyFirstMissionInput = $request->hasAny([
+            'first_mission_title',
+            'first_mission_date',
+            'first_mission_start_time',
+            'first_mission_end_time',
+            'first_mission_description',
+        ]);
 
         $rules = [
             'status' => 'nullable|in:draft,pending,active',
             'category_id' => 'sometimes|nullable|exists:categories,id',
             'category_name' => 'nullable|string|max:100',
-            'title' => $isDraft ? 'sometimes|required|string|max:255' : 'sometimes|required|string|max:255',
+            'title' => 'sometimes|required|string|max:255',
             'description' => $isDraft ? 'nullable|string' : 'sometimes|required|string',
             'campaign_mode' => 'sometimes|required|in:fund_only,volunteer_only,both',
             'location' => $isDraft ? 'nullable|string|max:255' : 'sometimes|required|string|max:255',
@@ -503,21 +526,21 @@ class CampaignController extends Controller
             'first_mission_title' => 'nullable|string|max:255',
             'first_mission_date' => 'nullable|date',
             'first_mission_start_time' => 'nullable|date_format:H:i',
-            'first_mission_end_time' => $request->filled('first_mission_start_time')
-                ? 'nullable|date_format:H:i|after:first_mission_start_time'
+            'first_mission_end_time' => ($request->filled('first_mission_start_time') && $request->filled('first_mission_end_time'))
+                ? 'nullable|date_format:H:i|different:first_mission_start_time'
                 : 'nullable|date_format:H:i',
             'first_mission_description' => 'nullable|string|max:3000',
         ];
 
         $needsFirstMissionOnPublish = ($nextStatus === 'active' || $isPublishing)
             && $involvesVolunteers
-            && ! $hasExistingSchedule;
+            && (! $hasExistingCompleteSchedule || $hasAnyFirstMissionInput);
 
         if ($needsFirstMissionOnPublish) {
             $rules['first_mission_title'] = 'required|string|max:255';
             $rules['first_mission_date'] = 'required|date';
             $rules['first_mission_start_time'] = 'required|date_format:H:i';
-            $rules['first_mission_end_time'] = 'required|date_format:H:i|after:first_mission_start_time';
+            $rules['first_mission_end_time'] = 'required|date_format:H:i|different:first_mission_start_time';
             $rules['first_mission_description'] = 'required|string|max:3000';
         }
 
@@ -539,6 +562,7 @@ class CampaignController extends Controller
             'first_mission_end_time.required' => 'Jam selesai misi pertama wajib diisi.',
             'first_mission_end_time.date_format' => 'Format jam selesai misi pertama harus HH:MM (contoh: 16:00).',
             'first_mission_end_time.after' => 'Jam selesai misi pertama harus lebih besar dari jam mulai.',
+            'first_mission_end_time.different' => 'Jam selesai misi pertama tidak boleh sama dengan jam mulai.',
             'first_mission_description.required' => 'Rincian tugas & SOP relawan misi pertama wajib diisi.',
             'donation_deadline.date' => 'Format batas akhir donasi tidak valid.',
         ]);
@@ -587,7 +611,7 @@ class CampaignController extends Controller
             $validated['image_url'] = null;
         }
 
-        $campaign = DB::transaction(function () use ($campaign, $validated, $nextStatus, $involvesVolunteers, $hasExistingSchedule) {
+        $campaign = DB::transaction(function () use ($campaign, $validated, $nextStatus, $involvesVolunteers, $hasAnyFirstMissionInput) {
             $updateData = collect($validated)->except([
                 'category_name',
                 'image',
@@ -612,18 +636,53 @@ class CampaignController extends Controller
 
             $campaign->update($updateData);
 
-            $hasFirstMissionData = ! empty($validated['first_mission_title']) && ! empty($validated['first_mission_date']);
-            if ($involvesVolunteers && $hasFirstMissionData && ! $hasExistingSchedule) {
-                CampaignSchedule::create([
-                    'campaign_id' => $campaign->id,
-                    'event_date' => $validated['first_mission_date'],
-                    'start_time' => $validated['first_mission_start_time'] ?? null,
-                    'end_time' => $validated['first_mission_end_time'] ?? null,
-                    'title' => trim((string) $validated['first_mission_title']),
-                    'description_tasks' => isset($validated['first_mission_description'])
-                        ? trim((string) $validated['first_mission_description'])
-                        : null,
-                ]);
+            if ($involvesVolunteers) {
+                $firstSchedule = $campaign->schedules()->orderBy('id', 'asc')->first();
+                $missionTitle = array_key_exists('first_mission_title', $validated)
+                    ? trim((string) ($validated['first_mission_title'] ?? ''))
+                    : null;
+                $missionDate = $validated['first_mission_date']
+                    ?? ($validated['activity_date'] ?? null);
+                $missionStart = $validated['first_mission_start_time'] ?? null;
+                $missionEnd = $validated['first_mission_end_time'] ?? null;
+                $missionDesc = array_key_exists('first_mission_description', $validated)
+                    ? trim((string) ($validated['first_mission_description'] ?? ''))
+                    : null;
+
+                if ($firstSchedule && $hasAnyFirstMissionInput) {
+                    $scheduleUpdates = [];
+                    if (array_key_exists('first_mission_title', $validated) && $missionTitle !== '') {
+                        $scheduleUpdates['title'] = $missionTitle;
+                    }
+                    if (! empty($missionDate)) {
+                        $scheduleUpdates['event_date'] = $missionDate;
+                    }
+                    if (array_key_exists('first_mission_start_time', $validated)) {
+                        $scheduleUpdates['start_time'] = $missionStart;
+                    }
+                    if (array_key_exists('first_mission_end_time', $validated)) {
+                        $scheduleUpdates['end_time'] = $missionEnd;
+                    }
+                    if (array_key_exists('first_mission_description', $validated)) {
+                        $scheduleUpdates['description_tasks'] = $missionDesc !== '' ? $missionDesc : null;
+                    }
+                    if (! empty($scheduleUpdates)) {
+                        $firstSchedule->update($scheduleUpdates);
+                    }
+                } elseif (! $firstSchedule && ! empty($missionTitle)) {
+                    $effectiveDate = $missionDate
+                        ?: ($campaign->activity_date ? Carbon::parse($campaign->activity_date)->format('Y-m-d') : ($missionStart ? now('Asia/Jakarta')->format('Y-m-d') : null));
+                    if ($effectiveDate) {
+                        CampaignSchedule::create([
+                            'campaign_id' => $campaign->id,
+                            'event_date' => $effectiveDate,
+                            'start_time' => $missionStart,
+                            'end_time' => $missionEnd,
+                            'title' => $missionTitle,
+                            'description_tasks' => $missionDesc !== '' ? $missionDesc : null,
+                        ]);
+                    }
+                }
             }
 
             return $campaign;
@@ -634,7 +693,7 @@ class CampaignController extends Controller
             'message' => $nextStatus === 'draft'
                 ? 'Draft kampanye berhasil diperbarui.'
                 : ($isPublishing ? 'Kampanye berhasil diterbitkan.' : 'Data kampanye berhasil diperbarui'),
-            'data' => $campaign->load(['category', 'schedules']),
+            'data' => $campaign->load(['category', 'schedules' => fn ($q) => $q->orderBy('id', 'asc')]),
         ]);
     }
 
