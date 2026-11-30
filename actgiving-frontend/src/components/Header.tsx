@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { UserProfile, ActiveView, DEFAULT_GUEST_USER } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { UserAvatar } from './UserAvatar';
 
 interface HeaderProps {
   currentUser: UserProfile;
@@ -32,6 +33,7 @@ interface HeaderProps {
   onExploreCatalog?: () => void;
   onOpenLiveTransparency?: () => void;
   onSelectUser: (user: UserProfile) => void;
+  onOpenProfilePhotoModal?: () => void;
   onToggleMobileSidebar?: () => void;
   isCollapsedDesktop?: boolean;
   onToggleCollapseDesktop?: () => void;
@@ -46,6 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
   onExploreCatalog,
   onOpenLiveTransparency,
   onSelectUser,
+  onOpenProfilePhotoModal,
   onToggleMobileSidebar,
   onToggleCollapseDesktop,
 }) => {
@@ -213,18 +216,16 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* 3. RIGHT: CTA & USER PROFILE */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className={`flex xl:hidden items-center justify-center p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
-                isPublicView
-                  ? 'text-slate-200 hover:text-white hover:bg-white/10 border-white/15'
-                  : 'text-slate-700 hover:text-[#1D63ED] hover:bg-slate-100 border-slate-200'
-              }`}
-              aria-label="Toggle Menu"
-              title="Menu Navigasi"
-            >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+            {isPublicView && (
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="flex xl:hidden items-center justify-center p-2 rounded-xl border transition-colors cursor-pointer shrink-0 text-slate-200 hover:text-white hover:bg-white/10 border-white/15"
+                aria-label="Toggle Menu"
+                title="Menu Navigasi"
+              >
+                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            )}
 
             <button
               onClick={() => scrollToSection('katalog-aksi')}
@@ -284,17 +285,11 @@ export const Header: React.FC<HeaderProps> = ({
                   }`}
                   aria-label="Menu Profil Pengguna"
                 >
-                  {effectiveUser?.avatarUrl ? (
-                    <img
-                      src={effectiveUser.avatarUrl}
-                      alt={effectiveUser.name}
-                      className="w-7 h-7 rounded-full object-cover border border-blue-400"
-                    />
-                  ) : (
-                    <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
-                      {(effectiveUser?.name || 'U').charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <UserAvatar
+                    user={effectiveUser}
+                    size="sm"
+                    className="border border-blue-400"
+                  />
                   <span
                     className={`hidden md:inline text-xs font-semibold max-w-[100px] truncate ${
                       isPublicView ? 'text-white' : 'text-[#0B1E45]'
@@ -422,6 +417,19 @@ export const Header: React.FC<HeaderProps> = ({
                         </>
                       )}
 
+                      {onOpenProfilePhotoModal && (
+                        <button
+                          onClick={() => {
+                            setUserDropdownOpen(false);
+                            onOpenProfilePhotoModal();
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-100 rounded-xl flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
+                        >
+                          <Camera className="w-4 h-4 text-blue-600" />
+                          <span>Ubah Foto Profil</span>
+                        </button>
+                      )}
+
                       <button
                         onClick={handleLogout}
                         className="w-full text-left px-3 py-2 hover:bg-rose-50 text-rose-600 rounded-xl flex items-center gap-2 font-semibold cursor-pointer"
@@ -437,8 +445,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu */}
-        {isMobileMenuOpen && (
+        {/* Mobile Dropdown Menu (Hanya untuk tampilan publik) */}
+        {isPublicView && isMobileMenuOpen && (
           <div
             className={`xl:hidden py-4 border-t space-y-2 animate-in fade-in ${
               isPublicView ? 'border-blue-900/60' : 'border-slate-100'
@@ -495,16 +503,12 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    onNavigateView(activeView === 'admin_dashboard' ? 'public' : 'admin_dashboard');
+                    onNavigateView('admin_dashboard');
                   }}
-                  className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center cursor-pointer flex items-center justify-center gap-2 transition-colors ${
-                    isPublicView
-                      ? 'bg-white/10 hover:bg-white/15 border border-white/15 text-white'
-                      : 'bg-[#0B1E45] hover:bg-[#132C5C] text-white'
-                  }`}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center cursor-pointer flex items-center justify-center gap-2 transition-colors bg-white/10 hover:bg-white/15 border border-white/15 text-white"
                 >
                   <ShieldCheck className="w-4 h-4 text-sky-400" />
-                  <span>{activeView === 'admin_dashboard' ? 'Lihat Portal Publik' : 'Buka Panel Admin'}</span>
+                  <span>Buka Panel Admin</span>
                 </button>
               </div>
             )}

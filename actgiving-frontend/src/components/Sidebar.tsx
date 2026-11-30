@@ -27,6 +27,7 @@ X,
 } from 'lucide-react';
 import { Campaign, UserProfile, ActiveView, VolunteerStats, AdminPendingSummary } from '../types';
 import { formatRupiah } from '../utils/format';
+import { UserAvatar } from './UserAvatar';
 
 interface SidebarProps {
   currentUser: UserProfile;
@@ -252,10 +253,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
 
               <div className="flex items-center gap-2.5">
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.name}
-                  className="w-9 h-9 rounded-full object-cover border border-slate-600 shrink-0"
+                <UserAvatar
+                  user={currentUser}
+                  size="md"
+                  className="border border-slate-600"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-white truncate">{currentUser.name}</p>
@@ -294,12 +295,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           ) : (
             <div className="flex flex-col items-center gap-1 pb-3 border-b border-slate-800">
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.name}
-                className="w-10 h-10 rounded-full object-cover border-2 border-slate-600 shadow-sm"
-                title={`${currentUser.name} (${theme.roleName})`}
-              />
+              <div title={`${currentUser.name} (${theme.roleName})`}>
+                <UserAvatar
+                  user={currentUser}
+                  size="md"
+                  className="border-2 border-slate-600 shadow-sm"
+                />
+              </div>
               <span className={`text-[9px] font-bold px-1 py-0.2 rounded-full uppercase border ${theme.badge}`}>
                 {currentRole.slice(0, 3)}
               </span>
@@ -876,7 +878,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          
+          {currentRole !== 'guest' && isOpenMobile && (
+            <div className="pt-3 border-t border-slate-800/80 space-y-2">
+              <button
+                onClick={() => {
+                  onNavigateView('public');
+                  onCloseMobile();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800/80 transition-colors cursor-pointer"
+              >
+                <Home className="w-4 h-4 text-blue-400 shrink-0" />
+                <span>Beranda / Katalog Publik</span>
+              </button>
+              <button
+                onClick={() => {
+                  handlePublicNavClick('katalog-aksi');
+                  onCloseMobile();
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition-all cursor-pointer"
+              >
+                <Heart className="w-4 h-4 shrink-0 text-white" />
+                <span>Donasi Sekarang</span>
+              </button>
+            </div>
+          )}
+
         </div>
 
         {/* 3. Footer / Status Sistem */}

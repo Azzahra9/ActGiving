@@ -31,6 +31,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { CampaignDetailModal } from './components/CampaignDetailModal';
 import { ReportCampaignModal } from './components/ReportCampaignModal';
+import { ProfilePhotoModal } from './components/ProfilePhotoModal';
 import { formatRupiah } from './utils/format';
 import {
   AdminTab,
@@ -101,6 +102,18 @@ export default function App() {
   const [pendingVolunteersCount, setPendingVolunteersCount] = useState<number>(0);
   const [pendingLpjCount, setPendingLpjCount] = useState<number>(0);
   const [adminSummary, setAdminSummary] = useState<AdminPendingSummary | undefined>(undefined);
+  const [isProfilePhotoOpen, setIsProfilePhotoOpen] = useState<boolean>(false);
+
+  const handleUpdateUserAvatar = useCallback(
+    (newAvatarUrl: string | undefined) => {
+      setCurrentUser((prev) => {
+        const updated = { ...prev, avatarUrl: newAvatarUrl };
+        setAuthUser(updated);
+        return updated;
+      });
+    },
+    [setAuthUser]
+  );
 
   const fetchAdminSummary = useCallback(async () => {
     try {
@@ -740,6 +753,7 @@ export default function App() {
           }}
           onOpenLiveTransparency={() => setIsLiveTransparencyOpen(true)}
           onSelectUser={handleSelectUser}
+          onOpenProfilePhotoModal={() => setIsProfilePhotoOpen(true)}
           onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
           isCollapsedDesktop={isCollapsedDesktop}
           onToggleCollapseDesktop={() => setIsCollapsedDesktop((prev) => !prev)}
@@ -759,6 +773,7 @@ export default function App() {
               activeTab={relawanTab}
               onTabChange={setRelawanTab}
               onStatsChange={setVolunteerStats}
+              onAvatarUpdated={handleUpdateUserAvatar}
             />
           )}
 
@@ -1158,6 +1173,14 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* Modal Pengaturan Foto Profil (Semua Role) */}
+      <ProfilePhotoModal
+        isOpen={isProfilePhotoOpen}
+        user={currentUser}
+        onClose={() => setIsProfilePhotoOpen(false)}
+        onAvatarUpdated={handleUpdateUserAvatar}
+      />
 
       {/* Global Toast Sukses Pendaftaran Relawan */}
       {volunteerSuccessToast && (

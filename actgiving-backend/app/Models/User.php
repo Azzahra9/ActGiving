@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\FileUploadService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -26,6 +27,7 @@ class User extends Authenticatable
         'city_domicile',
         'skills',
         'identity_doc_url',
+        'avatar',
         'is_verified',
         'is_suspended',
         'suspension_reason',
@@ -41,6 +43,27 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
+
+    /**
+     * Atribut tambahan yang ikut diserialisasi ke JSON.
+     *
+     * @var list<string>
+     */
+    protected $appends = [
+        'avatar_url',
+    ];
+
+    /**
+     * Kembalikan URL publik penuh untuk foto profil pengguna.
+     */
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (empty($this->avatar)) {
+            return null;
+        }
+
+        return FileUploadService::resolvePublicUrl($this->avatar);
+    }
 
     /**
      * Get the attributes that should be cast.

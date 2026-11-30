@@ -65,11 +65,7 @@ export const mapBackendUserToProfile = (
     skills: Array.isArray(backendUser.skills)
       ? backendUser.skills.filter((s: unknown): s is string => typeof s === 'string' && s.trim() !== '')
       : [],
-    avatarUrl:
-      backendUser.avatar_url ||
-      `https://ui-avatars.com/api/?name=${encodeURIComponent(
-        backendUser.name || 'User'
-      )}&background=0284c7&color=fff&bold=true`,
+    avatarUrl: backendUser.avatar_url || undefined,
     joinedCampaignIds: [],
     managedCampaignIds: [],
   };

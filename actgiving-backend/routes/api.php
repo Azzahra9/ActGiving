@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\DisbursementController;
 use App\Http\Controllers\Api\DonationController;
 use App\Http\Controllers\Api\LPJController;
 use App\Http\Controllers\Api\MediaController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\VolunteerAttendanceController;
 use App\Http\Controllers\Api\VolunteerRegistrationController;
 use Illuminate\Support\Facades\Route;
@@ -63,6 +64,9 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
     });
     Route::put('/profile/readiness', [AuthController::class, 'updateProfile']);
     Route::patch('/profile/readiness', [AuthController::class, 'updateProfile']);
+    Route::get('/user', [AuthController::class, 'me']);
+    Route::post('/profile/photo', [ProfileController::class, 'uploadPhoto']);
+    Route::delete('/profile/photo', [ProfileController::class, 'deletePhoto']);
 
     // Donasi oleh User Terdaftar (Dual-Role)
     Route::post('/donations/user-checkout', [DonationController::class, 'userCheckout']);

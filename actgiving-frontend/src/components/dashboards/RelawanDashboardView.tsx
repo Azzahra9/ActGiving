@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   RefreshCw, HeartHandshake, Calendar, Clock, MapPin, MessageSquare, Award, 
   CheckCircle2, ExternalLink, Compass, QrCode, ShieldCheck, 
   Users, AlertCircle, ArrowLeft, Download, Eye, Sparkles, Check, Phone,
-  Plus, X, Loader2, Save, Pencil
+  Plus, X, Loader2, Save, Pencil, Camera, Trash2
 } from 'lucide-react';
 import {
   Campaign,
@@ -25,6 +25,7 @@ import {
 } from '../../utils/volunteerStats';
 import { evaluateCampaignScheduleConflict } from '../../utils/volunteerScheduleConflict';
 import { ConfirmModal } from '../ConfirmModal';
+import { UserAvatar } from '../UserAvatar';
 
 const STANDARD_VOLUNTEER_SKILLS = [
   'Pertolongan Pertama (P3K)',
@@ -44,6 +45,7 @@ interface RelawanDashboardViewProps {
   activeTab?: 'jadwal' | 'riwayat' | 'cari' | 'profil';
   onTabChange?: (tab: 'jadwal' | 'riwayat' | 'cari' | 'profil') => void;
   onStatsChange?: (stats: VolunteerStats) => void;
+  onAvatarUpdated?: (avatarUrl: string | undefined) => void;
 }
 
 export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
@@ -55,7 +57,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   onRegistrationUpdated,
   activeTab: propActiveTab,
   onTabChange,
-  onStatsChange
+  onStatsChange,
+  onAvatarUpdated
 }) => {
   const { user: authUser, updateProfile } = useAuth();
   const activeUser = authUser && authUser.role !== 'guest' ? authUser : currentUser;
@@ -73,7 +76,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   } | null>(null);
   const [attendances, setAttendances] = useState<VolunteerAttendanceRecord[]>([]);
   const [toastState, setToastState] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-  const [avatarError, setAvatarError] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [failedCampImgMap, setFailedCampImgMap] = useState<Record<string, boolean>>({});
 
   // State form Keahlian & Kontak Darurat (Data Kesiapan Operasional Relawan)
@@ -393,6 +397,65 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
     );
   };
 
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setToastState({ message: 'Format foto profil harus JPG, PNG, atau WEBP.', type: 'error' });
+      setTimeout(() => setToastState(null), 4000);
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setToastState({ message: 'Ukuran foto profil maksimal 2 MB.', type: 'error' });
+      setTimeout(() => setToastState(null), 4000);
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append('photo', file);
+      const res = await api.post('/profile/photo', formData, {
+        headers: { 'Content-Type': undefined as any },
+      });
+      const nextUrl: string | undefined =
+        res?.data?.data?.avatar_url || res?.data?.data?.user?.avatar_url || undefined;
+      onAvatarUpdated?.(nextUrl);
+      setToastState({ message: 'Foto profil berhasil diperbarui!', type: 'success' });
+      setTimeout(() => setToastState(null), 3500);
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.errors?.photo?.[0] ||
+        err?.response?.data?.message ||
+        'Gagal mengunggah foto profil.';
+      setToastState({ message: msg, type: 'error' });
+      setTimeout(() => setToastState(null), 4000);
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleDeleteAvatar = async () => {
+    setIsUploadingAvatar(true);
+    try {
+      await api.delete('/profile/photo');
+      onAvatarUpdated?.(undefined);
+      setToastState({ message: 'Foto profil berhasil dihapus.', type: 'success' });
+      setTimeout(() => setToastState(null), 3500);
+    } catch (err: any) {
+      setToastState({
+        message: err?.response?.data?.message || 'Gagal menghapus foto profil.',
+        type: 'error',
+      });
+      setTimeout(() => setToastState(null), 4000);
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
   const handleStartEdit = () => {
     setProfileName(activeUser.name || '');
     setProfilePhone(activeUser.phone || '');
@@ -534,18 +597,35 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
       <div className="bg-gradient-to-b from-blue-900 via-blue-950 to-slate-900 text-white py-10 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
         <div className="max-w-7xl mx-auto flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center gap-4">
-            {currentUser.avatarUrl && !avatarError ? (
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.name}
-                onError={() => setAvatarError(true)}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-blue-400 object-cover shadow-lg shrink-0"
+            <div className="relative shrink-0 group">
+              <UserAvatar
+                user={activeUser}
+                size="xl"
+                className="rounded-2xl border-2 border-blue-400 shadow-lg"
               />
-            ) : (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-blue-400 bg-blue-600 text-white flex items-center justify-center font-bold text-2xl shadow-lg shrink-0">
-                {(currentUser.name || 'R').charAt(0).toUpperCase()}
-              </div>
-            )}
+              {isUploadingAvatar && (
+                <div className="absolute inset-0 rounded-2xl bg-slate-950/60 flex items-center justify-center">
+                  <Loader2 className="w-6 h-6 text-white animate-spin" />
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={isUploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                title="Ganti Foto Profil"
+                aria-label="Ganti Foto Profil"
+                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-xl bg-blue-600 hover:bg-blue-500 text-white border-2 border-slate-900 flex items-center justify-center shadow-md transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarFileChange}
+                className="hidden"
+              />
+            </div>
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h1 className="text-xl sm:text-2xl font-bold font-sans text-white">
@@ -1648,6 +1728,49 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                 <span>{profileFeedback.message}</span>
               </div>
             )}
+
+            {/* Pengaturan Foto Profil */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div className="flex items-center gap-3.5">
+                <UserAvatar
+                  user={activeUser}
+                  size="lg"
+                  className="border-2 border-blue-500 shadow-xs"
+                />
+                <div>
+                  <div className="text-xs font-bold text-slate-900">Foto Profil Akun</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Format JPG, PNG, atau WEBP (maksimal 2 MB).
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isUploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isUploadingAvatar ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5" />
+                  )}
+                  <span>Ganti Foto</span>
+                </button>
+                {activeUser.avatarUrl && (
+                  <button
+                    type="button"
+                    disabled={isUploadingAvatar}
+                    onClick={handleDeleteAvatar}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                )}
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="space-y-1">
