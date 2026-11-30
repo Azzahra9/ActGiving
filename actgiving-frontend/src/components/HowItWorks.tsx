@@ -1,6 +1,6 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import React, { useState } from 'react';
 import {
-  Heart,
+  Zap,
   Users,
   Megaphone,
   MousePointerClick,
@@ -8,365 +8,326 @@ import {
   QrCode,
   FileCheck,
   MapPin,
-  LogIn,
-  Send,
-  CheckCircle,
-  UserPlus,
+  UserCheck,
+  Award,
   Layers,
-  ShieldCheck,
-  BarChart3,
+  ClipboardCheck,
+  Wallet,
+  Camera,
   ArrowRight,
-  ChevronDown,
-  X,
 } from 'lucide-react';
 
 interface HowItWorksProps {
   onOpenCreateCampaign: () => void;
   onOpenAuth: () => void;
-  selectedGuideRole?: 'donatur' | 'relawan' | 'inisiator' | null;
+  onTryDonate?: () => void;
+  onExploreVolunteer?: () => void;
 }
+
+type RoleTab = 'donatur' | 'relawan' | 'inisiator';
 
 export const HowItWorks: React.FC<HowItWorksProps> = ({
   onOpenCreateCampaign,
   onOpenAuth,
-  selectedGuideRole,
+  onTryDonate,
+  onExploreVolunteer,
 }) => {
-  const [activeTab, setActiveTab] = useState<'donatur' | 'relawan' | 'inisiator' | null>(null);
+  const [activeTab, setActiveTab] = useState<RoleTab>('donatur');
 
-  useEffect(() => {
-    if (selectedGuideRole) {
-      setActiveTab(selectedGuideRole);
+  const handleDonateCta = () => {
+    if (onTryDonate) {
+      onTryDonate();
+      return;
     }
-  }, [selectedGuideRole]);
+    const el = document.getElementById('katalog-aksi');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
 
-  const handleCardClick = (role: 'donatur' | 'relawan' | 'inisiator') => {
-    setActiveTab((prev) => (prev === role ? null : role));
+  const handleVolunteerCta = () => {
+    if (onExploreVolunteer) {
+      onExploreVolunteer();
+      return;
+    }
+    onOpenAuth();
   };
 
   return (
     <section
       id="tutorial-interaktif"
-      className="relative overflow-hidden py-14 sm:py-20 bg-gradient-to-b from-[#EDF4FF] via-[#F4F8FF] to-[#E8F1FF]"
+      className="relative py-14 sm:py-20 bg-gradient-to-b from-white via-[#F4F8FF] to-[#EBF2FF]"
     >
-      {/* Top Soft Wave Transition from White Gallery Section */}
-      <div className="absolute top-0 inset-x-0 pointer-events-none leading-none">
-        <svg viewBox="0 0 1440 70" className="w-full h-10 sm:h-14 text-white" preserveAspectRatio="none">
-          <path
-            fill="currentColor"
-            d="M0,0 L1440,0 L1440,28 C1180,68 920,8 620,38 C320,68 140,18 0,36 Z"
-          />
-        </svg>
-      </div>
-
-      {/* Thin Line-Art Heart Watermark (Left & Right decorative SVG) */}
-      <svg
-        viewBox="0 0 260 240"
-        fill="none"
-        className="absolute -left-14 top-12 w-64 h-64 text-[#1D63ED]/12 pointer-events-none select-none"
-        aria-hidden="true"
-      >
-        <path
-          d="M130 210 C80 170 28 130 28 78 C28 45 54 22 84 22 C104 22 120 33 130 48 C140 33 156 22 176 22 C206 22 232 45 232 78 C232 130 180 170 130 210 Z"
-          stroke="currentColor"
-          strokeWidth="2.5"
-        />
-        <path
-          d="M18 135 C55 170 95 192 145 215"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-      </svg>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 pt-4">
-        {/* SECTION HEADER */}
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-white border border-[#BFDBFE] text-[#1D63ED] text-[10px] font-bold uppercase tracking-wider mb-3 shadow-2xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* 1. HEADER SECTION */}
+        <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
+          <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D63ED] text-[10px] font-bold uppercase tracking-wider mb-3">
             <span>CARA KERJA ACTGIVING</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B1E45] tracking-tight font-sans">
-            Tiga Jalur Kontribusi
+            Cara Kerja ActGiving
           </h2>
+          <p className="mt-2.5 text-sm sm:text-base text-slate-600 leading-relaxed">
+            Pilih peranmu dan lihat alur mudah berkontribusi tanpa hambatan birokrasi berbelit.
+          </p>
         </div>
 
-        {/* 3 INTERACTIVE WHITE ROLE CARDS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-          {/* Card 1: Donatur */}
-          <button
-            type="button"
-            onClick={() => handleCardClick('donatur')}
-            className={`text-left bg-white rounded-2xl p-6 border transition-all duration-300 shadow-[0_8px_28px_rgba(11,30,69,0.05)] hover:shadow-[0_14px_32px_rgba(29,99,237,0.12)] hover:-translate-y-0.5 flex items-start gap-4 cursor-pointer group ${
-              activeTab === 'donatur'
-                ? 'border-[#1D63ED] ring-2 ring-[#1D63ED]/20'
-                : 'border-white hover:border-blue-200'
-            }`}
-          >
-            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100 group-hover:bg-[#1D63ED] group-hover:text-white transition-colors">
-              <Heart className="w-5 h-5 fill-current" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-extrabold text-[#0B1E45]">Donatur</h3>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform ${
-                    activeTab === 'donatur' ? 'rotate-180 text-[#1D63ED]' : ''
-                  }`}
-                />
-              </div>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-                Salurkan bantuan untuk mereka yang membutuhkan.
-              </p>
-            </div>
-          </button>
+        {/* 2. PILL TAB SWITCHER */}
+        <div className="flex justify-center mb-8 sm:mb-10">
+          <div className="inline-flex flex-wrap sm:flex-nowrap justify-center bg-white shadow-sm border border-slate-200/80 p-1.5 rounded-2xl gap-1 max-w-full">
+            <button
+              type="button"
+              onClick={() => setActiveTab('donatur')}
+              className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'donatur'
+                  ? 'bg-[#1D63ED] text-white shadow-md shadow-[#1D63ED]/25'
+                  : 'text-slate-600 hover:text-[#0B1E45] hover:bg-slate-50'
+              }`}
+            >
+              <Zap className={`w-4 h-4 ${activeTab === 'donatur' ? 'text-white' : 'text-[#1D63ED]'}`} />
+              <span>Jalur Donatur Cepat (Guest)</span>
+            </button>
 
-          {/* Card 2: Relawan */}
-          <button
-            type="button"
-            onClick={() => handleCardClick('relawan')}
-            className={`text-left bg-white rounded-2xl p-6 border transition-all duration-300 shadow-[0_8px_28px_rgba(11,30,69,0.05)] hover:shadow-[0_14px_32px_rgba(29,99,237,0.12)] hover:-translate-y-0.5 flex items-start gap-4 cursor-pointer group ${
-              activeTab === 'relawan'
-                ? 'border-[#1D63ED] ring-2 ring-[#1D63ED]/20'
-                : 'border-white hover:border-blue-200'
-            }`}
-          >
-            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100 group-hover:bg-[#1D63ED] group-hover:text-white transition-colors">
-              <Users className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-extrabold text-[#0B1E45]">Relawan</h3>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform ${
-                    activeTab === 'relawan' ? 'rotate-180 text-[#1D63ED]' : ''
-                  }`}
-                />
-              </div>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-                Ikuti aksi sosial dan berkontribusi langsung.
-              </p>
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('relawan')}
+              className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'relawan'
+                  ? 'bg-[#1D63ED] text-white shadow-md shadow-[#1D63ED]/25'
+                  : 'text-slate-600 hover:text-[#0B1E45] hover:bg-slate-50'
+              }`}
+            >
+              <Users className={`w-4 h-4 ${activeTab === 'relawan' ? 'text-white' : 'text-[#1D63ED]'}`} />
+              <span>Jalur Relawan Bergerak</span>
+            </button>
 
-          {/* Card 3: Inisiator */}
-          <button
-            type="button"
-            onClick={() => handleCardClick('inisiator')}
-            className={`text-left bg-white rounded-2xl p-6 border transition-all duration-300 shadow-[0_8px_28px_rgba(11,30,69,0.05)] hover:shadow-[0_14px_32px_rgba(29,99,237,0.12)] hover:-translate-y-0.5 flex items-start gap-4 cursor-pointer group ${
-              activeTab === 'inisiator'
-                ? 'border-[#1D63ED] ring-2 ring-[#1D63ED]/20'
-                : 'border-white hover:border-blue-200'
-            }`}
-          >
-            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100 group-hover:bg-[#1D63ED] group-hover:text-white transition-colors">
-              <Megaphone className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-extrabold text-[#0B1E45]">Inisiator</h3>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform ${
-                    activeTab === 'inisiator' ? 'rotate-180 text-[#1D63ED]' : ''
-                  }`}
-                />
-              </div>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-                Buat kampanye dan ajak lebih banyak kebaikan.
-              </p>
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('inisiator')}
+              className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'inisiator'
+                  ? 'bg-[#1D63ED] text-white shadow-md shadow-[#1D63ED]/25'
+                  : 'text-slate-600 hover:text-[#0B1E45] hover:bg-slate-50'
+              }`}
+            >
+              <Megaphone className={`w-4 h-4 ${activeTab === 'inisiator' ? 'text-white' : 'text-[#1D63ED]'}`} />
+              <span>Jalur Penggalang Aksi</span>
+            </button>
+          </div>
         </div>
 
-        {/* EXPANDABLE 4-STEP INTERACTIVE GUIDE (PANDUAN DONATUR / RELAWAN / INISIATOR) */}
-        {activeTab && (
-          <div className="mt-8 bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 shadow-xl shadow-blue-950/5 animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-100">
-              <div>
-                <h3 className="text-lg sm:text-xl font-extrabold text-[#0B1E45] flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#1D63ED]" />
-                  <span>
-                    {activeTab === 'donatur'
-                      ? 'Panduan Donatur Cepat Tanpa Login'
-                      : activeTab === 'relawan'
-                      ? 'Panduan Pendaftaran Relawan Lapangan'
-                      : 'Panduan Inisiator Penggalang Aksi'}
-                  </span>
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  {activeTab === 'donatur'
-                    ? 'Donasi langsung diproses melalui QRIS & Virtual Account tanpa kewajiban registrasi awal.'
-                    : activeTab === 'relawan'
-                    ? 'Bantu langsung di lapangan dengan transparansi rincian tugas dan jadwal yang pasti.'
-                    : 'Buka penggalangan dana, rekrutmen relawan, atau keduanya dalam satu pintu teraudit.'}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2.5 self-start sm:self-auto">
-                {activeTab === 'donatur' && (
-                  <a
-                    href="#katalog-aksi"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#1D63ED] hover:bg-[#1752C9] px-4 py-2 rounded-full transition-colors shadow-xs"
+        {/* 3. KARTU KONTAINER UTAMA & GRID 4 LANGKAH */}
+        <div className="max-w-6xl mx-auto">
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8">
+            {/* TAB 1: JALUR DONATUR CEPAT (GUEST) */}
+            {activeTab === 'donatur' && (
+              <div className="animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-extrabold text-[#0B1E45] flex items-center gap-2.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#1D63ED] shrink-0" />
+                      <span>Alur Donasi Cepat Tanpa Login</span>
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      Terinspirasi model UNICEF: donasi langsung diproses tanpa kewajiban registrasi di awal.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDonateCta}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D63ED] border border-[#BFDBFE] text-xs font-bold transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
                   >
                     <span>Coba Donasi Sekarang</span>
                     <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                {activeTab === 'relawan' && (
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    {
+                      num: 1,
+                      icon: MousePointerClick,
+                      title: '1. Pilih Kampanye',
+                      desc: 'Pilih aksi berlabel "Hanya Butuh Dana" atau "Dana & Relawan" yang masih dalam masa tenggat donasi.',
+                    },
+                    {
+                      num: 2,
+                      icon: Coins,
+                      title: '2. Tentukan Nominal',
+                      desc: 'Pilih nominal instan (10rb, 25rb, 50rb, 100rb, atau kustom) dan opsi anonim ("Hamba Allah").',
+                    },
+                    {
+                      num: 3,
+                      icon: QrCode,
+                      title: '3. Scan QRIS / Salin VA',
+                      desc: 'Sistem menggenerasi QRIS dinamis atau nomor VA dengan timer aktif 15 menit.',
+                    },
+                    {
+                      num: 4,
+                      icon: FileCheck,
+                      title: '4. Bukti Terbit & Pantau LPJ',
+                      desc: 'Invoice digital terbit seketika dengan kode referensi unik dan realisasi dana dapat dipantau lewat LPJ.',
+                    },
+                  ].map((step) => (
+                    <div
+                      key={step.num}
+                      className="bg-[#F8FAFC] hover:bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 hover:shadow-md transition-all flex flex-col"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="w-7 h-7 rounded-full bg-[#DBEAFE] text-[#1D63ED] text-xs font-extrabold flex items-center justify-center">
+                          {step.num}
+                        </span>
+                        <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D63ED] border border-blue-100 flex items-center justify-center">
+                          <step.icon className="w-5 h-5" />
+                        </div>
+                      </div>
+                      <h4 className="text-sm font-extrabold text-[#0B1E45] mb-1.5">{step.title}</h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">{step.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: JALUR RELAWAN BERGERAK */}
+            {activeTab === 'relawan' && (
+              <div className="animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-extrabold text-[#0B1E45] flex items-center gap-2.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#1D63ED] shrink-0" />
+                      <span>Alur Kontribusi Relawan Lapangan</span>
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      Bergabung langsung dalam jadwal misi sosial terverifikasi dan catat rekam jejak kontribusimu.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={onOpenAuth}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#1D63ED] hover:bg-[#1752C9] px-4 py-2 rounded-full transition-colors shadow-xs cursor-pointer"
+                    onClick={handleVolunteerCta}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D63ED] border border-[#BFDBFE] text-xs font-bold transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
                   >
-                    <span>Daftar Akun Relawan</span>
+                    <span>Gabung Jadi Relawan</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                )}
-                {activeTab === 'inisiator' && (
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    {
+                      num: 1,
+                      icon: MapPin,
+                      title: '1. Pilih Misi Terdekat',
+                      desc: 'Temukan kampanye berlabel "Hanya Butuh Relawan" atau "Dana & Relawan" sesuai domisili dan keahlianmu.',
+                    },
+                    {
+                      num: 2,
+                      icon: UserCheck,
+                      title: '2. Daftar & Lengkapi Profil',
+                      desc: 'Ajukan diri sebagai relawan lapangan dan pastikan kontak WhatsApp serta keahlian siap bertugas.',
+                    },
+                    {
+                      num: 3,
+                      icon: QrCode,
+                      title: '3. Hadir & Scan QR Presensi',
+                      desc: 'Tunjukkan kode QR atau lakukan presensi pada tiap jadwal misi di hari-H bersama inisiator.',
+                    },
+                    {
+                      num: 4,
+                      icon: Award,
+                      title: '4. Jam & E-Sertifikat Terbit',
+                      desc: 'Durasi jam kontribusi, poin reputasi, dan E-Sertifikat resmi terbit otomatis setelah misi selesai.',
+                    },
+                  ].map((step) => (
+                    <div
+                      key={step.num}
+                      className="bg-[#F8FAFC] hover:bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 hover:shadow-md transition-all flex flex-col"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="w-7 h-7 rounded-full bg-[#DBEAFE] text-[#1D63ED] text-xs font-extrabold flex items-center justify-center">
+                          {step.num}
+                        </span>
+                        <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D63ED] border border-blue-100 flex items-center justify-center">
+                          <step.icon className="w-5 h-5" />
+                        </div>
+                      </div>
+                      <h4 className="text-sm font-extrabold text-[#0B1E45] mb-1.5">{step.title}</h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">{step.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: JALUR PENGGALANG AKSI */}
+            {activeTab === 'inisiator' && (
+              <div className="animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-extrabold text-[#0B1E45] flex items-center gap-2.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#1D63ED] shrink-0" />
+                      <span>Alur Inisiasi &amp; Akuntabilitas Aksi</span>
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      Kelola penggalangan dana dan relawan secara terstruktur dengan standar transparansi penuh.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={onOpenCreateCampaign}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#1D63ED] hover:bg-[#1752C9] px-4 py-2 rounded-full transition-colors shadow-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D63ED] border border-[#BFDBFE] text-xs font-bold transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
                   >
-                    <span>Buat Kampanye Baru</span>
+                    <span>Buka Galang Aksi</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(null)}
-                  aria-label="Tutup panduan"
-                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                </div>
 
-            {activeTab === 'donatur' && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-                {[
-                  {
-                    step: 1,
-                    icon: MousePointerClick,
-                    title: '1. Pilih Kampanye',
-                    desc: 'Pilih aksi berlabel "Butuh Dana" atau "Dana & Relawan" di katalog sesuai kepedulianmu.',
-                  },
-                  {
-                    step: 2,
-                    icon: Coins,
-                    title: '2. Tentukan Nominal',
-                    desc: 'Pilih nominal instan (10rb, 25rb, 50rb, 100rb, atau kustom) beserta opsi anonim.',
-                  },
-                  {
-                    step: 3,
-                    icon: QrCode,
-                    title: '3. Scan QRIS / Salin VA',
-                    desc: 'Sistem membuat QRIS dinamis atau nomor Virtual Account dengan batas waktu aktif.',
-                  },
-                  {
-                    step: 4,
-                    icon: FileCheck,
-                    title: '4. Bukti Terbit Instan',
-                    desc: 'Invoice digital terbit seketika dengan kode referensi unik dan dikirim ke email Anda.',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.step}
-                    className="bg-[#F8FAFC] p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 transition-colors"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center mb-3">
-                      <item.icon className="w-5 h-5" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    {
+                      num: 1,
+                      icon: Layers,
+                      title: '1. Buat Kampanye & Misi',
+                      desc: 'Tentukan mode aksi, batas akhir donasi, serta jadwal dan SOP misi pertama (atau simpan sebagai draft).',
+                    },
+                    {
+                      num: 2,
+                      icon: ClipboardCheck,
+                      title: '2. Seleksi & Presensi Relawan',
+                      desc: 'Terima notifikasi pendaftar baru, setujui relawan, dan catat kehadiran mereka saat kegiatan berlangsung.',
+                    },
+                    {
+                      num: 3,
+                      icon: Wallet,
+                      title: '3. Ajukan Pencairan Dana',
+                      desc: 'Cairkan dana donasi terkumpul sesuai kebutuhan operasional aksi secara bertahap dan teraudit.',
+                    },
+                    {
+                      num: 4,
+                      icon: Camera,
+                      title: '4. Wajib Unggah LPJ Publik',
+                      desc: 'Unggah bukti foto dan kuitansi realisasi setelah pencairan atau misi selesai agar dapat dipantau publik.',
+                    },
+                  ].map((step) => (
+                    <div
+                      key={step.num}
+                      className="bg-[#F8FAFC] hover:bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 hover:shadow-md transition-all flex flex-col"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="w-7 h-7 rounded-full bg-[#DBEAFE] text-[#1D63ED] text-xs font-extrabold flex items-center justify-center">
+                          {step.num}
+                        </span>
+                        <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D63ED] border border-blue-100 flex items-center justify-center">
+                          <step.icon className="w-5 h-5" />
+                        </div>
+                      </div>
+                      <h4 className="text-sm font-extrabold text-[#0B1E45] mb-1.5">{step.title}</h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">{step.desc}</p>
                     </div>
-                    <h4 className="text-sm font-bold text-[#0B1E45] mb-1">{item.title}</h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {activeTab === 'relawan' && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-                {[
-                  {
-                    step: 1,
-                    icon: MapPin,
-                    title: '1. Temukan Aksi',
-                    desc: 'Cari kegiatan berlabel "Butuh Relawan" atau "Dana & Relawan" di kota terdekat.',
-                  },
-                  {
-                    step: 2,
-                    icon: LogIn,
-                    title: '2. Masuk / Daftar Akun',
-                    desc: 'Gunakan akun dual-role untuk memverifikasi kontak WhatsApp dan domisili.',
-                  },
-                  {
-                    step: 3,
-                    icon: Send,
-                    title: '3. Lamar Relawan',
-                    desc: 'Setujui jadwal misi pelaksanaan dan cantumkan keahlian lapangan yang relevan.',
-                  },
-                  {
-                    step: 4,
-                    icon: CheckCircle,
-                    title: '4. Konfirmasi & Presensi',
-                    desc: 'Terima persetujuan inisiator, lakukan presensi kegiatan, dan raih e-sertifikat.',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.step}
-                    className="bg-[#F8FAFC] p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 transition-colors"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center mb-3">
-                      <item.icon className="w-5 h-5" />
-                    </div>
-                    <h4 className="text-sm font-bold text-[#0B1E45] mb-1">{item.title}</h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {activeTab === 'inisiator' && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-                {[
-                  {
-                    step: 1,
-                    icon: UserPlus,
-                    title: '1. Registrasi Akun',
-                    desc: 'Daftar akun inisiator dan lengkapi profil verifikasi organisasi atau komunitas.',
-                  },
-                  {
-                    step: 2,
-                    icon: Layers,
-                    title: '2. Pilih Mode Kampanye',
-                    desc: 'Tentukan mode: Butuh Dana, Butuh Relawan, atau Keduanya beserta jadwal misi.',
-                  },
-                  {
-                    step: 3,
-                    icon: ShieldCheck,
-                    title: '3. Verifikasi Admin',
-                    desc: 'Tim moderator memvalidasi kelayakan narasi, target anggaran, dan lokasi aksi.',
-                  },
-                  {
-                    step: 4,
-                    icon: BarChart3,
-                    title: '4. Publikasi & Unggah LPJ',
-                    desc: 'Kelola pencairan dana, seleksi relawan, dan unggah LPJ beserta bukti kuitansi.',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.step}
-                    className="bg-[#F8FAFC] p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 transition-colors"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center mb-3">
-                      <item.icon className="w-5 h-5" />
-                    </div>
-                    <h4 className="text-sm font-bold text-[#0B1E45] mb-1">{item.title}</h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>
-        )}
+        </div>
       </div>
     </section>
   );

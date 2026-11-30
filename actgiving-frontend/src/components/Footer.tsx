@@ -52,7 +52,7 @@ export const Footer: React.FC<FooterProps> = ({
   return (
     <footer className="relative bg-[#081736] text-slate-300 mt-auto font-sans overflow-hidden">
       {/* Curved Wave Transition from Soft Blue HowItWorks Section into Dark Navy */}
-      <div className="bg-[#E8F1FF] leading-none pointer-events-none">
+      <div className="bg-[#EBF2FF] leading-none pointer-events-none">
         <svg viewBox="0 0 1440 80" className="w-full h-10 sm:h-16 text-[#081736]" preserveAspectRatio="none">
           <path
             fill="currentColor"

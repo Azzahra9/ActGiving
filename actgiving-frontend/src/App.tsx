@@ -645,10 +645,33 @@ export default function App() {
                 onViewLpj={(camp) => setLpjCampaign(camp)}
               />
 
-              {/* 6. Seksi Tiga Jalur Kontribusi & Panduan Interaktif */}
+              {/* 6. Seksi Cara Kerja ActGiving (3 Tab Peran & 4 Langkah Interaktif) */}
               <HowItWorks
                 onOpenCreateCampaign={() => setIsCreateOpen(true)}
                 onOpenAuth={() => setIsAuthOpen(true)}
+                onTryDonate={() => {
+                  const openFundCamp = campaigns.find(
+                    (c) =>
+                      c.status === 'active' &&
+                      (c.mode === 'dana' || c.mode === 'keduanya') &&
+                      c.isDonationOpen !== false &&
+                      !c.isDonationClosed
+                  );
+                  if (openFundCamp) {
+                    setCheckoutCampaign(openFundCamp);
+                  } else {
+                    setSelectedMode('dana');
+                    setIsCatalogExpanded(true);
+                    const el = document.getElementById('katalog-aksi');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                onExploreVolunteer={() => {
+                  setSelectedMode('relawan');
+                  setIsCatalogExpanded(true);
+                  const el = document.getElementById('katalog-aksi');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
               />
             </>
           )}
