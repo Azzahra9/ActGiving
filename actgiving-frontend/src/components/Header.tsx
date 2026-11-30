@@ -115,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header
       className={
         isPublicView
-          ? 'sticky top-0 z-40 pt-3 sm:pt-4 pb-2 px-3 sm:px-6 lg:px-8 bg-gradient-to-b from-[#EEF4FF]/95 via-[#EEF4FF]/65 to-transparent pointer-events-none'
+          ? 'sticky top-0 z-40 pt-3 sm:pt-4 pb-2 px-3 sm:px-6 lg:px-8 bg-gradient-to-b from-[#F8FAFC] via-[#F8FAFC]/85 to-transparent pointer-events-none'
           : 'sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs'
       }
     >

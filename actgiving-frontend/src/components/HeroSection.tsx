@@ -262,33 +262,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-[#EEF4FF] via-[#F7FAFF] to-[#F8FAFC] pt-8 pb-12 lg:pt-12 lg:pb-16">
-      {/* Latar Gelombang Biru Lembut di Sisi Kanan Bawah & Ambient Glow */}
-      <div className="absolute -top-28 right-0 w-[520px] h-[520px] rounded-full bg-[#DBEAFE]/55 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-full max-w-[760px] h-[420px] pointer-events-none overflow-hidden">
-        <svg
-          viewBox="0 0 800 450"
-          fill="none"
-          className="w-full h-full"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M190,450 C250,310 380,260 510,210 C640,160 720,85 800,25 L800,450 Z"
-            fill="#DBEAFE"
-            fillOpacity="0.65"
-          />
-          <path
-            d="M340,450 C410,335 535,285 650,225 C725,185 770,135 800,90 L800,450 Z"
-            fill="#1D63ED"
-            fillOpacity="0.18"
-          />
-          <path
-            d="M520,450 C585,375 680,330 800,265 L800,450 Z"
-            fill="#1D63ED"
-            fillOpacity="0.28"
-          />
-        </svg>
+    <section className="relative overflow-hidden bg-[#F8FAFC] pt-8 pb-12 lg:pt-12 lg:pb-16">
+      {/* Pola dot-grid abu-abu kebiruan yang sangat halus di atas latar terang bersih */}
+      <div
+        className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] opacity-45 pointer-events-none"
+        aria-hidden="true"
+      />
+
+      {/* Panel Aksen Biru Tua Gelap (#071530 - #112B63) di Sisi Kanan Hero */}
+      <div
+        className="hidden lg:block absolute top-0 right-0 w-[44%] xl:w-[43%] h-[84%] bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] rounded-bl-[4rem] shadow-2xl shadow-slate-950/20 pointer-events-none overflow-hidden"
+        aria-hidden="true"
+      >
+        <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#1D63ED]/30 blur-3xl" />
+        <div className="absolute bottom-8 -left-16 w-64 h-64 rounded-full bg-sky-400/10 blur-2xl" />
+        <div className="absolute inset-0 opacity-[0.07] bg-[radial-gradient(#60a5fa_1px,transparent_1px)] [background-size:20px_20px]" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -297,13 +285,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ========================================================= */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
           {/* SISI KIRI HERO */}
-          <div className="lg:col-span-6 text-left">
+          <div className="lg:col-span-6 text-left max-w-xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D63ED] text-[11px] font-bold uppercase tracking-wider mb-5 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-[#1D63ED]" />
               <span>DONASI • RELAWAN • TRANSPARANSI</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-tight leading-[1.15] font-sans">
+            <h1 className="text-3xl sm:text-4xl lg:text-[44px] xl:text-[46px] font-extrabold tracking-tight leading-[1.15] font-sans">
               <span className="block text-[#0B1E45]">Setiap Kebaikan Punya Cerita.</span>
               <span className="block text-[#1D63ED] mt-1">Setiap Donasi Punya Bukti.</span>
             </h1>
@@ -336,16 +324,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           {/* SISI KANAN HERO: KARTU BERTUMPUK "PENYALURAN TERVERIFIKASI TERKINI" */}
           <div className="lg:col-span-6 flex justify-center lg:justify-end relative">
-            <div className="relative w-full max-w-[490px]">
-              {/* Aksen kartu latar miring biru lembut di belakang */}
+            <div className="relative w-full max-w-[490px] p-4 sm:p-5 lg:p-0 rounded-3xl bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] lg:bg-none">
+              {/* Aksen kartu latar miring biru royal di belakang */}
               <div
-                className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 w-full h-full rounded-3xl bg-gradient-to-br from-[#BFDBFE]/75 via-[#DBEAFE]/55 to-blue-50/30 border border-blue-200/60 transform rotate-2 pointer-events-none hidden sm:block"
+                className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 w-full h-full rounded-3xl bg-gradient-to-br from-[#1D63ED]/40 via-[#1D63ED]/20 to-white/5 border border-blue-400/30 transform rotate-2 pointer-events-none hidden lg:block"
                 aria-hidden="true"
               />
 
               {latestEntry && latestCampaign ? (
                 /* KARTU UTAMA: PENYALURAN TERVERIFIKASI TERKINI (DATA ASLI LPJ DB) */
-                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-[0_20px_50px_rgba(11,30,69,0.1)] p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
+                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-2xl shadow-slate-950/25 p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
                   {/* Header Kartu */}
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#EFF6FF] text-[#1D63ED] border border-[#BFDBFE] uppercase tracking-wider inline-flex items-center gap-1.5">
@@ -441,7 +429,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               ) : fallbackCampaign ? (
                 /* FALLBACK RAPI KE KAMPANYE AKTIF TERBARU BILA BELUM ADA LPJ TERVERIFIKASI */
-                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-[0_20px_50px_rgba(11,30,69,0.1)] p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
+                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-2xl shadow-slate-950/25 p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#EFF6FF] text-[#1D63ED] border border-[#BFDBFE] uppercase tracking-wider inline-flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#1D63ED] shrink-0" />
@@ -528,7 +516,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               ) : (
                 /* EMPTY STATE BILA DATABASE BELUM MEMILIKI KAMPANYE */
-                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-[0_20px_50px_rgba(11,30,69,0.1)] p-5 sm:p-6">
+                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-2xl shadow-slate-950/25 p-5 sm:p-6">
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#EFF6FF] text-[#1D63ED] border border-[#BFDBFE] uppercase tracking-wider inline-flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#1D63ED]" />
@@ -561,9 +549,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ========================================================= */}
         {/* BAR 4 KARTU STATISTIK UTAMA DI BAGIAN BAWAH HERO          */}
         {/* ========================================================= */}
-        <div className="mt-10 lg:mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-10 lg:mt-12 relative z-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Donasi Terkumpul */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
             <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
               <Wallet className="w-5 h-5" />
             </div>
@@ -579,7 +567,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* Card 2: Penerima Manfaat */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
             <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
               <Users className="w-5 h-5" />
             </div>
@@ -592,7 +580,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* Card 3: Relawan Aktif */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
             <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
               <UsersRound className="w-5 h-5" />
             </div>
@@ -606,7 +594,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           {/* Card 4: LPJ Terverifikasi */}
           <div
-            className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:-translate-y-0.5 transition-transform"
+            className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform"
             title={`${displayLpjCount} dari ${displayTotalLpj} laporan LPJ terverifikasi`}
           >
             <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
