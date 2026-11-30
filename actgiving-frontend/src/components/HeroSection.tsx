@@ -269,16 +269,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         aria-hidden="true"
       />
 
-      {/* Panel Aksen Biru Tua Gelap (#071530 - #112B63) di Sisi Kanan Hero */}
-      <div
-        className="hidden lg:block absolute top-0 right-0 w-[44%] xl:w-[43%] h-[84%] bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] rounded-bl-[4rem] shadow-2xl shadow-slate-950/20 pointer-events-none overflow-hidden"
-        aria-hidden="true"
-      >
-        <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#1D63ED]/30 blur-3xl" />
-        <div className="absolute bottom-8 -left-16 w-64 h-64 rounded-full bg-sky-400/10 blur-2xl" />
-        <div className="absolute inset-0 opacity-[0.07] bg-[radial-gradient(#60a5fa_1px,transparent_1px)] [background-size:20px_20px]" />
-      </div>
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* ========================================================= */}
         {/* HERO TWO-COLUMN: LEFT HEADLINE & RIGHT VERIFIED LPJ CARD  */}
@@ -324,16 +314,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           {/* SISI KANAN HERO: KARTU BERTUMPUK "PENYALURAN TERVERIFIKASI TERKINI" */}
           <div className="lg:col-span-6 flex justify-center lg:justify-end relative">
-            <div className="relative w-full max-w-[490px] p-4 sm:p-5 lg:p-0 rounded-3xl bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] lg:bg-none">
-              {/* Aksen kartu latar miring biru royal di belakang */}
+            <div className="relative w-full max-w-[490px]">
+              {/* Aksen kartu latar miring biru muda lembut di belakang */}
               <div
-                className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 w-full h-full rounded-3xl bg-gradient-to-br from-[#1D63ED]/40 via-[#1D63ED]/20 to-white/5 border border-blue-400/30 transform rotate-2 pointer-events-none hidden lg:block"
+                className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 w-full h-full rounded-3xl bg-gradient-to-br from-blue-100 to-sky-50 bg-blue-100/70 border border-blue-200/70 transform rotate-2 pointer-events-none"
                 aria-hidden="true"
               />
 
               {latestEntry && latestCampaign ? (
                 /* KARTU UTAMA: PENYALURAN TERVERIFIKASI TERKINI (DATA ASLI LPJ DB) */
-                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-2xl shadow-slate-950/25 p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
+                <div className="relative w-full bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/60 p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
                   {/* Header Kartu */}
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#EFF6FF] text-[#1D63ED] border border-[#BFDBFE] uppercase tracking-wider inline-flex items-center gap-1.5">
@@ -429,7 +419,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               ) : fallbackCampaign ? (
                 /* FALLBACK RAPI KE KAMPANYE AKTIF TERBARU BILA BELUM ADA LPJ TERVERIFIKASI */
-                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-2xl shadow-slate-950/25 p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
+                <div className="relative w-full bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/60 p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#EFF6FF] text-[#1D63ED] border border-[#BFDBFE] uppercase tracking-wider inline-flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#1D63ED] shrink-0" />
@@ -516,7 +506,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               ) : (
                 /* EMPTY STATE BILA DATABASE BELUM MEMILIKI KAMPANYE */
-                <div className="relative w-full bg-white rounded-3xl border border-slate-100 shadow-2xl shadow-slate-950/25 p-5 sm:p-6">
+                <div className="relative w-full bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/60 p-5 sm:p-6">
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#EFF6FF] text-[#1D63ED] border border-[#BFDBFE] uppercase tracking-wider inline-flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#1D63ED]" />
@@ -551,60 +541,60 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ========================================================= */}
         <div className="mt-10 lg:mt-12 relative z-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Donasi Terkumpul */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
-            <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+          <div className="bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] border border-blue-800/50 rounded-2xl shadow-lg shadow-slate-950/15 p-4 sm:p-5 flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/25 text-blue-400 flex items-center justify-center shrink-0">
               <Wallet className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div
-                className="text-lg sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate"
+                className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate"
                 title={formatRupiah(displayDonationsRp)}
               >
                 {isLoadingStats ? '...' : formatRupiah(displayDonationsRp)}
               </div>
-              <p className="text-xs text-slate-500 font-medium truncate">Donasi Terkumpul</p>
+              <p className="text-xs text-slate-300 font-medium truncate">Donasi Terkumpul</p>
             </div>
           </div>
 
           {/* Card 2: Penerima Manfaat */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
-            <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+          <div className="bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] border border-blue-800/50 rounded-2xl shadow-lg shadow-slate-950/15 p-4 sm:p-5 flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/25 text-blue-400 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate">
+              <div className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">
                 {isLoadingStats ? '...' : formatNumber(displayBeneficiaries)}
               </div>
-              <p className="text-xs text-slate-500 font-medium truncate">Penerima Manfaat</p>
+              <p className="text-xs text-slate-300 font-medium truncate">Penerima Manfaat</p>
             </div>
           </div>
 
           {/* Card 3: Relawan Aktif */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
-            <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+          <div className="bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] border border-blue-800/50 rounded-2xl shadow-lg shadow-slate-950/15 p-4 sm:p-5 flex items-center gap-4 hover:-translate-y-0.5 transition-transform">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/25 text-blue-400 flex items-center justify-center shrink-0">
               <UsersRound className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate">
+              <div className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">
                 {isLoadingStats ? '...' : formatNumber(displayVolunteers)}
               </div>
-              <p className="text-xs text-slate-500 font-medium truncate">Relawan Aktif</p>
+              <p className="text-xs text-slate-300 font-medium truncate">Relawan Aktif</p>
             </div>
           </div>
 
           {/* Card 4: LPJ Terverifikasi */}
           <div
-            className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-md flex items-center gap-4 hover:-translate-y-0.5 transition-transform"
+            className="bg-gradient-to-br from-[#071530] via-[#0B1E45] to-[#112B63] border border-blue-800/50 rounded-2xl shadow-lg shadow-slate-950/15 p-4 sm:p-5 flex items-center gap-4 hover:-translate-y-0.5 transition-transform"
             title={`${displayLpjCount} dari ${displayTotalLpj} laporan LPJ terverifikasi`}
           >
-            <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/25 text-blue-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate">
+              <div className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">
                 {isLoadingStats ? '...' : `${displayLpjPct}%`}
               </div>
-              <p className="text-xs text-slate-500 font-medium truncate">LPJ Terverifikasi</p>
+              <p className="text-xs text-slate-300 font-medium truncate">LPJ Terverifikasi</p>
             </div>
           </div>
         </div>

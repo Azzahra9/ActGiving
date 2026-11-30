@@ -122,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div
         className={
           isPublicView
-            ? 'max-w-7xl mx-auto pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl lg:rounded-full border border-slate-100 shadow-[0_8px_30px_rgba(11,30,69,0.07)] px-4 sm:px-6'
+            ? 'max-w-7xl mx-auto pointer-events-auto bg-[#071530]/95 backdrop-blur-md rounded-2xl lg:rounded-full border border-blue-900/60 shadow-lg shadow-slate-950/20 px-4 sm:px-6'
             : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'
         }
       >
@@ -152,45 +152,57 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               className="flex items-center gap-2.5 group text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-xl bg-[#1D63ED] flex items-center justify-center text-white shadow-md shadow-[#1D63ED]/25 group-hover:scale-105 transition-transform shrink-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform shrink-0 ${
+                  isPublicView ? 'bg-blue-600 shadow-blue-600/30' : 'bg-[#1D63ED] shadow-[#1D63ED]/25'
+                }`}
+              >
                 <Heart className="w-4.5 h-4.5 fill-white" />
               </div>
-              <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0B1E45] font-sans">
-                Act<span className="text-[#1D63ED]">Giving</span>
+              <span
+                className={`text-lg sm:text-xl font-extrabold tracking-tight font-sans ${
+                  isPublicView ? 'text-white' : 'text-[#0B1E45]'
+                }`}
+              >
+                Act<span className={isPublicView ? 'text-blue-400' : 'text-[#1D63ED]'}>Giving</span>
               </span>
             </button>
           </div>
 
           {/* 2. CENTER: 4 NAVIGATION LINKS WITH SMALL ICONS */}
-          <nav className="hidden xl:flex items-center gap-6 2xl:gap-7 text-xs sm:text-[13px] font-semibold text-slate-600 whitespace-nowrap">
+          <nav
+            className={`hidden xl:flex items-center gap-6 2xl:gap-7 text-xs sm:text-[13px] font-semibold whitespace-nowrap ${
+              isPublicView ? 'text-slate-200' : 'text-slate-600'
+            }`}
+          >
             {isPublicView ? (
               <>
                 <button
                   onClick={handleNavCatalog}
-                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Compass className="w-4 h-4 text-[#1D63ED]" />
+                  <Compass className="w-4 h-4 text-blue-400" />
                   <span>Eksplorasi Katalog</span>
                 </button>
                 <button
                   onClick={() => scrollToSection('galeri-kegiatan')}
-                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Camera className="w-4 h-4 text-[#1D63ED]" />
+                  <Camera className="w-4 h-4 text-blue-400" />
                   <span>Foto Kegiatan &amp; LPJ</span>
                 </button>
                 <button
                   onClick={handleNavTransparency}
-                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Activity className="w-4 h-4 text-[#1D63ED]" />
+                  <Activity className="w-4 h-4 text-blue-400" />
                   <span>Transparansi Live</span>
                 </button>
                 <button
                   onClick={() => scrollToSection('tutorial-interaktif')}
-                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <BookOpen className="w-4 h-4 text-[#1D63ED]" />
+                  <BookOpen className="w-4 h-4 text-blue-400" />
                   <span>Panduan Donatur</span>
                 </button>
               </>
@@ -201,7 +213,11 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="flex xl:hidden items-center justify-center p-2 text-slate-700 hover:text-[#1D63ED] hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer shrink-0"
+              className={`flex xl:hidden items-center justify-center p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                isPublicView
+                  ? 'text-slate-200 hover:text-white hover:bg-white/10 border-white/15'
+                  : 'text-slate-700 hover:text-[#1D63ED] hover:bg-slate-100 border-slate-200'
+              }`}
               aria-label="Toggle Menu"
               title="Menu Navigasi"
             >
@@ -210,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               onClick={() => scrollToSection('katalog-aksi')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-[#1D63ED] hover:bg-[#1752C9] text-white text-xs sm:text-[13px] font-bold shadow-md shadow-[#1D63ED]/25 transition-all hover:scale-[1.02] cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-[13px] font-bold shadow-md shadow-blue-600/30 transition-all hover:scale-[1.02] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Heart className="w-3.5 h-3.5 fill-white" />
               <span>Donasi Sekarang</span>
@@ -220,9 +236,11 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={() => onNavigateView(activeView === 'admin_dashboard' ? 'public' : 'admin_dashboard')}
                 className={`hidden md:flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                  activeView === 'admin_dashboard'
-                    ? 'bg-slate-100 hover:bg-slate-200 text-[#0B1E45] border border-slate-200'
-                    : 'bg-[#0B1E45] hover:bg-[#132C5C] text-white'
+                  isPublicView
+                    ? 'bg-white/10 hover:bg-white/15 border border-white/15 text-white'
+                    : activeView === 'admin_dashboard'
+                      ? 'bg-slate-100 hover:bg-slate-200 text-[#0B1E45] border border-slate-200'
+                      : 'bg-[#0B1E45] hover:bg-[#132C5C] text-white'
                 }`}
                 title={activeView === 'admin_dashboard' ? 'Lihat Beranda & Katalog Publik' : 'Buka Panel Dashboard Admin'}
               >
@@ -243,7 +261,11 @@ export const Header: React.FC<HeaderProps> = ({
             {!isAuthenticated && (!effectiveUser || effectiveUser.role === 'guest') ? (
               <button
                 onClick={onOpenAuth}
-                className="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-600 hover:text-[#1D63ED] flex items-center justify-center transition-colors cursor-pointer"
+                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                  isPublicView
+                    ? 'bg-white/10 hover:bg-white/15 border-white/15 text-white'
+                    : 'border-slate-200 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-600 hover:text-[#1D63ED]'
+                }`}
                 title="Masuk / Daftar Akun"
                 aria-label="Masuk atau Daftar Akun"
               >
@@ -253,24 +275,32 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="relative" ref={dropdownRef}>
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer"
+                  className={`flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border transition-all cursor-pointer ${
+                    isPublicView
+                      ? 'border-white/15 bg-white/10 hover:bg-white/15'
+                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                  }`}
                   aria-label="Menu Profil Pengguna"
                 >
                   {effectiveUser?.avatarUrl ? (
                     <img
                       src={effectiveUser.avatarUrl}
                       alt={effectiveUser.name}
-                      className="w-7 h-7 rounded-full object-cover border border-[#1D63ED]"
+                      className="w-7 h-7 rounded-full object-cover border border-blue-400"
                     />
                   ) : (
-                    <div className="w-7 h-7 rounded-full bg-[#1D63ED] text-white flex items-center justify-center font-bold text-xs">
+                    <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
                       {(effectiveUser?.name || 'U').charAt(0).toUpperCase()}
                     </div>
                   )}
-                  <span className="hidden md:inline text-xs font-semibold text-[#0B1E45] max-w-[100px] truncate">
+                  <span
+                    className={`hidden md:inline text-xs font-semibold max-w-[100px] truncate ${
+                      isPublicView ? 'text-white' : 'text-[#0B1E45]'
+                    }`}
+                  >
                     {effectiveUser?.name?.split(' ')[0]}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                  <ChevronDown className={`w-3.5 h-3.5 ${isPublicView ? 'text-slate-300' : 'text-slate-500'}`} />
                 </button>
 
                 {userDropdownOpen && effectiveUser && (
@@ -386,39 +416,51 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Dropdown Menu */}
         {isMobileMenuOpen && (
-          <div className="xl:hidden py-4 border-t border-slate-100 space-y-2 animate-in fade-in">
+          <div
+            className={`xl:hidden py-4 border-t space-y-2 animate-in fade-in ${
+              isPublicView ? 'border-blue-900/60' : 'border-slate-100'
+            }`}
+          >
             <button
               onClick={handleNavCatalog}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
+                isPublicView ? 'text-slate-200 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:bg-slate-100'
+              }`}
             >
-              <Compass className="w-4 h-4 text-[#1D63ED]" />
+              <Compass className={`w-4 h-4 ${isPublicView ? 'text-blue-400' : 'text-[#1D63ED]'}`} />
               <span>Eksplorasi Katalog</span>
             </button>
             <button
               onClick={() => scrollToSection('galeri-kegiatan')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
+                isPublicView ? 'text-slate-200 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:bg-slate-100'
+              }`}
             >
-              <Camera className="w-4 h-4 text-[#1D63ED]" />
+              <Camera className={`w-4 h-4 ${isPublicView ? 'text-blue-400' : 'text-[#1D63ED]'}`} />
               <span>Foto Kegiatan &amp; LPJ</span>
             </button>
             <button
               onClick={handleNavTransparency}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
+                isPublicView ? 'text-slate-200 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:bg-slate-100'
+              }`}
             >
-              <Activity className="w-4 h-4 text-[#1D63ED]" />
+              <Activity className={`w-4 h-4 ${isPublicView ? 'text-blue-400' : 'text-[#1D63ED]'}`} />
               <span>Transparansi Live</span>
             </button>
             <button
               onClick={() => scrollToSection('tutorial-interaktif')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
+                isPublicView ? 'text-slate-200 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:bg-slate-100'
+              }`}
             >
-              <BookOpen className="w-4 h-4 text-[#1D63ED]" />
+              <BookOpen className={`w-4 h-4 ${isPublicView ? 'text-blue-400' : 'text-[#1D63ED]'}`} />
               <span>Panduan Donatur</span>
             </button>
             <div className="pt-2">
               <button
                 onClick={() => scrollToSection('katalog-aksi')}
-                className="w-full py-3 px-4 rounded-full bg-[#1D63ED] hover:bg-[#1752C9] text-white text-sm font-bold shadow-md shadow-[#1D63ED]/25 text-center cursor-pointer flex items-center justify-center gap-2 transition-all"
+                className="w-full py-3 px-4 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow-md shadow-blue-600/30 text-center cursor-pointer flex items-center justify-center gap-2 transition-all"
               >
                 <Heart className="w-4 h-4 fill-white" />
                 <span>Donasi Sekarang</span>
@@ -432,7 +474,11 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onNavigateView(activeView === 'admin_dashboard' ? 'public' : 'admin_dashboard');
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#0B1E45] hover:bg-[#132C5C] text-white text-xs font-bold text-center cursor-pointer flex items-center justify-center gap-2 transition-colors"
+                  className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center cursor-pointer flex items-center justify-center gap-2 transition-colors ${
+                    isPublicView
+                      ? 'bg-white/10 hover:bg-white/15 border border-white/15 text-white'
+                      : 'bg-[#0B1E45] hover:bg-[#132C5C] text-white'
+                  }`}
                 >
                   <ShieldCheck className="w-4 h-4 text-sky-400" />
                   <span>{activeView === 'admin_dashboard' ? 'Lihat Portal Publik' : 'Buka Panel Admin'}</span>
@@ -447,7 +493,11 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenAuth();
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold text-center cursor-pointer transition-colors"
+                  className={`w-full py-2.5 px-4 rounded-xl border text-xs font-bold text-center cursor-pointer transition-colors ${
+                    isPublicView
+                      ? 'border-white/15 bg-white/10 hover:bg-white/15 text-white'
+                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+                  }`}
                 >
                   Masuk / Daftar Akun
                 </button>
