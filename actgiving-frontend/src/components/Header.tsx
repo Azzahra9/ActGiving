@@ -105,17 +105,31 @@ export const Header: React.FC<HeaderProps> = ({
     setIsMobileMenuOpen(false);
     scrollToSection('transparansi-terpadu');
     if (onOpenLiveTransparency) {
-      // tetap scroll halus ke banner Transparansi Terpadu
+      // Tetap scroll halus ke Transparansi Terpadu di halaman utama
     }
   };
 
+  const isPublicView = activeView === 'public';
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-[0_1px_12px_rgba(11,30,69,0.04)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20 gap-4">
+    <header
+      className={
+        isPublicView
+          ? 'sticky top-0 z-40 pt-3 sm:pt-4 pb-2 px-3 sm:px-6 lg:px-8 bg-gradient-to-b from-[#EEF4FF]/95 via-[#EEF4FF]/65 to-transparent pointer-events-none'
+          : 'sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs'
+      }
+    >
+      <div
+        className={
+          isPublicView
+            ? 'max-w-7xl mx-auto pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl lg:rounded-full border border-slate-100 shadow-[0_8px_30px_rgba(11,30,69,0.07)] px-4 sm:px-6'
+            : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'
+        }
+      >
+        <div className={`flex items-center justify-between gap-3 ${isPublicView ? 'h-16 sm:h-[68px]' : 'h-20'}`}>
           {/* 1. LEFT: BRAND LOGO */}
           <div className="flex items-center gap-3 shrink-0">
-            {activeView !== 'public' && (
+            {!isPublicView && (
               <button
                 onClick={() => {
                   if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -138,52 +152,56 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               className="flex items-center gap-2.5 group text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-full bg-[#1D63ED] flex items-center justify-center text-white shadow-md shadow-[#1D63ED]/25 group-hover:scale-105 transition-transform shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#1D63ED] flex items-center justify-center text-white shadow-md shadow-[#1D63ED]/25 group-hover:scale-105 transition-transform shrink-0">
                 <Heart className="w-4.5 h-4.5 fill-white" />
               </div>
-              <span className="text-xl font-extrabold tracking-tight text-[#0B1E45] font-sans">
+              <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0B1E45] font-sans">
                 Act<span className="text-[#1D63ED]">Giving</span>
               </span>
             </button>
           </div>
 
-          {/* 2. CENTER: NAVIGATION LINKS */}
-          <nav className="hidden lg:flex items-center gap-7 xl:gap-9 text-sm font-medium text-slate-600 whitespace-nowrap">
-            {activeView === 'public' ? (
+          {/* 2. CENTER: 4 NAVIGATION LINKS WITH SMALL ICONS */}
+          <nav className="hidden xl:flex items-center gap-6 2xl:gap-7 text-xs sm:text-[13px] font-semibold text-slate-600 whitespace-nowrap">
+            {isPublicView ? (
               <>
                 <button
                   onClick={handleNavCatalog}
-                  className="hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Eksplorasi Katalog
+                  <Compass className="w-4 h-4 text-[#1D63ED]" />
+                  <span>Eksplorasi Katalog</span>
                 </button>
                 <button
                   onClick={() => scrollToSection('galeri-kegiatan')}
-                  className="hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Foto Kegiatan &amp; LPJ
+                  <Camera className="w-4 h-4 text-[#1D63ED]" />
+                  <span>Foto Kegiatan &amp; LPJ</span>
                 </button>
                 <button
                   onClick={handleNavTransparency}
-                  className="hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Transparansi Live
+                  <Activity className="w-4 h-4 text-[#1D63ED]" />
+                  <span>Transparansi Live</span>
                 </button>
                 <button
                   onClick={() => scrollToSection('tutorial-interaktif')}
-                  className="hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 hover:text-[#1D63ED] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Panduan Donatur
+                  <BookOpen className="w-4 h-4 text-[#1D63ED]" />
+                  <span>Panduan Donatur</span>
                 </button>
               </>
             ) : null}
           </nav>
 
           {/* 3. RIGHT: CTA & USER PROFILE */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="flex lg:hidden items-center justify-center p-2 text-slate-700 hover:text-[#1D63ED] hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer shrink-0"
+              className="flex xl:hidden items-center justify-center p-2 text-slate-700 hover:text-[#1D63ED] hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer shrink-0"
               aria-label="Toggle Menu"
               title="Menu Navigasi"
             >
@@ -192,7 +210,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               onClick={() => scrollToSection('katalog-aksi')}
-              className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D63ED] hover:bg-[#1752C9] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#1D63ED]/25 transition-all hover:scale-[1.02] cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-[#1D63ED] hover:bg-[#1752C9] text-white text-xs sm:text-[13px] font-bold shadow-md shadow-[#1D63ED]/25 transition-all hover:scale-[1.02] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Heart className="w-3.5 h-3.5 fill-white" />
               <span>Donasi Sekarang</span>
@@ -225,11 +243,11 @@ export const Header: React.FC<HeaderProps> = ({
             {!isAuthenticated && (!effectiveUser || effectiveUser.role === 'guest') ? (
               <button
                 onClick={onOpenAuth}
-                className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-600 hover:text-[#1D63ED] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-600 hover:text-[#1D63ED] flex items-center justify-center transition-colors cursor-pointer"
                 title="Masuk / Daftar Akun"
                 aria-label="Masuk atau Daftar Akun"
               >
-                <User className="w-4.5 h-4.5" />
+                <User className="w-4 h-4" />
               </button>
             ) : (
               <div className="relative" ref={dropdownRef}>
@@ -368,7 +386,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Dropdown Menu */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden py-4 border-t border-slate-100 space-y-2 animate-in fade-in">
+          <div className="xl:hidden py-4 border-t border-slate-100 space-y-2 animate-in fade-in">
             <button
               onClick={handleNavCatalog}
               className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
