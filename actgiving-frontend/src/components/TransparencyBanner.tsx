@@ -71,14 +71,17 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
   };
 
   return (
-    <section id="transparansi-terpadu" className="py-8 sm:py-12 bg-[#F8FAFC]">
-      <div id="transparansi-counter" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1E45] via-[#0F2A5E] to-[#081736] text-white p-6 sm:p-10 lg:p-12 shadow-2xl shadow-blue-950/20 border border-white/10">
-          {/* Subtle ambient glow */}
-          <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#1D63ED]/25 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-sky-400/10 blur-3xl pointer-events-none" />
+    <section
+      id="transparansi-terpadu"
+      className="relative w-full overflow-hidden bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#112B63] text-white py-14 sm:py-16 border-y border-white/10"
+    >
+      {/* Subtle ambient glow & dot pattern across full-bleed banner */}
+      <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#1D63ED]/25 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-sky-400/10 blur-3xl pointer-events-none" />
+      <div className="absolute inset-0 opacity-[0.06] bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div id="transparansi-counter" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* LEFT TEXT COLUMN */}
             <div className="lg:col-span-5 space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-sky-300 text-[10px] font-bold uppercase tracking-wider">
@@ -201,7 +204,6 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
                 </div>
               </div>
             </div>
-          </div>
         </div>
       </div>
 
