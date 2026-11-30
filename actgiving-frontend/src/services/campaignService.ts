@@ -101,25 +101,36 @@ export const mapBackendLpjToFrontend = (lpj: any): LpjItem => {
   const fieldLocation = lpj.field_location || lpj.fieldLocation || lpj.lokasi_aksi || lpj.location || undefined;
   const beneficiariesCount = lpj.beneficiaries_count || lpj.beneficiariesCount || lpj.penerima_manfaat || undefined;
   const volunteersInvolved = lpj.volunteers_involved || lpj.volunteersInvolved || lpj.relawan_terlibat || undefined;
-  const rawActivitySource = lpj.activity_photos ?? lpj.activityPhotos ?? lpj.photos;
-  let parsedActivityPhotos: string[] = [];
-  if (Array.isArray(rawActivitySource)) {
-    parsedActivityPhotos = rawActivitySource;
-  } else if (typeof rawActivitySource === 'string' && rawActivitySource.trim() !== '') {
-    try {
-      const decoded = JSON.parse(rawActivitySource);
-      parsedActivityPhotos = Array.isArray(decoded) ? decoded : [rawActivitySource];
-    } catch {
-      parsedActivityPhotos = [rawActivitySource];
+  const parsePhotoList = (rawSource: any): string[] => {
+    let parsed: string[] = [];
+    if (Array.isArray(rawSource)) {
+      parsed = rawSource;
+    } else if (typeof rawSource === 'string' && rawSource.trim() !== '') {
+      try {
+        const decoded = JSON.parse(rawSource);
+        parsed = Array.isArray(decoded) ? decoded : [rawSource];
+      } catch {
+        parsed = [rawSource];
+      }
     }
-  }
-  const activityPhotos = Array.from(
-    new Set(parsedActivityPhotos.map((p) => resolveImageUrl(p)).filter((p): p is string => Boolean(p)))
+    return Array.from(
+      new Set(parsed.map((p) => resolveImageUrl(p)).filter((p): p is string => Boolean(p)))
+    );
+  };
+
+  const documentationPhotos = parsePhotoList(
+    lpj.documentation_photos ??
+      lpj.documentationPhotos ??
+      lpj.activity_photos ??
+      lpj.activityPhotos ??
+      lpj.photos
   );
+  const receiptPhotos = parsePhotoList(lpj.receipt_photos ?? lpj.receiptPhotos);
 
   const primaryPhoto =
     resolveImageUrl(lpj.receipt_image_url || lpj.proof_image_url || lpj.photo_url || lpj.photoUrl) ||
-    activityPhotos[0] ||
+    documentationPhotos[0] ||
+    receiptPhotos[0] ||
     undefined;
 
   return {
@@ -148,8 +159,12 @@ export const mapBackendLpjToFrontend = (lpj: any): LpjItem => {
     total_realisasi: realizedAmount,
     description: lpj.description || '',
     photoUrl: primaryPhoto,
-    activityPhotos,
-    activity_photos: activityPhotos,
+    activityPhotos: documentationPhotos,
+    activity_photos: documentationPhotos,
+    documentationPhotos,
+    documentation_photos: documentationPhotos,
+    receiptPhotos,
+    receipt_photos: receiptPhotos,
     budgetItems: lpj.budget_items || lpj.budgetItems || [],
     beneficiariesCount,
     penerima_manfaat: beneficiariesCount,
@@ -158,8 +173,10 @@ export const mapBackendLpjToFrontend = (lpj: any): LpjItem => {
     fieldLocation,
     lokasi_aksi: fieldLocation,
     digitalRegNumber: lpj.digital_reg_number || lpj.digitalRegNumber || undefined,
-    receiptUrl: resolveImageUrl(lpj.receipt_image_url || lpj.proof_image_url || lpj.receiptUrl),
+    receiptUrl: resolveImageUrl(lpj.receipt_image_url || lpj.proof_image_url || lpj.receiptUrl) || receiptPhotos[0],
     status: (lpj.status as 'pending' | 'verified' | 'sah' | 'rejected') || 'pending',
+    rejectionReason: lpj.rejection_reason ?? lpj.rejectionReason ?? null,
+    rejection_reason: lpj.rejection_reason ?? lpj.rejectionReason ?? null,
     isFinal: Boolean(lpj.is_final || lpj.isFinal || lpj.report_type === 'final' || lpj.reportType === 'final'),
     reportType: (lpj.report_type as 'progress' | 'final') || (lpj.reportType as 'progress' | 'final') || (lpj.is_final ? 'final' : 'progress'),
   };

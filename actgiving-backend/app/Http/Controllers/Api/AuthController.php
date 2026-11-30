@@ -84,6 +84,24 @@ class AuthController extends Controller
             ]);
         }
 
+        if ((bool) ($user->is_suspended ?? false)) {
+            $reason = trim((string) ($user->suspension_reason ?? ''));
+            $suspendMsg = 'Akun Anda telah dihentikan sementara oleh Administrator platform.';
+            if ($reason !== '') {
+                $suspendMsg .= " Alasan: {$reason}";
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => $suspendMsg,
+                'is_suspended' => true,
+                'suspension_reason' => $reason !== '' ? $reason : null,
+                'errors' => [
+                    'email' => [$suspendMsg],
+                ],
+            ], 403);
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([

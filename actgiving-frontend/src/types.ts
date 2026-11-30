@@ -25,6 +25,10 @@ export interface LpjItem {
   photoUrl?: string;
   activityPhotos?: string[];
   activity_photos?: string[];
+  documentationPhotos?: string[];
+  documentation_photos?: string[];
+  receiptPhotos?: string[];
+  receipt_photos?: string[];
   budgetItems?: LpjBudgetItem[];
   beneficiariesCount?: number;
   penerima_manfaat?: number;
@@ -35,9 +39,19 @@ export interface LpjItem {
   digitalRegNumber?: string;
   receiptUrl?: string;
   status?: 'pending' | 'pending_audit' | 'needs_review' | 'verified' | 'sah' | 'rejected';
+  rejectionReason?: string | null;
+  rejection_reason?: string | null;
   isFinal?: boolean;
   reportType?: 'progress' | 'final';
   createdAt?: string;
+}
+
+export interface AdminPendingSummary {
+  pending_campaigns: number;
+  pending_disbursements: number;
+  pending_lpjs: number;
+  pending_deadline_extensions: number;
+  pending_reports?: number;
 }
 
 export type UserRole = 'guest' | 'relawan' | 'inisiator' | 'admin';

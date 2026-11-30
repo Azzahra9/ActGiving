@@ -4,7 +4,7 @@ import {
   FileText, AlertCircle, ArrowLeft, Eye, MessageSquare, ShieldCheck, 
   ExternalLink, TrendingUp, Calendar, MapPin, Search, Check, Sparkles,
   Camera, Trash2, Pencil, Plus, ReceiptText, Lock, Layers, FileCheck2, ZoomIn, ArrowRight, RefreshCw,
-  X, XCircle, Clock, UserX, Phone, Mail, BookOpen, QrCode
+  X, XCircle, Clock, UserX, Phone, Mail, BookOpen, QrCode, Receipt
 } from 'lucide-react';
 import { Campaign, UserProfile, LpjItem, LpjBudgetItem, DisbursementRecord } from '../../types';
 import api, { getAuthToken } from '../../lib/axios';
@@ -13,6 +13,8 @@ import { formatRupiah } from '../../utils/format';
 import { CampaignScheduleModal } from '../CampaignScheduleModal';
 import { DisbursementModal } from '../DisbursementModal';
 import { ConfirmModal, ConfirmModalVariant } from '../ConfirmModal';
+import { DisbursementDetailModal } from '../DisbursementDetailModal';
+import { LpjReportDetailModal, FormalLpjDetailData } from '../LpjReportDetailModal';
 
 interface InisiatorDashboardViewProps {
   currentUser: UserProfile;
@@ -69,15 +71,22 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   ]);
   const [newItemName, setNewItemName] = useState('');
   const [newItemAmount, setNewItemAmount] = useState('');
-  // Foto dokumentasi: URL preview dan File asli dari galeri/perangkat pengguna
+  // Foto dokumentasi kegiatan & bukti kuitansi terpisah
   const [activityPhotos, setActivityPhotos] = useState<string[]>([]);
   const [activityPhotoFiles, setActivityPhotoFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [receiptPhotos, setReceiptPhotos] = useState<string[]>([]);
+  const [receiptPhotoFiles, setReceiptPhotoFiles] = useState<File[]>([]);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
   const [isSubmittingLpj, setIsSubmittingLpj] = useState(false);
   const [editingLpjId, setEditingLpjId] = useState<string | null>(null);
   const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
-  const [lpjSubTab, setLpjSubTab] = useState<'upload' | 'history'>('upload');
   const [isLpjFormOpen, setIsLpjFormOpen] = useState<boolean>(false);
+  const [selectedLpjDetail, setSelectedLpjDetail] = useState<FormalLpjDetailData | null>(null);
+  const [selectedDisbursementDetail, setSelectedDisbursementDetail] = useState<{
+    disbursement: DisbursementRecord;
+    campaign: Campaign;
+  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
@@ -588,8 +597,42 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     if (previewUrl && previewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(previewUrl);
     }
+    const existingOldCount = activityPhotos.filter((u) => !u.startsWith('blob:')).length;
     setActivityPhotos(prev => prev.filter((_, idx) => idx !== indexToRemove));
-    setActivityPhotoFiles(prev => prev.filter((_, idx) => idx !== indexToRemove));
+    if (indexToRemove >= existingOldCount) {
+      const fileIdx = indexToRemove - existingOldCount;
+      setActivityPhotoFiles(prev => prev.filter((_, idx) => idx !== fileIdx));
+    }
+  };
+
+  const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const validFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (validFiles.length === 0) {
+      showToast('Mohon pilih file gambar bukti kuitansi (JPG, PNG, WEBP).');
+      e.target.value = '';
+      return;
+    }
+    const newUrls = validFiles.map((f) => URL.createObjectURL(f));
+    setReceiptPhotoFiles((prev) => [...prev, ...validFiles]);
+    setReceiptPhotos((prev) => [...prev, ...newUrls]);
+    showToast(`${validFiles.length} bukti kuitansi berhasil ditambahkan.`);
+    e.target.value = '';
+    if (receiptInputRef.current) receiptInputRef.current.value = '';
+  };
+
+  const handleRemoveReceiptPhoto = (indexToRemove: number) => {
+    const previewUrl = receiptPhotos[indexToRemove];
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    const existingOldCount = receiptPhotos.filter((u) => !u.startsWith('blob:')).length;
+    setReceiptPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    if (indexToRemove >= existingOldCount) {
+      const fileIdx = indexToRemove - existingOldCount;
+      setReceiptPhotoFiles((prev) => prev.filter((_, idx) => idx !== fileIdx));
+    }
   };
 
   // Bersihkan Object URLs saat unmount
@@ -610,7 +653,22 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     }
     const existingPhotoUrls = Array.from(
       new Set(
-        [lpj.photoUrl, ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : [])]
+        [
+          ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
+          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
+          lpj.photoUrl,
+        ]
+          .map((p) => resolveImageUrl(p) || (typeof p === 'string' ? p.trim() : ''))
+          .filter((p): p is string => Boolean(p))
+      )
+    );
+    const existingReceiptUrls = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(lpj.receiptPhotos) ? lpj.receiptPhotos : []),
+          ...(Array.isArray(lpj.receipt_photos) ? lpj.receipt_photos : []),
+          lpj.receiptUrl,
+        ]
           .map((p) => resolveImageUrl(p) || (typeof p === 'string' ? p.trim() : ''))
           .filter((p): p is string => Boolean(p))
       )
@@ -628,17 +686,10 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     setBudgetItems(Array.isArray(lpj.budgetItems) ? lpj.budgetItems : []);
     setActivityPhotos(existingPhotoUrls);
     setActivityPhotoFiles([]);
-    setLpjSubTab('upload');
+    setReceiptPhotos(existingReceiptUrls);
+    setReceiptPhotoFiles([]);
     setIsLpjFormOpen(true);
     setActiveTab('lpj');
-    showToast(`Mode edit aktif: "${lpj.title}". Silakan sesuaikan data lalu klik Simpan Perubahan LPJ.`);
-
-    setTimeout(() => {
-      const formEl = document.getElementById('lpj-form-container');
-      if (formEl) {
-        formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 50);
   };
 
   const handleStartNewLpjForCampaign = (campId: string) => {
@@ -654,7 +705,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     setIsFinalReport(false);
     setActivityPhotos([]);
     setActivityPhotoFiles([]);
-    setLpjSubTab('upload');
+    setReceiptPhotos([]);
+    setReceiptPhotoFiles([]);
     setIsLpjFormOpen(true);
     setActiveTab('lpj');
   };
@@ -672,6 +724,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     setIsFinalReport(false);
     setActivityPhotos([]);
     setActivityPhotoFiles([]);
+    setReceiptPhotos([]);
+    setReceiptPhotoFiles([]);
   };
 
   const handleDeleteLpjReport = (campaignId: string, lpjId: string, status?: string) => {
@@ -767,14 +821,19 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     formData.append('is_final', isFinalReport ? '1' : '0');
     formData.append('report_type', isFinalReport ? 'final' : 'progress');
 
-    // Masukkan berkas gambar asli ke dalam FormData
+    // Masukkan berkas gambar asli ke dalam FormData (pisahkan documentation_photos[] dan receipt_photos[])
     if (activityPhotoFiles.length > 0) {
-      // Masukkan seluruh file ke activity_photos[]
       activityPhotoFiles.forEach((file) => {
+        formData.append('documentation_photos[]', file);
         formData.append('activity_photos[]', file);
       });
-      // proof_image untuk endpoint standar Laravel (file utama)
       formData.append('proof_image', activityPhotoFiles[0]);
+    }
+
+    if (!isVolOnly && receiptPhotoFiles.length > 0) {
+      receiptPhotoFiles.forEach((file) => {
+        formData.append('receipt_photos[]', file);
+      });
     }
 
     let serverProofUrl = '';
@@ -783,8 +842,13 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     const isEditingMode = Boolean(editingLpjId && editingCampaignId);
 
     if (isEditingMode) {
-      const retainedOldUrls = activityPhotos.filter((u) => u && !u.startsWith('blob:'));
-      formData.append('retained_photos', JSON.stringify(retainedOldUrls));
+      const retainedDocUrls = activityPhotos.filter((u) => u && !u.startsWith('blob:'));
+      formData.append('retained_documentation_photos', JSON.stringify(retainedDocUrls));
+      formData.append('retained_photos', JSON.stringify(retainedDocUrls));
+      if (!isVolOnly) {
+        const retainedRecUrls = receiptPhotos.filter((u) => u && !u.startsWith('blob:'));
+        formData.append('retained_receipt_photos', JSON.stringify(retainedRecUrls));
+      }
       formData.append('_method', 'PUT');
     }
 
@@ -867,9 +931,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       );
 
       onUpdateLpj?.(targetCampId, updatedLpj);
-      showToast(`Laporan LPJ "${updatedLpj.title}" berhasil diperbarui!`);
+      showToast(`Laporan LPJ "${updatedLpj.title}" berhasil diperbarui dan diajukan ulang ke Admin.`);
       handleCancelEditLpj();
-      setLpjSubTab('history');
       return;
     }
 
@@ -916,8 +979,9 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     setIsFinalReport(false);
     setActivityPhotos([]);
     setActivityPhotoFiles([]);
+    setReceiptPhotos([]);
+    setReceiptPhotoFiles([]);
     setIsLpjFormOpen(false);
-    setLpjSubTab('history');
   };
 
   return (
@@ -1422,15 +1486,59 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                           )}
 
                           {/* Status Pengajuan Pencairan Dana (DIS-01) */}
-                          {camp.disbursements?.some(d => d.status === 'pending') && (
-                            <div className="mt-2 text-[10px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 flex items-center justify-between">
-                              <span className="flex items-center gap-1.5">
-                                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                <span>Pencairan Dana Sedang Diproses Admin</span>
-                              </span>
-                              <span className="font-mono text-amber-900 font-bold">
-                                {formatRupiah(camp.disbursements.find(d => d.status === 'pending')?.amount || 0)}
-                              </span>
+                          {camp.disbursements && camp.disbursements.length > 0 && (
+                            <div className="mt-2 space-y-1.5">
+                              {camp.disbursements.map((d) => {
+                                const isApprovedD = d.status === 'approved';
+                                const isRejectedD = d.status === 'rejected';
+                                return (
+                                  <div
+                                    key={d.id}
+                                    className={`text-[10px] font-bold px-2.5 py-1.5 rounded-xl border flex items-center justify-between gap-2 ${
+                                      isApprovedD
+                                        ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                                        : isRejectedD
+                                        ? 'text-rose-800 bg-rose-50 border-rose-200'
+                                        : 'text-amber-800 bg-amber-50 border-amber-200'
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                                      {isApprovedD ? (
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                      ) : isRejectedD ? (
+                                        <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                      ) : (
+                                        <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                      )}
+                                      <span className="truncate">
+                                        {isApprovedD
+                                          ? 'Pencairan Disetujui'
+                                          : isRejectedD
+                                          ? 'Pencairan Ditolak'
+                                          : 'Pencairan Diproses Admin'}
+                                      </span>
+                                    </span>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span className="font-mono font-bold">
+                                        {formatRupiah(d.amount || 0)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSelectedDisbursementDetail({
+                                            disbursement: d,
+                                            campaign: camp,
+                                          })
+                                        }
+                                        className="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-colors"
+                                      >
+                                        <Eye className="w-3 h-3 text-blue-600" />
+                                        <span>Detail</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                         </div>
@@ -1599,7 +1707,6 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                   if (lpjEval.state === 'done') {
                                     setSelectedCampaignId(camp.id);
                                     setIsLpjFormOpen(false);
-                                    setLpjSubTab('history');
                                     setActiveTab('lpj');
                                   } else {
                                     handleStartNewLpjForCampaign(camp.id);
@@ -1661,891 +1768,284 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           </div>
         )}
 
-        {/* TAB 2: UNGGAH & KELOLA LPJ DIGITAL (2 Sub-Tab Segmented Control Bersih) */}
+        {/* TAB 2: MANAJEMEN LPJ DIGITAL (List Table + Detail Formal + Modal Form Terpisah) */}
         {activeTab === 'lpj' && (() => {
           const needUploadCampaigns = publishableCampaigns.filter((c) => {
             const ev = evaluateCampaignLpjStatus(c);
             return ev.canUpload && (!Array.isArray(c.lpjReports) || c.lpjReports.length === 0);
           });
-          const activeAdditionalUploadCampaigns = publishableCampaigns.filter((c) => {
-            const ev = evaluateCampaignLpjStatus(c);
-            return ev.canUpload && Array.isArray(c.lpjReports) && c.lpjReports.length > 0 && c.status !== 'closed' && c.status !== 'completed';
-          });
+          const eligibleCampaigns = publishableCampaigns.filter((c) => evaluateCampaignLpjStatus(c).canUpload);
+          const defaultCampaignForNewLpj =
+            needUploadCampaigns[0]?.id ||
+            eligibleCampaigns[0]?.id ||
+            publishableCampaigns[0]?.id ||
+            '';
+
           const submittedLpjEntries = myCampaigns.flatMap((c) =>
             (Array.isArray(c?.lpjReports) ? c.lpjReports : [])
               .filter(Boolean)
               .map((lpj) => ({ campaign: c, lpj }))
           );
 
+          const openLpjFormalDetail = (c: Campaign, lpj: LpjItem) => {
+            const docPhotos = Array.from(
+              new Set(
+                [
+                  ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
+                  ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
+                  lpj.photoUrl,
+                ]
+                  .map((u) => resolveImageUrl(u))
+                  .filter((u): u is string => Boolean(u))
+              )
+            );
+            const recPhotos = Array.from(
+              new Set(
+                [
+                  ...(Array.isArray(lpj.receiptPhotos) ? lpj.receiptPhotos : []),
+                  ...(Array.isArray(lpj.receipt_photos) ? lpj.receipt_photos : []),
+                  ...(c.mode !== 'relawan' && lpj.receiptUrl && !docPhotos.includes(lpj.receiptUrl)
+                    ? [lpj.receiptUrl]
+                    : []),
+                ]
+                  .map((u) => resolveImageUrl(u))
+                  .filter((u): u is string => Boolean(u))
+              )
+            );
+
+            setSelectedLpjDetail({
+              id: String(lpj.id),
+              title: lpj.title || 'Laporan Pertanggungjawaban',
+              campaignTitle: c.title,
+              campaignMode: c.mode,
+              digitalRegNumber: lpj.digitalRegNumber,
+              date: lpj.date || '-',
+              fieldLocation: lpj.fieldLocation || c.locationCity,
+              realizedAmount: Number(lpj.realizedAmount || 0),
+              beneficiariesCount: lpj.beneficiariesCount ?? 0,
+              volunteersInvolved: lpj.volunteersInvolved ?? c.filledVolunteers ?? 0,
+              description: lpj.description || '-',
+              budgetItems: lpj.budgetItems || [],
+              documentationPhotos: docPhotos,
+              receiptPhotos: recPhotos,
+              status: lpj.status || 'pending',
+              rejectionReason: lpj.rejectionReason ?? lpj.rejection_reason ?? null,
+              isFinal: Boolean(lpj.isFinal || lpj.reportType === 'final'),
+              reportType: lpj.reportType || (lpj.isFinal ? 'final' : 'progress'),
+              initiatorName: currentUser.name,
+            });
+          };
+
           return (
-            <div className="mt-6 space-y-5">
-              {/* Sub-Tab Segmented Control */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-xs">
-                <div className="inline-flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 self-start">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLpjSubTab('upload');
-                      setIsLpjFormOpen(false);
-                      setEditingLpjId(null);
-                      setEditingCampaignId(null);
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                      lpjSubTab === 'upload'
-                        ? 'bg-[#1D63ED] text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Perlu Unggah LPJ</span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        lpjSubTab === 'upload'
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {needUploadCampaigns.length}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLpjSubTab('history');
-                      setIsLpjFormOpen(false);
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                      lpjSubTab === 'history'
-                        ? 'bg-[#0B1E45] text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <FileCheck2 className="w-3.5 h-3.5" />
-                    <span>Riwayat LPJ Terkirim</span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        lpjSubTab === 'history'
-                          ? 'bg-white/20 text-white'
-                          : 'bg-blue-100 text-blue-800'
-                      }`}
-                    >
-                      {submittedLpjEntries.length}
-                    </span>
-                  </button>
-                </div>
-
-                {lpjSubTab === 'upload' && isLpjFormOpen && (
-                  <button
-                    type="button"
-                    onClick={handleCancelEditLpj}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer self-start sm:self-auto"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Kembali ke Daftar Perlu Unggah LPJ</span>
-                  </button>
-                )}
-              </div>
-
-              {/* SUB-TAB 1: PERLU UNGGAH LPJ (ATAU FORM UNGGAH / EDIT LPJ) */}
-              {lpjSubTab === 'upload' && !isLpjFormOpen && (
-                <div className="space-y-5">
-                  {needUploadCampaigns.length === 0 ? (
-                    <div className="bg-white rounded-3xl p-8 sm:p-10 text-center border border-slate-200 shadow-xs space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
-                        <CheckCircle2 className="w-6 h-6" />
-                      </div>
-                      <h3 className="text-base font-bold text-slate-900">
-                        Belum Ada Kampanye Baru yang Wajib Mengunggah LPJ
-                      </h3>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                        Kampanye akan otomatis muncul di sini setelah pencairan dana disetujui Admin atau jadwal misi relawan selesai dilaksanakan.
-                      </p>
-                      {submittedLpjEntries.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setLpjSubTab('history')}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1E45] hover:bg-[#132C5C] text-white text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          <FileCheck2 className="w-3.5 h-3.5" />
-                          <span>Lihat Riwayat LPJ Terkirim ({submittedLpjEntries.length})</span>
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      {needUploadCampaigns.map((camp) => {
-                        const summary = getDonationDeadlineSummary(camp);
-                        return (
-                          <div
-                            key={camp.id}
-                            className="bg-white rounded-3xl border border-amber-200 shadow-xs p-5 flex flex-col justify-between gap-4 hover:border-blue-300 transition-all"
-                          >
-                            <div className="space-y-2.5">
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                                  {camp.category}
-                                </span>
-                                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1">
-                                  <AlertCircle className="w-3 h-3 text-amber-600" />
-                                  <span>Wajib Unggah LPJ</span>
-                                </span>
-                              </div>
-
-                              <h4 className="text-sm sm:text-base font-bold text-slate-900 line-clamp-2">
-                                {camp.title}
-                              </h4>
-
-                              <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                                <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                                <span>{camp.locationCity}</span>
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200/70 text-xs">
-                                {camp.mode !== 'relawan' ? (
-                                  <>
-                                    <div>
-                                      <span className="text-[10px] text-slate-500 block">Dana Dicairkan</span>
-                                      <strong className="text-emerald-700 font-bold">
-                                        {formatRupiah(summary.disbursedAmount || 0)}
-                                      </strong>
-                                    </div>
-                                    <div>
-                                      <span className="text-[10px] text-slate-500 block">Dana Terkumpul</span>
-                                      <strong className="text-slate-900 font-bold">
-                                        {formatRupiah(camp.collectedFunds || 0)}
-                                      </strong>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <div className="col-span-2">
-                                    <span className="text-[10px] text-slate-500 block">Status Kegiatan Relawan</span>
-                                    <strong className="text-slate-900 font-bold">
-                                      Jadwal Misi Selesai • {camp.filledVolunteers || 0} Relawan
-                                    </strong>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleStartNewLpjForCampaign(camp.id)}
-                              className="w-full py-2.5 px-4 rounded-xl bg-[#1D63ED] hover:bg-[#1752C9] text-white text-xs font-bold shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                              <Upload className="w-4 h-4" />
-                              <span>Unggah LPJ Sekarang</span>
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Opsi tambah LPJ lanjutan / Final untuk kampanye yang sudah punya LPJ tahapan */}
-                  {activeAdditionalUploadCampaigns.length > 0 && (
-                    <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-xs">
-                      <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                          Unggah LPJ Lanjutan / Laporan Akhir ({activeAdditionalUploadCampaigns.length})
-                        </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Kampanye di bawah telah memiliki LPJ tahapan dan masih aktif untuk pelaporan penyaluran berikutnya atau Laporan Akhir.
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {activeAdditionalUploadCampaigns.map((camp) => {
-                          const summary = getDonationDeadlineSummary(camp);
-                          return (
-                            <div
-                              key={camp.id}
-                              className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-slate-900 truncate">{camp.title}</div>
-                                <div className="text-[11px] text-slate-500">
-                                  {camp.lpjReports?.length || 0} LPJ terkirim
-                                  {camp.mode !== 'relawan' ? ` • Dicairkan ${formatRupiah(summary.disbursedAmount || 0)}` : ''}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleStartNewLpjForCampaign(camp.id)}
-                                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
-                              >
-                                Unggah LPJ
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {lpjSubTab === 'upload' && isLpjFormOpen && (
-                <div id="lpj-form-container" className="max-w-3xl bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2.5 pb-2 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold ${editingLpjId ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
-                    <FileCheck2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {editingLpjId ? 'Edit Laporan Pertanggungjawaban (LPJ)' : 'Formulir LPJ Digital Langsung di Web'}
-                    </h3>
-                    <span className="text-[10px] text-blue-700 font-bold uppercase tracking-wider">
-                      {editingLpjId ? 'Pembaruan Data LPJ Tersimpan • Foto Lama Dipertahankan' : 'Tanpa Upload Dokumen • Terhubung ke Landing Page'}
-                    </span>
-                  </div>
-                </div>
-                {editingLpjId && (
-                  <button
-                    type="button"
-                    onClick={handleCancelEditLpj}
-                    className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    Batal Edit
-                  </button>
-                )}
-              </div>
-
-              {editingLpjId && (
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 flex items-start gap-2">
-                  <Pencil className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="leading-relaxed">
-                    <strong>Mode Edit LPJ Aktif:</strong> Foto dokumentasi dan kuitansi lama yang tersimpan tetap dipertahankan otomatis apabila Anda tidak menghapus atau mengunggah foto pengganti.
-                  </div>
-                </div>
-              )}
-
-              <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3.5 text-xs text-blue-950 space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-blue-900">
-                  <Camera className="w-4 h-4 text-blue-600" />
-                  <span>Koneksi Otomatis ke Galeri Landing Page:</span>
-                </div>
-                <p className="text-blue-800 text-[11px] leading-relaxed">
-                  {isSelectedVolunteerOnly
-                    ? 'Laporan kegiatan relawan diisi langsung di form web ini. Dokumentasi foto aksi lapangan yang Anda sertakan akan langsung dipublikasikan ke linimasa dan landing page platform.'
-                    : 'Laporan pertanggungjawaban diisi langsung di form web ini tanpa memerlukan berkas kertas. Foto-foto kegiatan yang Anda masukkan di bawah akan langsung muncul di halaman depan (landing page) agar publik dan donatur melihat realisasi aksi nyata.'}
-                </p>
-              </div>
-
-              <form onSubmit={handleUploadSubmit} className="space-y-4 text-xs">
+            <div className="mt-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+              {/* Header + Tombol "+ Tambah LPJ" di pojok kanan atas */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="font-semibold text-slate-700 block">Pilih Target Kampanye</label>
-                    {targetCampaignForLpj && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                        isSelectedVolunteerOnly 
-                          ? 'bg-purple-100 text-purple-800 border border-purple-200' 
-                          : isSelectedFundOnly 
-                          ? 'bg-blue-100 text-blue-800 border border-blue-200' 
-                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                      }`}>
-                        {isSelectedVolunteerOnly 
-                          ? '🤝 Mode Relawan' 
-                          : isSelectedFundOnly 
-                          ? '💰 Mode Dana' 
-                          : '🌟 Mode Dana & Relawan'}
-                      </span>
-                    )}
-                  </div>
-
-                  {pendingLpjCount > 0 && (
-                    <div className="mb-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
-                      <div className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        <span>Kampanye Wajib Unggah LPJ ({pendingLpjCount}):</span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {publishableCampaigns
-                          .filter((c) => evaluateCampaignLpjStatus(c).state === 'required')
-                          .map((c) => (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => setSelectedCampaignId(c.id)}
-                              className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer flex items-center gap-1 ${
-                                selectedCampaignId === c.id
-                                  ? 'bg-amber-600 text-white border-amber-700'
-                                  : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100'
-                              }`}
-                            >
-                              <span>Wajib LPJ:</span>
-                              <span className="truncate max-w-[180px]">{c.title}</span>
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {publishableCampaigns.length === 0 ? (
-                    <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
-                      Belum ada kampanye yang disetujui Admin untuk dilaporkan LPJ-nya. Kampanye berstatus draft atau menunggu persetujuan Admin harus disetujui terlebih dahulu.
-                    </div>
-                  ) : (
-                    <select
-                      value={selectedCampaignId}
-                      onChange={(e) => setSelectedCampaignId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:ring-2 focus:ring-blue-500"
-                    >
-                      {publishableCampaigns.map((c) => {
-                        const evalItem = evaluateCampaignLpjStatus(c);
-                        const statusTag =
-                          evalItem.state === 'required'
-                            ? 'Wajib LPJ'
-                            : evalItem.state === 'locked'
-                            ? 'Terkunci'
-                            : 'LPJ Terbit';
-                        return (
-                          <option key={c.id} value={c.id}>
-                            [{statusTag}] {c.title} ({c.mode === 'relawan' ? 'Relawan' : c.mode === 'dana' ? 'Dana' : 'Dana & Relawan'})
-                          </option>
-                        );
-                      })}
-                    </select>
-                  )}
-
-                  {targetCampaignLpjEval?.state === 'locked' && (
-                    <div className="mt-2 p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-700 flex items-start gap-2">
-                      <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="font-bold text-slate-800">Unggah LPJ Belum Dibuka untuk Kampanye Ini</div>
-                        <div className="text-[11px] text-slate-600 mt-0.5">{targetCampaignLpjEval.lockReason}</div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Opsi Jenis Laporan Pertanggungjawaban (LPJ) */}
-                <div className="bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="font-bold text-slate-800 block text-xs">
-                      Pilih Jenis Laporan Pertanggungjawaban:
-                    </label>
-                    <span className="text-[10px] font-semibold text-slate-500">
-                      Status Capaian Kampanye
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    {/* Option 1: Laporan Berkala / Tahapan */}
-                    <label
-                      className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                        !isFinalReport
-                          ? 'bg-blue-50/90 border-blue-500 ring-2 ring-blue-500/20 text-slate-900 shadow-2xs'
-                          : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="initiator_report_type"
-                        checked={!isFinalReport}
-                        onChange={() => setIsFinalReport(false)}
-                        className="mt-0.5 h-4 w-4 text-blue-600 border-slate-300 focus:ring-blue-500"
-                      />
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <span className="font-bold text-xs text-slate-900">
-                            Laporan Berkala / Tahapan
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-slate-500 leading-relaxed block">
-                          Kampanye masih berjalan dan masih dapat menerima donasi atau pendaftaran relawan lanjutan.
-                        </span>
-                      </div>
-                    </label>
-
-                    {/* Option 2: Laporan Akhir (Final) */}
-                    <label
-                      className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                        isFinalReport
-                          ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 text-slate-900 shadow-2xs'
-                          : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="initiator_report_type"
-                        checked={isFinalReport}
-                        onChange={() => setIsFinalReport(true)}
-                        className="mt-0.5 h-4 w-4 text-purple-600 border-slate-300 focus:ring-purple-500"
-                      />
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                          <span className="font-bold text-xs text-purple-950">
-                            Laporan Akhir
-                          </span>
-                          <span className="text-[9px] bg-purple-200 text-purple-900 px-1.5 py-0.2 rounded font-bold">
-                            100% Selesai
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-slate-500 leading-relaxed block">
-                          Menyatakan seluruh dana/kegiatan telah selesai 100% dan kampanye ditutup.
-                        </span>
-                      </div>
-                    </label>
-                  </div>
-
-                  {isFinalReport && (
-                    <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-2.5 text-[11px] text-amber-900 flex items-center gap-2 mt-2">
-                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>
-                        <strong>Otomatisasi Penutupan Kampanye:</strong> Jika Admin memverifikasi Sah LPJ Akhir ini, status kampanye yang berelasi akan otomatis berubah menjadi <strong>Selesai / Ditutup</strong>.
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    {isSelectedVolunteerOnly ? 'Judul Kegiatan Relawan' : 'Judul Kegiatan / Realisasi Lapangan'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={
-                      isSelectedVolunteerOnly
-                        ? 'Contoh: Aksi Bersih Lingkungan & Edukasi Warga Bersama Relawan'
-                        : 'Contoh: Distribusi Paket Logistik & Obat Tahap 1'
-                    }
-                    value={lpjTitle}
-                    onChange={(e) => setLpjTitle(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div className={`grid grid-cols-1 ${isSelectedFundOnly ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Lokasi Titik Aksi</label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: Posko Balai Desa RT 03"
-                      value={fieldLocation}
-                      onChange={(e) => setFieldLocation(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Penerima Manfaat</label>
-                    <input
-                      type="number"
-                      placeholder="Contoh: 150"
-                      value={beneficiariesCount}
-                      onChange={(e) => setBeneficiariesCount(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  {!isSelectedFundOnly && (
-                    <div>
-                      <label className="font-semibold text-slate-700 block mb-1">Relawan Terlibat</label>
-                      <input
-                        type="number"
-                        placeholder="Contoh: 12"
-                        value={volunteersInvolved}
-                        onChange={(e) => setVolunteersInvolved(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Pos Belanja Anggaran Terstruktur - Khusus Kampanye yang Membutuhkan Dana (Dana & Keduanya) */}
-                {!isSelectedVolunteerOnly && (
-                  <div className="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                        <ReceiptText className="w-4 h-4 text-blue-600" />
-                        Rincian Pos Belanja (Form Web)
-                      </span>
-                      <span className="text-[11px] font-bold text-blue-700">
-                        Total: {formatRupiah(calculatedBudgetTotal)}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
-                      {budgetItems.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-                          <span className="text-slate-800 font-medium truncate max-w-[65%]">{item.name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900">{formatRupiah(item.amount)}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveBudgetItem(idx)}
-                              className="p-1 text-slate-400 hover:text-red-600 rounded-md transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                      <input
-                        type="text"
-                        placeholder="Nama pos barang/jasa"
-                        value={newItemName}
-                        onChange={(e) => setNewItemName(e.target.value)}
-                        className="sm:col-span-2 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
-                      />
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          placeholder="Nominal (Rp)"
-                          value={newItemAmount}
-                          onChange={(e) => setNewItemAmount(e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddBudgetItem}
-                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shrink-0 transition-colors"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Foto-Foto Kegiatan Lapangan yang Berlangsung */}
-                <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <Camera className="w-4 h-4 text-sky-600" />
-                      Foto Kegiatan yang Berlangsung ({activityPhotos.length})
-                    </span>
-                    <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md font-semibold">
-                      Tampil di Landing Page
-                    </span>
-                  </div>
-
-                  {/* Input File Standar (Tersembunyi, dipicu tombol / dropzone) */}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-
-                  {/* Area Upload File dari Galeri / Device */}
-                  {activityPhotos.length === 0 ? (
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      className="border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 rounded-2xl p-6 text-center cursor-pointer transition-all group"
-                    >
-                      <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-110 transition-transform shadow-xs">
-                        <Upload className="w-6 h-6" />
-                      </div>
-                      <p className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors">
-                        Pilih Foto Dokumentasi dari Perangkat / Galeri
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Format JPG, PNG, atau WEBP. Bisa pilih beberapa foto sekaligus.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          fileInputRef.current?.click();
-                        }}
-                        className="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Tambah Foto</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {/* Photos Preview Grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                        {activityPhotos.map((photo, pIdx) => (
-                          <div
-                            key={pIdx}
-                            className="relative aspect-video rounded-xl overflow-hidden border border-slate-200 group bg-slate-100 shadow-2xs"
-                          >
-                            <img
-                              src={photo}
-                              alt={`Dokumentasi Aksi ${pIdx + 1}`}
-                              className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveActivityPhoto(pIdx)}
-                                className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-md transition-colors"
-                                title="Hapus foto ini"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-white text-[9px] rounded font-medium">
-                              {photo.startsWith('blob:') ? `Baru #${pIdx + 1}` : `Tersimpan #${pIdx + 1}`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Baris Tambah Foto Tambahan */}
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/80">
-                        <span className="text-[11px] text-slate-500 font-medium">
-                          {activityPhotos.length} foto kegiatan dipilih dari galeri
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer shadow-xs"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Tambah Foto</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Catatan & Narasi Pelaksanaan Kegiatan</label>
-                  <textarea
-                    rows={3}
-                    required
-                    placeholder="Uraikan jalannya aksi di lapangan, respon warga penerima manfaat, dan ringkasan pelaksanaan..."
-                    value={lpjDesc}
-                    onChange={(e) => setLpjDesc(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
-                  ></textarea>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <FileCheck2 className="w-5 h-5 text-blue-600 shrink-0" />
+                    <span>Laporan Pertanggungjawaban (LPJ)</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pantau status verifikasi Admin, baca dokumen laporan formal, atau ajukan revisi jika terdapat catatan perbaikan.
+                  </p>
                 </div>
 
                 <button
-                  type="submit"
-                  disabled={!targetCampaignLpjEval?.canUpload || isSubmittingLpj}
-                  className={`w-full py-3 font-bold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 ${
-                    !targetCampaignLpjEval?.canUpload || isSubmittingLpj
-                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
-                  }`}
+                  type="button"
+                  disabled={!defaultCampaignForNewLpj}
+                  onClick={() => handleStartNewLpjForCampaign(defaultCampaignForNewLpj)}
+                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors self-start sm:self-auto cursor-pointer disabled:cursor-not-allowed"
                 >
-                  {!targetCampaignLpjEval?.canUpload ? (
-                    <>
-                      <Lock className="w-4 h-4" />
-                      <span>Unggah LPJ Terkunci ({targetCampaignLpjEval?.lockReason || 'Belum Memenuhi Syarat'})</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>
-                        {isSubmittingLpj
-                          ? (editingLpjId ? 'Menyimpan Perubahan...' : 'Mengunggah LPJ...')
-                          : editingLpjId
-                          ? 'Simpan Perubahan LPJ'
-                          : 'Terbitkan LPJ & Ajukan ke Audit Admin'}
-                      </span>
-                    </>
-                  )}
+                  <Plus className="w-4 h-4" />
+                  <span>+ Tambah LPJ</span>
                 </button>
-              </form>
-            </div>
+              </div>
+
+              {/* Pengingat Kampanye yang Wajib Unggah LPJ */}
+              {needUploadCampaigns.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+                  <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Kampanye Memerlukan LPJ ({needUploadCampaigns.length})</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {needUploadCampaigns.map((camp) => (
+                      <button
+                        key={camp.id}
+                        type="button"
+                        onClick={() => handleStartNewLpjForCampaign(camp.id)}
+                        className="px-3 py-1.5 bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-amber-600" />
+                        <span className="truncate max-w-[220px]">{camp.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
-              {/* SUB-TAB 2: RIWAYAT LPJ TERKIRIM */}
-              {lpjSubTab === 'history' && (
-                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900">
-                        Riwayat LPJ Terkirim ({submittedLpjEntries.length})
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Pantau status verifikasi Admin, perbarui dokumen LPJ yang belum disahkan, atau pratinjau tampilan publik.
-                      </p>
-                    </div>
+              {/* Tabel / Daftar LPJ */}
+              {submittedLpjEntries.length === 0 ? (
+                <div className="text-center py-12 text-slate-500 text-xs border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 space-y-3">
+                  <FileText className="w-10 h-10 mx-auto text-slate-300" />
+                  <div>
+                    <p className="font-bold text-slate-700 text-sm">Belum Ada Laporan LPJ</p>
+                    <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                      Klik tombol <strong>+ Tambah LPJ</strong> di pojok kanan atas setelah pencairan dana disetujui atau jadwal misi relawan selesai.
+                    </p>
                   </div>
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+                          <th className="py-3 px-4">Judul LPJ</th>
+                          <th className="py-3 px-4">Kampanye</th>
+                          <th className="py-3 px-4">Realisasi Dana</th>
+                          <th className="py-3 px-4">Tanggal Kegiatan</th>
+                          <th className="py-3 px-4">Status Verifikasi</th>
+                          <th className="py-3 px-4 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 bg-white">
+                        {submittedLpjEntries.map(({ campaign: c, lpj }) => {
+                          const isVerified = lpj.status === 'verified' || lpj.status === 'sah';
+                          const isRejectedLpj = lpj.status === 'rejected';
+                          const rejectionText = lpj.rejectionReason ?? lpj.rejection_reason;
 
-                  {submittedLpjEntries.length === 0 ? (
-                    <div className="text-center py-12 text-slate-400 text-xs border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 space-y-2">
-                      <FileText className="w-8 h-8 mx-auto text-slate-300" />
-                      <p className="font-semibold text-slate-600">Belum ada riwayat LPJ yang dikirim</p>
-                      <p className="text-[11px] text-slate-400">
-                        Buka sub-tab <strong>Perlu Unggah LPJ</strong> untuk membuat laporan pertanggungjawaban pertama Anda.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      {submittedLpjEntries.map(({ campaign: c, lpj }) => {
-                        const isVerified = lpj.status === 'verified' || lpj.status === 'sah';
-                        const isRejectedLpj = lpj.status === 'rejected';
-                        const rawPhotos = [
-                          lpj.photoUrl,
-                          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
-                        ];
-                        const photos = Array.from(
-                          new Set(rawPhotos.map((p) => resolveImageUrl(p)).filter((p): p is string => Boolean(p)))
-                        ).filter((p) => !failedImgMap[`lpj-${lpj.id}-${p}`]);
-
-                        return (
-                          <div
-                            key={`${c.id}-${lpj.id}`}
-                            className="border border-slate-200 rounded-2xl p-4 bg-slate-50/60 hover:bg-white transition-all shadow-2xs space-y-3 flex flex-col justify-between"
-                          >
-                            <div className="space-y-3">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div>
-                                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                    <span className="text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full border border-blue-200">
-                                      {lpj.digitalRegNumber || 'LPJ-DIGITAL'}
-                                    </span>
+                          return (
+                            <React.Fragment key={`${c.id}-${lpj.id}`}>
+                              <tr className={`transition-colors ${isRejectedLpj ? 'bg-rose-50/40' : 'hover:bg-slate-50/80'}`}>
+                                <td className="py-3.5 px-4 align-top">
+                                  <div className="font-bold text-slate-900">{lpj.title}</div>
+                                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                     {lpj.isFinal || lpj.reportType === 'final' ? (
-                                      <span className="text-[10px] font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full border border-purple-200 flex items-center gap-1 shadow-2xs">
-                                        <CheckCircle2 className="w-3 h-3 text-purple-600" />
-                                        LPJ Akhir (Final)
+                                      <span className="text-[10px] font-bold text-purple-800 bg-purple-100 px-2 py-0.5 rounded-full border border-purple-200">
+                                        LPJ Akhir
                                       </span>
                                     ) : (
-                                      <span className="text-[10px] font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200 flex items-center gap-1">
-                                        <Layers className="w-3 h-3 text-sky-600" />
+                                      <span className="text-[10px] font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">
                                         LPJ Progress
                                       </span>
                                     )}
-                                    {isVerified ? (
-                                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1 shadow-2xs">
-                                        <Lock className="w-3 h-3 text-emerald-600" />
-                                        Terverifikasi
-                                      </span>
-                                    ) : isRejectedLpj ? (
-                                      <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-1">
-                                        <XCircle className="w-3 h-3 text-rose-600" />
-                                        Ditolak
-                                      </span>
-                                    ) : (
-                                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1">
-                                        <AlertCircle className="w-3 h-3 text-amber-600" />
-                                        Menunggu Verifikasi
-                                      </span>
+                                  </div>
+                                </td>
+
+                                <td className="py-3.5 px-4 align-top max-w-[200px]">
+                                  <div className="font-semibold text-slate-800 line-clamp-2" title={c.title}>
+                                    {c.title}
+                                  </div>
+                                  <span className="text-[10px] text-slate-400">
+                                    {c.mode === 'relawan' ? 'Relawan' : c.mode === 'dana' ? 'Dana' : 'Dana & Relawan'}
+                                  </span>
+                                </td>
+
+                                <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                                  {c.mode === 'relawan' ? (
+                                    <span className="text-slate-400 italic">Aksi Relawan</span>
+                                  ) : (
+                                    <span className="font-bold font-mono text-blue-700">
+                                      {formatRupiah(lpj.realizedAmount)}
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td className="py-3.5 px-4 align-top whitespace-nowrap text-slate-600">
+                                  {lpj.date}
+                                </td>
+
+                                <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                                  {isVerified ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      <Lock className="w-3 h-3 text-emerald-600" />
+                                      <span>Terverifikasi Sah</span>
+                                    </span>
+                                  ) : isRejectedLpj ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                      <XCircle className="w-3 h-3 text-rose-600" />
+                                      <span>Ditolak Admin</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                      <Clock className="w-3 h-3 text-amber-600" />
+                                      <span>Menunggu Verifikasi</span>
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                                  <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => openLpjFormalDetail(c, lpj)}
+                                      className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5 text-blue-600" />
+                                      <span>Detail</span>
+                                    </button>
+
+                                    {!isVerified && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleStartEditLpj(c.id, lpj)}
+                                          className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer border ${
+                                            isRejectedLpj
+                                              ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600'
+                                              : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200'
+                                          }`}
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                          <span>{isRejectedLpj ? 'Perbaiki LPJ' : 'Edit'}</span>
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteLpjReport(c.id, lpj.id, lpj.status)}
+                                          className="p-1.5 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-rose-600 rounded-xl transition-colors cursor-pointer"
+                                          title="Hapus LPJ"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </>
                                     )}
                                   </div>
-                                  <h4 className="text-xs sm:text-sm font-bold text-slate-900">{lpj.title}</h4>
-                                </div>
+                                </td>
+                              </tr>
 
-                                <span className="text-[11px] text-slate-500 shrink-0">{lpj.date}</span>
-                              </div>
-
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2.5 rounded-xl border border-slate-100 text-[11px]">
-                                {c.mode !== 'relawan' && (
-                                  <div>
-                                    <span className="text-slate-400 block text-[10px]">Realisasi Dana:</span>
-                                    <strong className="text-blue-700 font-bold">{formatRupiah(lpj.realizedAmount)}</strong>
-                                  </div>
-                                )}
-                                <div>
-                                  <span className="text-slate-400 block text-[10px]">Penerima:</span>
-                                  <strong className="text-slate-800">{lpj.beneficiariesCount || 0} Jiwa</strong>
-                                </div>
-                                {c.mode !== 'dana' && (
-                                  <div>
-                                    <span className="text-slate-400 block text-[10px]">Relawan:</span>
-                                    <strong className="text-slate-800">{lpj.volunteersInvolved || c.filledVolunteers || 0} Orang</strong>
-                                  </div>
-                                )}
-                                <div className={c.mode === 'relawan' ? 'col-span-2' : c.mode === 'dana' ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-1'}>
-                                  <span className="text-slate-400 block text-[10px]">Lokasi Aksi:</span>
-                                  <strong className="text-slate-800 truncate block">{lpj.fieldLocation || c.locationCity}</strong>
-                                </div>
-                              </div>
-
-                              <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                                {lpj.description}
-                              </p>
-
-                              {lpj.budgetItems && lpj.budgetItems.length > 0 && (
-                                <div className="bg-white p-2 rounded-xl border border-slate-100 text-[11px] space-y-1">
-                                  <span className="font-semibold text-slate-700 block text-[10px]">Rincian Pos Belanja:</span>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {lpj.budgetItems.map((b, bIdx) => (
-                                      <span key={bIdx} className="bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 text-slate-700">
-                                        {b.name} ({formatRupiah(b.amount)})
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
+                              {isRejectedLpj && (
+                                <tr className="bg-rose-50/70">
+                                  <td colSpan={6} className="px-4 py-3">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-rose-900">
+                                      <div className="flex items-start gap-2">
+                                        <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                        <div>
+                                          <strong className="text-rose-800">Alasan Penolakan dari Admin: </strong>
+                                          <span>
+                                            {rejectionText || 'Mohon lengkapi dokumentasi dan rincian laporan sebelum mengajukan ulang.'}
+                                          </span>
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleStartEditLpj(c.id, lpj)}
+                                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-auto"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        <span>Perbaiki LPJ</span>
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
                               )}
-
-                              <div className="space-y-1.5">
-                                <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
-                                  <Camera className="w-3 h-3 text-sky-500" />
-                                  Foto Dokumentasi &amp; Kuitansi ({photos.length}):
-                                </span>
-                                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                                  {photos.map((ph, idx) => (
-                                    <img
-                                      key={idx}
-                                      src={ph}
-                                      alt="Dokumentasi LPJ"
-                                      referrerPolicy="no-referrer"
-                                      onError={() =>
-                                        setFailedImgMap((prev) => ({ ...prev, [`lpj-${lpj.id}-${ph}`]: true }))
-                                      }
-                                      className="w-16 h-12 object-cover rounded-lg border border-slate-200 shrink-0"
-                                    />
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="pt-2.5 border-t border-slate-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                              <span className="text-[11px] text-slate-500 truncate max-w-[200px]" title={c.title}>
-                                Kampanye: <strong className="text-slate-700">{c.title}</strong>
-                              </span>
-
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {isVerified ? (
-                                  <span className="px-2.5 py-1 bg-slate-100 text-slate-500 rounded-xl text-[11px] font-semibold flex items-center gap-1 border border-slate-200">
-                                    <Lock className="w-3 h-3" />
-                                    <span>Terkunci Sah</span>
-                                  </span>
-                                ) : (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartEditLpj(c.id, lpj)}
-                                      className="px-2.5 py-1.5 bg-white hover:bg-blue-50 border border-slate-300 hover:border-blue-300 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                                      title="Edit data LPJ"
-                                    >
-                                      <Pencil className="w-3 h-3 text-blue-600" />
-                                      <span>Edit LPJ</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteLpjReport(c.id, lpj.id, lpj.status)}
-                                      className="px-2.5 py-1.5 bg-white hover:bg-red-50 border border-slate-300 hover:border-red-300 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                                      title="Hapus LPJ ini"
-                                    >
-                                      <Trash2 className="w-3 h-3 text-red-600" />
-                                      <span>Hapus</span>
-                                    </button>
-                                  </>
-                                )}
-
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenLpjModal(c)}
-                                  className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  <span>{isVerified ? 'Tampilan Publik' : 'Pratinjau'}</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -3272,6 +2772,456 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
         variant={confirmDialog?.variant || 'primary'}
         isLoading={isConfirmLoading}
       />
+
+      {/* Modal Detail Pencairan Dana (Inisiator) */}
+      <DisbursementDetailModal
+        isOpen={!!selectedDisbursementDetail}
+        disbursement={selectedDisbursementDetail?.disbursement || null}
+        campaignContext={
+          selectedDisbursementDetail
+            ? {
+                title: selectedDisbursementDetail.campaign.title,
+                collectedFunds: selectedDisbursementDetail.campaign.collectedFunds,
+                targetFunds: selectedDisbursementDetail.campaign.targetFunds,
+              }
+            : undefined
+        }
+        onClose={() => setSelectedDisbursementDetail(null)}
+      />
+
+      {/* Modal Laporan Formal LPJ (Read-Only) */}
+      <LpjReportDetailModal
+        isOpen={!!selectedLpjDetail}
+        report={selectedLpjDetail}
+        onClose={() => setSelectedLpjDetail(null)}
+      />
+
+      {/* Modal Form Tambah / Edit LPJ (dengan pemisahan Upload Foto Kegiatan & Bukti Kuitansi) */}
+      {isLpjFormOpen && (
+        <div
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isSubmittingLpj) handleCancelEditLpj();
+          }}
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            id="lpj-form-container"
+            className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+          >
+            <div className="px-6 py-4 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center">
+                  <FileCheck2 className="w-5 h-5 text-sky-200" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-white">
+                    {editingLpjId ? 'Edit Laporan Pertanggungjawaban (LPJ)' : 'Tambah Laporan Pertanggungjawaban (LPJ)'}
+                  </h3>
+                  <p className="text-[11px] text-blue-200">
+                    {editingLpjId
+                      ? 'Perbarui laporan dan ajukan ulang ke antrean verifikasi Admin'
+                      : 'Isi rincian kegiatan, foto dokumentasi, dan bukti kuitansi'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmittingLpj}
+                onClick={handleCancelEditLpj}
+                className="w-8 h-8 rounded-full text-blue-200 hover:text-white hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUploadSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
+              {editingLpjId && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 flex items-start gap-2">
+                  <Pencil className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="leading-relaxed">
+                    <strong>Mode Edit LPJ Aktif:</strong> Foto dokumentasi dan bukti kuitansi lama tetap dipertahankan otomatis apabila Anda tidak menghapus atau menggantinya.
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-slate-700 block">Pilih Target Kampanye</label>
+                  {targetCampaignForLpj && (
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                        isSelectedVolunteerOnly
+                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                          : isSelectedFundOnly
+                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      }`}
+                    >
+                      {isSelectedVolunteerOnly
+                        ? 'Hanya Butuh Relawan'
+                        : isSelectedFundOnly
+                        ? 'Hanya Butuh Dana'
+                        : 'Dana & Relawan'}
+                    </span>
+                  )}
+                </div>
+
+                {publishableCampaigns.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
+                    Belum ada kampanye yang disetujui Admin untuk dilaporkan LPJ-nya.
+                  </div>
+                ) : (
+                  <select
+                    value={selectedCampaignId}
+                    disabled={Boolean(editingLpjId)}
+                    onChange={(e) => setSelectedCampaignId(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:ring-2 focus:ring-blue-500 disabled:opacity-70"
+                  >
+                    {publishableCampaigns.map((c) => {
+                      const evalItem = evaluateCampaignLpjStatus(c);
+                      const statusTag =
+                        evalItem.state === 'required'
+                          ? 'Wajib LPJ'
+                          : evalItem.state === 'locked'
+                          ? 'Terkunci'
+                          : 'Siap LPJ';
+                      return (
+                        <option key={c.id} value={c.id}>
+                          [{statusTag}] {c.title} ({c.mode === 'relawan' ? 'Relawan' : c.mode === 'dana' ? 'Dana' : 'Dana & Relawan'})
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
+
+                {targetCampaignLpjEval?.state === 'locked' && (
+                  <div className="mt-2 p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-700 flex items-start gap-2">
+                    <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-bold text-slate-800">Unggah LPJ Belum Dibuka untuk Kampanye Ini</div>
+                      <div className="text-[11px] text-slate-600 mt-0.5">{targetCampaignLpjEval.lockReason}</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                <label
+                  className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                    !isFinalReport
+                      ? 'bg-blue-50/90 border-blue-500 ring-2 ring-blue-500/20 text-slate-900'
+                      : 'bg-white border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="initiator_report_type"
+                    checked={!isFinalReport}
+                    onChange={() => setIsFinalReport(false)}
+                    className="mt-0.5 h-4 w-4 text-blue-600"
+                  />
+                  <div>
+                    <div className="font-bold text-xs text-slate-900">Laporan Berkala / Tahapan</div>
+                    <div className="text-[11px] text-slate-500">Kampanye masih berjalan untuk tahapan berikutnya.</div>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                    isFinalReport
+                      ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 text-slate-900'
+                      : 'bg-white border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="initiator_report_type"
+                    checked={isFinalReport}
+                    onChange={() => setIsFinalReport(true)}
+                    className="mt-0.5 h-4 w-4 text-purple-600"
+                  />
+                  <div>
+                    <div className="font-bold text-xs text-purple-950">Laporan Akhir (Final)</div>
+                    <div className="text-[11px] text-slate-500">Menutup kampanye setelah disahkan Admin.</div>
+                  </div>
+                </label>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  {isSelectedVolunteerOnly ? 'Judul Kegiatan Relawan' : 'Judul Kegiatan / Realisasi Lapangan'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder={
+                    isSelectedVolunteerOnly
+                      ? 'Contoh: Aksi Bersih Lingkungan Bersama Relawan'
+                      : 'Contoh: Distribusi Paket Logistik Tahap 1'
+                  }
+                  value={lpjTitle}
+                  onChange={(e) => setLpjTitle(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className={`grid grid-cols-1 ${isSelectedFundOnly ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Lokasi Titik Aksi</label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Posko Balai Desa"
+                    value={fieldLocation}
+                    onChange={(e) => setFieldLocation(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Penerima Manfaat</label>
+                  <input
+                    type="number"
+                    placeholder="Contoh: 150"
+                    value={beneficiariesCount}
+                    onChange={(e) => setBeneficiariesCount(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                {!isSelectedFundOnly && (
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Relawan Terlibat</label>
+                    <input
+                      type="number"
+                      placeholder="Contoh: 12"
+                      value={volunteersInvolved}
+                      onChange={(e) => setVolunteersInvolved(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {!isSelectedVolunteerOnly && (
+                <div className="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                      <ReceiptText className="w-4 h-4 text-blue-600" />
+                      Rincian Pos Belanja
+                    </span>
+                    <span className="text-[11px] font-bold text-blue-700">
+                      Total: {formatRupiah(calculatedBudgetTotal)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+                    {budgetItems.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                        <span className="text-slate-800 font-medium truncate max-w-[65%]">{item.name}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">{formatRupiah(item.amount)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveBudgetItem(idx)}
+                            className="p-1 text-slate-400 hover:text-red-600 rounded-md"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Nama pos barang/jasa"
+                      value={newItemName}
+                      onChange={(e) => setNewItemName(e.target.value)}
+                      className="sm:col-span-2 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
+                    />
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        placeholder="Nominal (Rp)"
+                        value={newItemAmount}
+                        onChange={(e) => setNewItemAmount(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddBudgetItem}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Kotak Input 1: Upload Foto Dokumentasi Kegiatan (Selalu Tampil) */}
+              <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                    <Camera className="w-4 h-4 text-sky-600" />
+                    Upload Foto Dokumentasi Kegiatan ({activityPhotos.length})
+                  </span>
+                  <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md font-semibold">
+                    Wajib • Foto Lapangan
+                  </span>
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+
+                {activityPhotos.length === 0 ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 rounded-2xl p-5 text-center cursor-pointer transition-all"
+                  >
+                    <Upload className="w-7 h-7 text-blue-600 mx-auto mb-1.5" />
+                    <p className="text-xs font-bold text-slate-800">Pilih Foto Dokumentasi Kegiatan</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Format JPG, PNG, atau WEBP.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {activityPhotos.map((photo, pIdx) => (
+                        <div key={pIdx} className="relative aspect-video rounded-xl overflow-hidden border border-slate-200 group bg-slate-100">
+                          <img src={photo} alt={`Foto Kegiatan ${pIdx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveActivityPhoto(pIdx)}
+                            className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-lg opacity-90 hover:opacity-100 cursor-pointer"
+                            title="Hapus foto"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah Foto Kegiatan</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Kotak Input 2: Upload Bukti Kuitansi / Nota Pembelanjaan (Hanya Dana / Dana & Relawan) */}
+              {!isSelectedVolunteerOnly && (
+                <div className="space-y-3 bg-emerald-50/40 p-4 rounded-2xl border border-emerald-200">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                      <Receipt className="w-4 h-4 text-emerald-600" />
+                      Upload Bukti Kuitansi / Nota Pembelanjaan ({receiptPhotos.length})
+                    </span>
+                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-semibold">
+                      Khusus Kampanye Dana
+                    </span>
+                  </div>
+
+                  <input
+                    ref={receiptInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleReceiptFileChange}
+                    className="hidden"
+                  />
+
+                  {receiptPhotos.length === 0 ? (
+                    <div
+                      onClick={() => receiptInputRef.current?.click()}
+                      className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 hover:bg-emerald-50/70 rounded-2xl p-5 text-center cursor-pointer transition-all"
+                    >
+                      <Receipt className="w-7 h-7 text-emerald-600 mx-auto mb-1.5" />
+                      <p className="text-xs font-bold text-slate-800">Pilih Foto Bukti Kuitansi / Nota</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Unggah struk belanja, invoice, atau nota resmi toko.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {receiptPhotos.map((photo, rIdx) => (
+                          <div key={rIdx} className="relative aspect-video rounded-xl overflow-hidden border border-emerald-200 group bg-white">
+                            <img src={photo} alt={`Bukti Kuitansi ${rIdx + 1}`} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveReceiptPhoto(rIdx)}
+                              className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-lg opacity-90 hover:opacity-100 cursor-pointer"
+                              title="Hapus kuitansi"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => receiptInputRef.current?.click()}
+                        className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambah Bukti Kuitansi</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Catatan &amp; Narasi Pelaksanaan Kegiatan</label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Uraikan jalannya aksi di lapangan, respon penerima manfaat, dan ringkasan pelaksanaan..."
+                  value={lpjDesc}
+                  onChange={(e) => setLpjDesc(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
+                ></textarea>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isSubmittingLpj}
+                  onClick={handleCancelEditLpj}
+                  className="px-4 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={!targetCampaignLpjEval?.canUpload || isSubmittingLpj}
+                  className={`px-5 py-2.5 font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 ${
+                    !targetCampaignLpjEval?.canUpload || isSubmittingLpj
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {isSubmittingLpj
+                      ? (editingLpjId ? 'Menyimpan Perubahan...' : 'Mengunggah LPJ...')
+                      : editingLpjId
+                      ? 'Simpan & Ajukan Ulang LPJ'
+                      : 'Terbitkan LPJ & Ajukan ke Admin'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

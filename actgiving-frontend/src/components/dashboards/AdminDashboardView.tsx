@@ -4,21 +4,25 @@ import {
   Eye, Check, ExternalLink, Building2, MapPin, ArrowLeft, 
   Search, Users, DollarSign, Activity, Lock, Database, RefreshCw, Sparkles, Layers,
   Ban, Calendar, Clock, X, Info, UserCheck, Phone, Mail, Award, CheckCircle,
-  Flag, Download
+  Flag, Download, Trash2, PauseCircle, PlayCircle
 } from 'lucide-react';
-import { Campaign, UserProfile, LpjItem, DisbursementRecord, CampaignReportRecord, CampaignDeadlineExtensionRecord } from '../../types';
+import { Campaign, UserProfile, LpjItem, DisbursementRecord, CampaignReportRecord, CampaignDeadlineExtensionRecord, AdminPendingSummary, CampaignMode } from '../../types';
 import api, { BACKEND_ROOT_URL } from '../../lib/axios';
-import { mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
+import { mapBackendCampaignToFrontend, mapBackendModeToFrontend, resolveImageUrl } from '../../services/campaignService';
 import { formatRupiah } from '../../utils/format';
+import { ConfirmModal, ConfirmModalVariant } from '../ConfirmModal';
+import { DisbursementDetailModal } from '../DisbursementDetailModal';
+import { LpjReportDetailModal, FormalLpjDetailData } from '../LpjReportDetailModal';
 
 export interface AdminUserRecord {
   id: number;
   name: string;
   email: string;
+  phone?: string;
   phone_whatsapp?: string;
-  city_domicile?: string;
-  identity_doc_url?: string;
   is_verified: boolean;
+  is_suspended?: boolean;
+  suspension_reason?: string | null;
   role: string;
   created_at: string;
 }
@@ -53,6 +57,13 @@ interface AdminLpjRecord {
   proof_image_url?: string;
   receipt_image_url?: string;
   activity_photos?: string[];
+  documentation_photos?: string[];
+  receipt_photos?: string[];
+  rejection_reason?: string | null;
+  budget_items?: { name: string; amount: number }[];
+  beneficiaries_count?: number;
+  volunteers_involved?: number;
+  field_location?: string;
   report_date?: string;
   created_at?: string;
   is_final?: boolean;
@@ -61,6 +72,8 @@ interface AdminLpjRecord {
     id: number | string;
     title: string;
     status?: string;
+    campaign_mode?: string;
+    location?: string;
     user?: {
       name: string;
       email: string;
@@ -76,6 +89,8 @@ interface AdminDashboardViewProps {
   onRejectCampaign: (campaignId: string) => void;
   onOpenLpjModal: (campaign: Campaign) => void;
   onRefreshCampaigns?: () => void;
+  adminSummary?: AdminPendingSummary;
+  onRefreshAdminSummary?: () => void;
   activeTab?: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
   onTabChange?: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
 }
@@ -88,6 +103,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onRejectCampaign,
   onOpenLpjModal,
   onRefreshCampaigns,
+  adminSummary,
+  onRefreshAdminSummary,
   activeTab: propActiveTab,
   onTabChange
 }) => {
@@ -117,13 +134,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [isLoadingLpj, setIsLoadingLpj] = useState<boolean>(false);
   const [failedImgMap, setFailedImgMap] = useState<Record<string, boolean>>({});
   
-  // States untuk Modul AUTH-04: Verifikasi Akun Inisiator
+  // States untuk Pengelola Pengguna
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState<boolean>(false);
   const [userSearch, setUserSearch] = useState<string>('');
-  const [userFilter, setUserFilter] = useState<'all' | 'unverified' | 'verified'>('all');
-  const [verifyingUserId, setVerifyingUserId] = useState<number | null>(null);
-  const [docPreviewUser, setDocPreviewUser] = useState<AdminUserRecord | null>(null);
+  const [userFilter, setUserFilter] = useState<'all' | 'active' | 'suspended'>('all');
+  const [suspendingUserId, setSuspendingUserId] = useState<number | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<number | null>(null);
+  const [suspendUserTarget, setSuspendUserTarget] = useState<AdminUserRecord | null>(null);
+  const [userSuspendReason, setUserSuspendReason] = useState<string>('');
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    description: React.ReactNode;
+    confirmText: string;
+    variant: ConfirmModalVariant;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [isConfirmLoading, setIsConfirmLoading] = useState<boolean>(false);
+
+  // States untuk Detail & Penolakan LPJ
+  const [selectedLpjDetail, setSelectedLpjDetail] = useState<FormalLpjDetailData | null>(null);
+  const [rejectLpjTargetId, setRejectLpjTargetId] = useState<string | null>(null);
+  const [lpjRejectReason, setLpjRejectReason] = useState<string>('');
+  const [lpjRejectError, setLpjRejectError] = useState<string | null>(null);
+  const [isProcessingLpj, setIsProcessingLpj] = useState<boolean>(false);
 
   // States untuk Modul DIS-02: Pencairan Dana (Disbursement)
   const [adminDisbursements, setAdminDisbursements] = useState<DisbursementRecord[]>([]);
@@ -132,6 +166,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [disbursementSearch, setDisbursementSearch] = useState<string>('');
   const [disbursementFilter, setDisbursementFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [processingDisbursementId, setProcessingDisbursementId] = useState<number | string | null>(null);
+  const [selectedDisbursementDetail, setSelectedDisbursementDetail] = useState<DisbursementRecord | null>(null);
 
   // States untuk Modul REP-02: Aduan / Laporan Kampanye Publik
   const [adminReports, setAdminReports] = useState<CampaignReportRecord[]>([]);
@@ -195,83 +230,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     try {
       const res = await api.get('/admin/users');
       const items = res.data?.data?.data || res.data?.data;
-      if (Array.isArray(items) && items.length > 0) {
+      if (Array.isArray(items)) {
         setAdminUsers(items);
-      } else {
-        // Jika dari backend belum ada data pengguna lain selain admin, tampilkan mock inisiator
-        setAdminUsers([
-          {
-            id: 2,
-            name: 'Budi Santoso (Yayasan Harapan Bangsa)',
-            email: 'budi.santoso@harapan.org',
-            phone_whatsapp: '081234567890',
-            city_domicile: 'Bandung',
-            identity_doc_url: undefined,
-            is_verified: false,
-            role: 'user',
-            created_at: new Date(Date.now() - 2 * 86400000).toISOString()
-          },
-          {
-            id: 3,
-            name: 'Siti Nurhaliza (Komunitas Peduli Anak Pesisir)',
-            email: 'siti.nurhaliza@pedulipesisir.org',
-            phone_whatsapp: '082198765432',
-            city_domicile: 'Surabaya',
-            identity_doc_url: undefined,
-            is_verified: false,
-            role: 'user',
-            created_at: new Date(Date.now() - 1 * 86400000).toISOString()
-          },
-          {
-            id: 4,
-            name: 'Dr. Hendra Wijaya (Aksi Relawan Medis)',
-            email: 'hendra.wijaya@relawanmedis.id',
-            phone_whatsapp: '085712345678',
-            city_domicile: 'Yogyakarta',
-            identity_doc_url: undefined,
-            is_verified: true,
-            role: 'user',
-            created_at: new Date(Date.now() - 7 * 86400000).toISOString()
-          }
-        ]);
       }
     } catch (err) {
       console.warn('Gagal memuat daftar pengguna admin dari REST API:', err);
-      setAdminUsers([
-        {
-          id: 2,
-          name: 'Budi Santoso (Yayasan Harapan Bangsa)',
-          email: 'budi.santoso@harapan.org',
-          phone_whatsapp: '081234567890',
-          city_domicile: 'Bandung',
-          identity_doc_url: undefined,
-          is_verified: false,
-          role: 'user',
-          created_at: new Date(Date.now() - 2 * 86400000).toISOString()
-        },
-        {
-          id: 3,
-          name: 'Siti Nurhaliza (Komunitas Peduli Anak Pesisir)',
-          email: 'siti.nurhaliza@pedulipesisir.org',
-          phone_whatsapp: '082198765432',
-          city_domicile: 'Surabaya',
-          identity_doc_url: undefined,
-          is_verified: false,
-          role: 'user',
-          created_at: new Date(Date.now() - 1 * 86400000).toISOString()
-        },
-        {
-          id: 4,
-          name: 'Dr. Hendra Wijaya (Aksi Relawan Medis)',
-          email: 'hendra.wijaya@relawanmedis.id',
-          phone_whatsapp: '085712345678',
-          city_domicile: 'Yogyakarta',
-          identity_doc_url: undefined,
-          is_verified: true,
-          role: 'user',
-          created_at: new Date(Date.now() - 7 * 86400000).toISOString()
-        }
-      ]);
     } finally {
       setIsLoadingUsers(false);
     }
@@ -322,6 +285,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       await fetchAdminDisbursements();
       await fetchAdminCampaigns();
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
+      if (selectedDisbursementDetail && String(selectedDisbursementDetail.id) === String(disbursementId)) {
+        setSelectedDisbursementDetail((prev) =>
+          prev
+            ? {
+                ...prev,
+                status,
+                admin_notes:
+                  status === 'approved'
+                    ? 'Pengajuan pencairan dana disetujui oleh Administrator.'
+                    : 'Pengajuan pencairan dana ditolak oleh Administrator.',
+              }
+            : null
+        );
+      }
     } catch (err: any) {
       console.warn('Gagal update status pencairan di backend:', err);
       if (err?.response?.status && err.response.status !== 404) {
@@ -487,6 +465,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       );
       await Promise.all([fetchAdminDeadlineExtensions(), fetchAdminCampaigns()]);
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
     } catch (err: any) {
       showToast(`Error: ${err?.response?.data?.message || 'Gagal memproses permohonan perpanjangan tenggat.'}`);
     } finally {
@@ -612,74 +591,193 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const displayTotalFunds = totalFundsFromDonations > 0 ? totalFundsFromDonations : totalFundsCollected;
   const totalVolunteers = campaigns.reduce((acc, c) => acc + (c.filledVolunteers || 0), 0);
 
-  const displayLpjList = adminLpjReports.length > 0
-    ? adminLpjReports.map((r) => ({
-        id: String(r.id),
-        title: r.title || 'Laporan Realisasi Penyaluran',
-        description: r.description || 'Tanpa catatan pengeluaran.',
-        realizedAmount: Number(r.amount_spent || r.realized_amount || 0),
-        date: r.report_date
-          ? new Date(r.report_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-          : r.created_at
-          ? new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-          : 'Baru Diajukan',
-        campaignTitle: r.campaign?.title || 'Program Kampanye',
-        receiptUrl: r.proof_image_url || r.receipt_image_url || (Array.isArray(r.activity_photos) ? r.activity_photos[0] : undefined),
-        status: r.status || 'pending_audit',
-        isFinal: Boolean(r.is_final || r.report_type === 'final'),
-        reportType: (r.report_type as 'progress' | 'final') || (r.is_final ? 'final' : 'progress'),
-        campaignStatus: r.campaign?.status,
-        campaignId: r.campaign_id,
-      }))
-    : (campaigns || []).flatMap((c) =>
-        (Array.isArray(c?.lpjReports) ? c.lpjReports : []).map((lpj) => ({
-          id: String(lpj.id),
-          title: lpj.title || 'Laporan Realisasi Penyaluran',
-          description: lpj.description || 'Tanpa catatan pengeluaran.',
-          realizedAmount: Number(lpj.realizedAmount || 0),
-          date: lpj.date || '-',
-          campaignTitle: c?.title || 'Program Kampanye',
-          receiptUrl: lpj.receiptUrl || lpj.photoUrl,
-          status: lpj.status || 'pending',
-          isFinal: Boolean(lpj.isFinal || lpj.reportType === 'final'),
-          reportType: lpj.reportType || (lpj.isFinal ? 'final' : 'progress'),
-          campaignStatus: c?.status,
-          campaignId: c?.id,
-        }))
-      );
+  const normalizeUrlArray = (raw: any): string[] => {
+    let arr: string[] = [];
+    if (Array.isArray(raw)) {
+      arr = raw;
+    } else if (typeof raw === 'string' && raw.trim() !== '') {
+      try {
+        const parsed = JSON.parse(raw);
+        arr = Array.isArray(parsed) ? parsed : [raw];
+      } catch {
+        arr = [raw];
+      }
+    }
+    return Array.from(
+      new Set(arr.map((u) => resolveImageUrl(u)).filter((u): u is string => Boolean(u)))
+    );
+  };
+
+  const displayLpjList: (FormalLpjDetailData & { campaignStatus?: string; campaignId?: number | string })[] =
+    adminLpjReports.length > 0
+      ? adminLpjReports.map((r) => {
+          const docPhotos = normalizeUrlArray(r.documentation_photos ?? r.activity_photos);
+          const recPhotos = normalizeUrlArray(r.receipt_photos);
+          const legacyProof = resolveImageUrl(r.receipt_image_url || r.proof_image_url);
+          const campaignMode: CampaignMode | undefined = r.campaign?.campaign_mode
+            ? mapBackendModeToFrontend(r.campaign.campaign_mode)
+            : undefined;
+          const finalRecPhotos =
+            recPhotos.length > 0
+              ? recPhotos
+              : legacyProof && campaignMode !== 'relawan' && !docPhotos.includes(legacyProof)
+                ? [legacyProof]
+                : [];
+          return {
+            id: String(r.id),
+            title: r.title || 'Laporan Realisasi Penyaluran',
+            description: r.description || 'Tanpa catatan pengeluaran.',
+            realizedAmount: Number(r.amount_spent || r.realized_amount || 0),
+            date: r.report_date
+              ? new Date(r.report_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+              : r.created_at
+              ? new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+              : 'Baru Diajukan',
+            campaignTitle: r.campaign?.title || 'Program Kampanye',
+            campaignMode,
+            fieldLocation: r.field_location || r.campaign?.location || undefined,
+            beneficiariesCount: r.beneficiaries_count ?? 0,
+            volunteersInvolved: r.volunteers_involved ?? 0,
+            budgetItems: Array.isArray(r.budget_items) ? r.budget_items : [],
+            documentationPhotos: docPhotos,
+            receiptPhotos: finalRecPhotos,
+            rejectionReason: r.rejection_reason ?? null,
+            initiatorName: r.campaign?.user?.name,
+            status: r.status || 'pending_audit',
+            isFinal: Boolean(r.is_final || r.report_type === 'final'),
+            reportType: (r.report_type as 'progress' | 'final') || (r.is_final ? 'final' : 'progress'),
+            campaignStatus: r.campaign?.status,
+            campaignId: r.campaign_id,
+          };
+        })
+      : (campaigns || []).flatMap((c) =>
+          (Array.isArray(c?.lpjReports) ? c.lpjReports : []).map((lpj) => {
+            const docPhotos = normalizeUrlArray(lpj.documentationPhotos ?? lpj.documentation_photos ?? lpj.activityPhotos ?? lpj.activity_photos);
+            const recPhotos = normalizeUrlArray(lpj.receiptPhotos ?? lpj.receipt_photos);
+            return {
+              id: String(lpj.id),
+              title: lpj.title || 'Laporan Realisasi Penyaluran',
+              description: lpj.description || 'Tanpa catatan pengeluaran.',
+              realizedAmount: Number(lpj.realizedAmount || 0),
+              date: lpj.date || '-',
+              campaignTitle: c?.title || 'Program Kampanye',
+              campaignMode: c?.mode,
+              fieldLocation: lpj.fieldLocation || c?.locationCity,
+              beneficiariesCount: lpj.beneficiariesCount ?? 0,
+              volunteersInvolved: lpj.volunteersInvolved ?? 0,
+              budgetItems: lpj.budgetItems || [],
+              documentationPhotos: docPhotos,
+              receiptPhotos: recPhotos,
+              rejectionReason: lpj.rejectionReason ?? lpj.rejection_reason ?? null,
+              initiatorName: c?.initiatorName,
+              digitalRegNumber: lpj.digitalRegNumber,
+              status: lpj.status || 'pending',
+              isFinal: Boolean(lpj.isFinal || lpj.reportType === 'final'),
+              reportType: lpj.reportType || (lpj.isFinal ? 'final' : 'progress'),
+              campaignStatus: c?.status,
+              campaignId: c?.id,
+            };
+          })
+        );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleVerifyUser = async (userId: number, verify: boolean = true) => {
-    setVerifyingUserId(userId);
-    // Optimistic UI Update: seketika perbarui status pengguna di state tabel lokal
+  const handleOpenSuspendUserModal = (user: AdminUserRecord) => {
+    if (String(user.id) === String(currentUser.id)) {
+      showToast('Anda tidak dapat menghentikan akun Anda sendiri.');
+      return;
+    }
+
+    if (user.is_suspended) {
+      setConfirmDialog({
+        title: 'Aktifkan Kembali Pengguna?',
+        description: (
+          <span>
+            Apakah Anda yakin ingin mengaktifkan kembali akun <strong>{user.name}</strong> ({user.email}) agar dapat login dan menggunakan platform kembali?
+          </span>
+        ),
+        confirmText: 'Ya, Aktifkan Kembali',
+        variant: 'primary',
+        onConfirm: async () => {
+          await executeToggleSuspendUser(user.id, '');
+        },
+      });
+      return;
+    }
+
+    setSuspendUserTarget(user);
+    setUserSuspendReason('');
+  };
+
+  const executeToggleSuspendUser = async (userId: number, reason: string) => {
+    setSuspendingUserId(userId);
     const previousUsers = [...adminUsers];
+    const targetUser = adminUsers.find((u) => u.id === userId);
+    const nextSuspended = !(targetUser?.is_suspended ?? false);
+
     setAdminUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, is_verified: verify } : u))
+      prev.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              is_suspended: nextSuspended,
+              suspension_reason: nextSuspended ? (reason.trim() || null) : null,
+            }
+          : u
+      )
     );
 
     try {
-      const res = await api.patch(`/admin/users/${userId}/verify`, { is_verified: verify });
-      const targetUser = adminUsers.find((u) => u.id === userId);
-      const name = targetUser?.name || `Pengguna ID #${userId}`;
-      const msg = res.data?.message || (verify
-        ? `Pengguna "${name}" berhasil diverifikasi sebagai Inisiator Terpercaya.`
-        : `Status verifikasi pengguna "${name}" berhasil dicabut.`);
-      showToast(msg);
-      // Sinkronisasi ulang dengan backend untuk memastikan konsistensi
+      const res = await api.post(`/admin/users/${userId}/toggle-suspend`, {
+        reason: reason.trim() || undefined,
+      });
+      showToast(
+        res.data?.message ||
+          (nextSuspended
+            ? `Pengguna "${targetUser?.name || `#${userId}`}" berhasil dihentikan.`
+            : `Pengguna "${targetUser?.name || `#${userId}`}" berhasil diaktifkan kembali.`)
+      );
+      setSuspendUserTarget(null);
+      setUserSuspendReason('');
       await fetchAdminUsers();
     } catch (err: any) {
-      console.error('Gagal verifikasi pengguna:', err);
-      // Rollback optimistik jika server gagal
       setAdminUsers(previousUsers);
-      const errMsg = err?.response?.data?.message || 'Gagal mengubah status verifikasi inisiator.';
-      showToast(`Error: ${errMsg}`);
+      showToast(err?.response?.data?.message || 'Gagal mengubah status akun pengguna.');
     } finally {
-      setVerifyingUserId(null);
+      setSuspendingUserId(null);
     }
+  };
+
+  const handleRequestDeleteUser = (user: AdminUserRecord) => {
+    if (String(user.id) === String(currentUser.id)) {
+      showToast('Anda tidak dapat menghapus akun Anda sendiri.');
+      return;
+    }
+    setConfirmDialog({
+      title: 'Hapus Pengguna Secara Permanen?',
+      description: (
+        <span>
+          Apakah Anda yakin ingin menghapus akun <strong>{user.name}</strong> ({user.email}) dari sistem? Tindakan ini tidak dapat dibatalkan.
+        </span>
+      ),
+      confirmText: 'Ya, Hapus Pengguna',
+      variant: 'danger',
+      onConfirm: async () => {
+        setDeletingUserId(user.id);
+        try {
+          const res = await api.delete(`/admin/users/${user.id}`);
+          showToast(res.data?.message || `Pengguna "${user.name}" berhasil dihapus.`);
+          setAdminUsers((prev) => prev.filter((u) => u.id !== user.id));
+        } catch (err: any) {
+          showToast(err?.response?.data?.message || 'Gagal menghapus pengguna.');
+        } finally {
+          setDeletingUserId(null);
+        }
+      },
+    });
   };
 
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
@@ -710,19 +808,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
-  const unverifiedUsersCount = adminUsers.filter((u) => !u.is_verified).length;
-  const verifiedUsersCount = adminUsers.filter((u) => u.is_verified).length;
+  const activeUsersCount = adminUsers.filter((u) => !u.is_suspended).length;
+  const suspendedUsersCount = adminUsers.filter((u) => Boolean(u.is_suspended)).length;
 
   const filteredUsers = adminUsers.filter((user) => {
-    if (userFilter === 'unverified' && user.is_verified) return false;
-    if (userFilter === 'verified' && !user.is_verified) return false;
+    if (userFilter === 'active' && user.is_suspended) return false;
+    if (userFilter === 'suspended' && !user.is_suspended) return false;
     if (userSearch.trim()) {
       const q = userSearch.toLowerCase();
       const matchName = user.name?.toLowerCase().includes(q);
       const matchEmail = user.email?.toLowerCase().includes(q);
-      const matchCity = user.city_domicile?.toLowerCase().includes(q);
-      const matchPhone = user.phone_whatsapp?.toLowerCase().includes(q);
-      return matchName || matchEmail || matchCity || matchPhone;
+      const matchPhone = (user.phone || user.phone_whatsapp || '').toLowerCase().includes(q);
+      return matchName || matchEmail || matchPhone;
     }
     return true;
   });
@@ -734,6 +831,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       showToast(`Kampanye "${camp.title}" berhasil disetujui & langsung tayang di katalog publik!`);
       await fetchAdminCampaigns();
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
       if (selectedCampaign?.id === camp.id) {
         setSelectedCampaign(null);
       }
@@ -766,6 +864,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       setRejectReason('');
       await fetchAdminCampaigns();
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
     } catch (err: any) {
       console.error('API error saat reject kampanye:', err);
       showToast(err?.response?.data?.message || 'Gagal menolak kampanye pada server.');
@@ -815,6 +914,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
       await fetchAdminCampaigns();
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
     } catch (err: any) {
       console.error('Gagal menghentikan kampanye:', err);
       const errMsg =
@@ -828,38 +928,90 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
-  const toggleVerifyLpj = async (lpjId: string, currentStatus?: string) => {
-    const isCurrentlySah = verifiedLpjIds.includes(lpjId) || currentStatus === 'verified' || currentStatus === 'sah';
-
+  const handleApproveLpj = async (lpjId: string) => {
+    setIsProcessingLpj(true);
     try {
-      if (isCurrentlySah) {
-        const res = await api.patch(`/admin/lpj/${lpjId}/unverify`).catch(() =>
-          api.patch(`/admin/lpj/${lpjId}/status`, { status: 'pending_audit' })
+      const res = await api.post(`/admin/lpj/${lpjId}/approve`).catch(() =>
+        api.patch(`/admin/lpj/${lpjId}/verify`)
+      );
+      setVerifiedLpjIds((prev) => Array.from(new Set([...prev, lpjId])));
+      showToast(res?.data?.message || 'LPJ berhasil diverifikasi SAH dan Terverifikasi.');
+      if (selectedLpjDetail?.id === lpjId) {
+        setSelectedLpjDetail((prev) =>
+          prev ? { ...prev, status: 'verified', rejectionReason: null } : null
         );
-        setVerifiedLpjIds((prev) => prev.filter((id) => id !== lpjId));
-        showToast(res?.data?.message || 'Status verifikasi LPJ dibatalkan untuk peninjauan ulang.');
-      } else {
-        const res = await api.patch(`/admin/lpj/${lpjId}/verify`).catch(() =>
-          api.patch(`/admin/lpj/${lpjId}/status`, { status: 'sah' })
-        );
-        setVerifiedLpjIds((prev) => [...prev, lpjId]);
-        showToast(res?.data?.message || 'LPJ dan nota kuitansi dinyatakan SAH dan Terverifikasi.');
       }
-      await fetchAdminLpj();
-      await fetchAdminCampaigns();
+      await Promise.all([fetchAdminLpj(), fetchAdminCampaigns()]);
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
     } catch (err: any) {
-      console.warn('Gagal memperbarui status LPJ di server:', err);
-      if (isCurrentlySah) {
-        setVerifiedLpjIds((prev) => prev.filter((id) => id !== lpjId));
-        showToast('Status verifikasi LPJ dibatalkan untuk peninjauan ulang.');
-      } else {
-        setVerifiedLpjIds((prev) => [...prev, lpjId]);
-        showToast('LPJ dan nota kuitansi dinyatakan SAH dan Terverifikasi.');
+      showToast(err?.response?.data?.message || 'Gagal memverifikasi LPJ.');
+    } finally {
+      setIsProcessingLpj(false);
+    }
+  };
+
+  const handleUnverifyLpj = async (lpjId: string) => {
+    setIsProcessingLpj(true);
+    try {
+      const res = await api.patch(`/admin/lpj/${lpjId}/unverify`).catch(() =>
+        api.patch(`/admin/lpj/${lpjId}/status`, { status: 'pending_audit' })
+      );
+      setVerifiedLpjIds((prev) => prev.filter((id) => id !== lpjId));
+      showToast(res?.data?.message || 'Status verifikasi LPJ dibatalkan untuk peninjauan ulang.');
+      if (selectedLpjDetail?.id === lpjId) {
+        setSelectedLpjDetail((prev) => (prev ? { ...prev, status: 'pending_audit' } : null));
       }
-      fetchAdminLpj();
-      fetchAdminCampaigns();
+      await Promise.all([fetchAdminLpj(), fetchAdminCampaigns()]);
       onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal membatalkan verifikasi LPJ.');
+    } finally {
+      setIsProcessingLpj(false);
+    }
+  };
+
+  const handleOpenRejectLpjModal = (lpjId: string) => {
+    setRejectLpjTargetId(lpjId);
+    setLpjRejectReason('');
+    setLpjRejectError(null);
+  };
+
+  const handleSubmitRejectLpj = async () => {
+    if (!rejectLpjTargetId) return;
+    const trimmed = lpjRejectReason.trim();
+    if (trimmed.length < 5) {
+      setLpjRejectError('Alasan penolakan LPJ wajib diisi minimal 5 karakter.');
+      return;
+    }
+    setLpjRejectError(null);
+    setIsProcessingLpj(true);
+    try {
+      const res = await api.post(`/admin/lpj/${rejectLpjTargetId}/reject`, {
+        rejection_reason: trimmed,
+      });
+      setVerifiedLpjIds((prev) => prev.filter((id) => id !== rejectLpjTargetId));
+      showToast(res?.data?.message || 'LPJ ditolak dan catatan perbaikan telah dikirim ke Inisiator.');
+      if (selectedLpjDetail?.id === rejectLpjTargetId) {
+        setSelectedLpjDetail((prev) =>
+          prev ? { ...prev, status: 'rejected', rejectionReason: trimmed } : null
+        );
+      }
+      setRejectLpjTargetId(null);
+      setLpjRejectReason('');
+      await Promise.all([fetchAdminLpj(), fetchAdminCampaigns()]);
+      onRefreshCampaigns?.();
+      onRefreshAdminSummary?.();
+    } catch (err: any) {
+      const errMsg =
+        err?.response?.data?.errors?.rejection_reason?.[0] ||
+        err?.response?.data?.message ||
+        'Gagal menolak LPJ.';
+      setLpjRejectError(errMsg);
+      showToast(errMsg);
+    } finally {
+      setIsProcessingLpj(false);
     }
   };
 
@@ -995,9 +1147,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               {activeTab === 'users' && (
                 <>
                   <UserCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span>Verifikasi Akun Inisiator & Dokumen Legalitas</span>
-                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                    {unverifiedUsersCount} Menunggu Verifikasi
+                  <span>Pengelola Pengguna</span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 font-bold">
+                    {adminUsers.length} Akun Terdaftar
                   </span>
                 </>
               )}
@@ -1045,92 +1197,51 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="flex items-center gap-2 overflow-x-auto pt-4 pb-2 scrollbar-none">
           <button
             onClick={() => setActiveTab('moderasi')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'moderasi'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Antrean Moderasi</span>
-            {pendingCampaigns.length > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'moderasi' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
-                {pendingCampaigns.length}
+            <span>Verifikasi Kampanye</span>
+            {(adminSummary?.pending_campaigns ?? pendingCampaigns.length) > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'moderasi' ? 'bg-white/20 text-white' : 'bg-rose-500 text-white'}`}>
+                {adminSummary?.pending_campaigns ?? pendingCampaigns.length}
               </span>
             )}
           </button>
 
           <button
             onClick={() => setActiveTab('audit_lpj')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'audit_lpj'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>Audit LPJ & Kuitansi</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('transaksi')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
-              activeTab === 'transaksi'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            <span>Audit Transaksi</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
-              activeTab === 'users'
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-            }`}
-          >
-            <UserCheck className="w-4 h-4 text-emerald-500" />
-            <span>Verifikasi Inisiator</span>
-            {unverifiedUsersCount > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'users' ? 'bg-emerald-800 text-white' : 'bg-amber-100 text-amber-800'}`}>
-                {unverifiedUsersCount}
+            <span>Verifikasi LPJ</span>
+            {(adminSummary?.pending_lpjs ?? displayLpjList.filter((l) => l.status === 'pending' || l.status === 'pending_audit').length) > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'audit_lpj' ? 'bg-white/20 text-white' : 'bg-rose-500 text-white'}`}>
+                {adminSummary?.pending_lpjs ?? displayLpjList.filter((l) => l.status === 'pending' || l.status === 'pending_audit').length}
               </span>
             )}
           </button>
 
           <button
             onClick={() => setActiveTab('disbursements')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'disbursements'
                 ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
                 : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
             }`}
           >
-            <DollarSign className="w-4 h-4 text-emerald-500" />
+            <DollarSign className={`w-4 h-4 ${activeTab === 'disbursements' ? 'text-white' : 'text-emerald-500'}`} />
             <span>Pencairan Dana</span>
-            {pendingDisbursementsCount > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'disbursements' ? 'bg-emerald-800 text-white' : 'bg-amber-100 text-amber-800'}`}>
-                {pendingDisbursementsCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('reports')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'reports'
-                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/30'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-            }`}
-          >
-            <Flag className={`w-4 h-4 ${activeTab === 'reports' ? 'text-white' : 'text-rose-500'}`} />
-            <span>Aduan Kampanye</span>
-            {pendingReportsCount > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'reports' ? 'bg-rose-800 text-white' : 'bg-rose-100 text-rose-700'}`}>
-                {pendingReportsCount}
+            {(adminSummary?.pending_disbursements ?? pendingDisbursementsCount) > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'disbursements' ? 'bg-emerald-800 text-white' : 'bg-amber-500 text-slate-950'}`}>
+                {adminSummary?.pending_disbursements ?? pendingDisbursementsCount}
               </span>
             )}
           </button>
@@ -1145,23 +1256,64 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           >
             <Clock className={`w-4 h-4 ${activeTab === 'deadline_extensions' ? 'text-slate-950' : 'text-amber-500'}`} />
             <span>Perpanjangan Tenggat</span>
-            {pendingExtensionsCount > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'deadline_extensions' ? 'bg-slate-950 text-white' : 'bg-amber-100 text-amber-800'}`}>
-                {pendingExtensionsCount}
+            {(adminSummary?.pending_deadline_extensions ?? pendingExtensionsCount) > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'deadline_extensions' ? 'bg-slate-950 text-white' : 'bg-amber-500 text-slate-950'}`}>
+                {adminSummary?.pending_deadline_extensions ?? pendingExtensionsCount}
               </span>
             )}
           </button>
 
           <button
+            onClick={() => setActiveTab('users')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'users'
+                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <UserCheck className={`w-4 h-4 ${activeTab === 'users' ? 'text-white' : 'text-emerald-500'}`} />
+            <span>Pengelola Pengguna</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('reports')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'reports'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/30'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <Flag className={`w-4 h-4 ${activeTab === 'reports' ? 'text-white' : 'text-rose-500'}`} />
+            <span>Aduan Kampanye</span>
+            {(adminSummary?.pending_reports ?? pendingReportsCount) > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'reports' ? 'bg-rose-800 text-white' : 'bg-rose-500 text-white'}`}>
+                {adminSummary?.pending_reports ?? pendingReportsCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('transaksi')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'transaksi'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <Activity className="w-4 h-4" />
+            <span>Audit Transaksi</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('sistem')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'sistem'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
             }`}
           >
             <Database className="w-4 h-4" />
-            <span>Integritas Sistem</span>
+            <span>Integritas Data &amp; Log</span>
           </button>
         </div>
 
@@ -1510,10 +1662,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               ) : (
                 displayLpjList.map((lpj) => {
                   const isVerified = verifiedLpjIds.includes(lpj.id) || lpj.status === 'verified' || lpj.status === 'sah';
+                  const isRejectedLpj = lpj.status === 'rejected';
                   return (
                     <div
                       key={lpj.id}
-                      className="border border-slate-200 rounded-2xl p-5 bg-slate-50/50 hover:bg-slate-50 transition-colors flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4"
+                      className={`border rounded-2xl p-5 transition-colors flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 ${
+                        isRejectedLpj
+                          ? 'border-rose-200 bg-rose-50/40'
+                          : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                      }`}
                     >
                       <div className="space-y-1.5 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1535,12 +1692,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           {isVerified ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-300">
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              Lolos Audit Auditor (Sah)
+                              Terverifikasi Sah
+                            </span>
+                          ) : isRejectedLpj ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full border border-rose-300">
+                              <XCircle className="w-3 h-3 text-rose-600" />
+                              Ditolak Admin
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full border border-amber-300">
                               <AlertTriangle className="w-3 h-3 text-amber-600" />
-                              Memerlukan Verifikasi Nota
+                              Menunggu Verifikasi
                             </span>
                           )}
 
@@ -1553,7 +1715,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         </div>
 
                         {/* Notice Otomatisasi Penutupan Kampanye */}
-                        {lpj.isFinal && !isVerified && (
+                        {lpj.isFinal && !isVerified && !isRejectedLpj && (
                           <div className="bg-purple-50 border border-purple-200 text-purple-900 rounded-xl px-3 py-1.5 text-[11px] flex items-center gap-2">
                             <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                             <span>
@@ -1561,40 +1723,80 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             </span>
                           </div>
                         )}
-                        <p className="text-xs text-slate-600 leading-relaxed">{lpj.description}</p>
+
+                        {isRejectedLpj && lpj.rejectionReason && (
+                          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl px-3 py-2 text-[11px] flex items-start gap-2">
+                            <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                            <div>
+                              <strong>Alasan Penolakan:</strong> {lpj.rejectionReason}
+                            </div>
+                          </div>
+                        )}
+
+                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">{lpj.description}</p>
                         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
-                          <span>Nominal Realisasi: <strong className="text-blue-700 font-bold">{formatRupiah(lpj.realizedAmount)}</strong></span>
-                          <span>•</span>
+                          {lpj.campaignMode !== 'relawan' && (
+                            <>
+                              <span>Nominal Realisasi: <strong className="text-blue-700 font-bold">{formatRupiah(lpj.realizedAmount)}</strong></span>
+                              <span>•</span>
+                            </>
+                          )}
                           <span>Tanggal: {lpj.date}</span>
                           <span>•</span>
                           <span>Kampanye: <strong className="text-slate-800">{lpj.campaignTitle}</strong></span>
+                          <span>•</span>
+                          <span>Foto Kegiatan: <strong>{lpj.documentationPhotos.length}</strong></span>
+                          {lpj.campaignMode !== 'relawan' && (
+                            <>
+                              <span>•</span>
+                              <span>Bukti Kuitansi: <strong>{lpj.receiptPhotos.length}</strong></span>
+                            </>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        {lpj.receiptUrl && (
-                          <a
-                            href={lpj.receiptUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Lihat Kuitansi</span>
-                          </a>
-                        )}
-
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
-                          onClick={() => toggleVerifyLpj(lpj.id, lpj.status)}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                            isVerified
-                              ? 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                              : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                          }`}
+                          type="button"
+                          onClick={() => setSelectedLpjDetail(lpj)}
+                          className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{isVerified ? 'Batalkan Sah' : 'Verifikasi Sah'}</span>
+                          <Eye className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Detail</span>
                         </button>
+
+                        {!isVerified ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isProcessingLpj}
+                              onClick={() => handleApproveLpj(lpj.id)}
+                              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Terima &amp; Verifikasi LPJ</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isProcessingLpj}
+                              onClick={() => handleOpenRejectLpjModal(lpj.id)}
+                              className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Tolak LPJ</span>
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isProcessingLpj}
+                            onClick={() => handleUnverifyLpj(lpj.id)}
+                            className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Batalkan Sah</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1743,16 +1945,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         )}
 
         {/* TAB 5: VERIFIKASI AKUN INISIATOR (AUTH-04) */}
+        {/* TAB 5: PENGELOLA PENGGUNA */}
         {activeTab === 'users' && (
           <div className="mt-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-emerald-600" />
-                  <span>Daftar Pengguna & Verifikasi Inisiator Terpercaya</span>
+                  <span>Pengelola Pengguna</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tinjau identitas, nomor kontak, domisili, dan dokumen KTP/Legalitas organisasi calon inisiator sebelum mengaktifkan izin pembukaan kampanye donasi.
+                  Kelola seluruh akun pengguna platform, ubah hak akses Administrator, hentikan sementara akun yang melanggar ketentuan, atau hapus akun.
                 </p>
               </div>
 
@@ -1761,7 +1964,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   type="button"
                   onClick={fetchAdminUsers}
                   disabled={isLoadingUsers}
-                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoadingUsers ? 'animate-spin' : ''}`} />
                   <span>Segarkan Data</span>
@@ -1777,7 +1980,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   type="text"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Cari nama, email, no telepon, atau kota domisili..."
+                  placeholder="Cari nama, email, atau nomor telepon..."
                   className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -1786,7 +1989,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setUserFilter('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     userFilter === 'all'
                       ? 'bg-white text-slate-900 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1796,30 +1999,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setUserFilter('unverified')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                    userFilter === 'unverified'
-                      ? 'bg-amber-500 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span>Menunggu Verifikasi</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${userFilter === 'unverified' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>
-                    {unverifiedUsersCount}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUserFilter('verified')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                    userFilter === 'verified'
+                  onClick={() => setUserFilter('active')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    userFilter === 'active'
                       ? 'bg-emerald-600 text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <span>Inisiator Terverifikasi</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${userFilter === 'verified' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`}>
-                    {verifiedUsersCount}
+                  <span>Aktif</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${userFilter === 'active' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`}>
+                    {activeUsersCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserFilter('suspended')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    userFilter === 'suspended'
+                      ? 'bg-rose-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Dihentikan</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${userFilter === 'suspended' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-800'}`}>
+                    {suspendedUsersCount}
                   </span>
                 </button>
               </div>
@@ -1831,11 +2034,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                      <th className="py-3 px-4">Pengguna / Inisiator</th>
-                      <th className="py-3 px-4">Kontak & Domisili</th>
-                      <th className="py-3 px-4">Dokumen Legalitas</th>
-                      <th className="py-3 px-4">Status Akun</th>
-                      <th className="py-3 px-4 text-right">Aksi Verifikasi</th>
+                      <th className="py-3 px-4">Nama &amp; Email</th>
+                      <th className="py-3 px-4">Kontak</th>
+                      <th className="py-3 px-4">Role</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1843,7 +2046,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <tr>
                         <td colSpan={5} className="py-12 text-center text-slate-500">
                           <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
-                          <span>Memuat daftar akun pengguna & inisiator...</span>
+                          <span>Memuat daftar pengguna...</span>
                         </td>
                       </tr>
                     ) : filteredUsers.length === 0 ? (
@@ -1851,26 +2054,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <td colSpan={5} className="py-12 text-center text-slate-500">
                           <Users className="w-8 h-8 mx-auto mb-2 text-slate-400" />
                           <p className="font-semibold text-slate-700">Tidak ada data pengguna yang cocok</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Coba ubah kata kunci pencarian atau filter status verifikasi.</p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">Coba ubah kata kunci pencarian atau filter status akun.</p>
                         </td>
                       </tr>
                     ) : (
                       filteredUsers.map((user) => {
-                        const isVerifying = verifyingUserId === user.id;
+                        const isSelf = String(user.id) === String(currentUser.id);
+                        const isSuspending = suspendingUserId === user.id;
+                        const isDeleting = deletingUserId === user.id;
+                        const isSuspended = Boolean(user.is_suspended);
                         return (
-                          <tr key={user.id} className="hover:bg-slate-50/80 transition-colors">
+                          <tr key={user.id} className={`transition-colors ${isSuspended ? 'bg-rose-50/40' : 'hover:bg-slate-50/80'}`}>
                             {/* User Info */}
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-emerald-500 text-white font-bold flex items-center justify-center shrink-0 shadow-xs text-xs">
+                                <div className={`w-9 h-9 rounded-xl text-white font-bold flex items-center justify-center shrink-0 shadow-xs text-xs ${isSuspended ? 'bg-rose-600' : 'bg-gradient-to-tr from-blue-600 to-emerald-500'}`}>
                                   {user.name.charAt(0).toUpperCase()}
                                 </div>
                                 <div>
                                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
                                     <span>{user.name}</span>
-                                    {user.role === 'admin' && (
+                                    {isSelf && (
                                       <span className="text-[10px] px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-bold">
-                                        ADMIN
+                                        Akun Anda
                                       </span>
                                     )}
                                   </div>
@@ -1882,129 +2088,124 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               </div>
                             </td>
 
-                            {/* Contact & Domicile */}
+                            {/* Contact */}
                             <td className="py-3.5 px-4">
-                              <div className="space-y-0.5">
-                                <div className="flex items-center gap-1 text-slate-700">
-                                  <Phone className="w-3 h-3 text-slate-400" />
-                                  <span>{user.phone_whatsapp || 'Belum diisi'}</span>
-                                </div>
-                                <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                                  <MapPin className="w-3 h-3 text-slate-400" />
-                                  <span>{user.city_domicile || 'Indonesia'}</span>
-                                </div>
+                              <div className="flex items-center gap-1 text-slate-700">
+                                <Phone className="w-3 h-3 text-slate-400" />
+                                <span>{user.phone || user.phone_whatsapp || 'Belum diisi'}</span>
                               </div>
                             </td>
 
-                            {/* Identity Document */}
+                            {/* Role */}
                             <td className="py-3.5 px-4">
-                              {user.identity_doc_url ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setDocPreviewUser(user)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-medium text-[11px] border border-blue-200 transition-colors"
-                                >
-                                  <FileText className="w-3.5 h-3.5" />
-                                  <span>Lihat Dokumen</span>
-                                </button>
-                              ) : (
-                                <span className="text-[11px] text-slate-400 italic">
-                                  Belum diunggah
-                                </span>
-                              )}
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                  user.role === 'admin'
+                                    ? 'bg-blue-100 text-blue-800 border-blue-200'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                                }`}
+                              >
+                                {user.role === 'admin' ? 'Administrator' : 'Pengguna'}
+                              </span>
                             </td>
 
-                            {/* Verification Status */}
+                            {/* Account Status */}
                             <td className="py-3.5 px-4">
-                              {user.is_verified ? (
+                              {isSuspended ? (
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                    <Ban className="w-3.5 h-3.5 text-rose-600" />
+                                    <span>Dihentikan</span>
+                                  </span>
+                                  {user.suspension_reason && (
+                                    <p className="text-[10px] text-rose-700 max-w-[200px] line-clamp-2" title={user.suspension_reason}>
+                                      {user.suspension_reason}
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>Inisiator Terverifikasi</span>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                  <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                  <span>Belum Terverifikasi / Reguler</span>
+                                  <span>Aktif</span>
                                 </span>
                               )}
                             </td>
 
                             {/* Action Buttons */}
                             <td className="py-3.5 px-4 text-right">
-                              <div className="flex items-center justify-end gap-2">
+                              <div className="flex items-center justify-end gap-2 flex-wrap">
                                 {/* Role Switcher: Admin / User */}
-                                {user.role === 'admin' ? (
-                                  String(user.id) === String(currentUser.id) ? (
-                                    <span className="px-2.5 py-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl" title="Akun Anda yang sedang aktif">
-                                      Admin Anda
-                                    </span>
-                                  ) : (
+                                {!isSelf && (
+                                  user.role === 'admin' ? (
                                     <button
                                       type="button"
                                       disabled={updatingRoleId === user.id}
                                       onClick={() => handleUpdateUserRole(user.id, 'user')}
-                                      className="px-2.5 py-1.5 text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl text-xs font-semibold transition-colors border border-rose-200 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-                                      title="Cabut peran Administrator (ubah menjadi user biasa)"
+                                      className="px-2.5 py-1.5 text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-semibold transition-colors border border-slate-200 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                                      title="Cabut peran Administrator"
                                     >
                                       {updatingRoleId === user.id ? (
                                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                       ) : (
-                                        <ShieldCheck className="w-3.5 h-3.5 text-rose-500" />
+                                        <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
                                       )}
                                       <span>Cabut Admin</span>
                                     </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={updatingRoleId === user.id}
+                                      onClick={() => handleUpdateUserRole(user.id, 'admin')}
+                                      className="px-2.5 py-1.5 text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-xl text-xs font-semibold transition-colors border border-blue-200 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                                      title="Tetapkan sebagai Administrator platform"
+                                    >
+                                      {updatingRoleId === user.id ? (
+                                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                      ) : (
+                                        <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                                      )}
+                                      <span>Jadikan Admin</span>
+                                    </button>
                                   )
-                                ) : (
+                                )}
+
+                                {/* Suspend / Activate Button */}
+                                {!isSelf && (
                                   <button
                                     type="button"
-                                    disabled={updatingRoleId === user.id}
-                                    onClick={() => handleUpdateUserRole(user.id, 'admin')}
-                                    className="px-2.5 py-1.5 text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-xl text-xs font-semibold transition-colors border border-blue-200 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-                                    title="Tetapkan sebagai Administrator platform"
+                                    disabled={isSuspending || isDeleting}
+                                    onClick={() => handleOpenSuspendUserModal(user)}
+                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer border ${
+                                      isSuspended
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                                        : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                                    }`}
                                   >
-                                    {updatingRoleId === user.id ? (
+                                    {isSuspending ? (
                                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                    ) : isSuspended ? (
+                                      <PlayCircle className="w-3.5 h-3.5" />
                                     ) : (
-                                      <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                                      <PauseCircle className="w-3.5 h-3.5" />
                                     )}
-                                    <span>Jadikan Admin</span>
+                                    <span>{isSuspended ? 'Aktifkan Kembali' : 'Hentikan Pengguna'}</span>
                                   </button>
                                 )}
 
-                                {!user.is_verified ? (
+                                {/* Delete User Button */}
+                                {!isSelf && (
                                   <button
                                     type="button"
-                                    disabled={isVerifying}
-                                    onClick={() => handleVerifyUser(user.id, true)}
-                                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                                    title="Verifikasi pengguna ini sebagai inisiator resmi"
+                                    disabled={isDeleting || isSuspending}
+                                    onClick={() => handleRequestDeleteUser(user)}
+                                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                                   >
-                                    {isVerifying ? (
-                                      <>
-                                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                        <span>Memproses...</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <UserCheck className="w-3.5 h-3.5" />
-                                        <span>Verifikasi Inisiator</span>
-                                      </>
-                                    )}
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={isVerifying}
-                                    onClick={() => handleVerifyUser(user.id, false)}
-                                    className="px-2.5 py-1.5 text-slate-500 hover:text-amber-700 bg-slate-100 hover:bg-amber-50 rounded-xl text-xs font-semibold transition-colors border border-slate-200 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-                                    title="Batalkan status verifikasi inisiator"
-                                  >
-                                    {isVerifying ? (
+                                    {isDeleting ? (
                                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                     ) : (
-                                      <XCircle className="w-3.5 h-3.5 text-slate-400 hover:text-amber-600" />
+                                      <Trash2 className="w-3.5 h-3.5" />
                                     )}
-                                    <span>Cabut Status</span>
+                                    <span>Hapus Pengguna</span>
                                   </button>
                                 )}
                               </div>
@@ -2269,34 +2470,42 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                           {/* 6. Tombol Aksi */}
                           <td className="py-3.5 px-4 align-top text-center whitespace-nowrap">
-                            {d.status === 'pending' ? (
-                              <div className="flex items-center justify-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateDisbursementStatus(d.id, 'approved')}
-                                  disabled={isProcessing}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md hover:shadow-emerald-600/20 cursor-pointer"
-                                  title="Setujui permohonan pencairan dana"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>Setujui</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateDisbursementStatus(d.id, 'rejected')}
-                                  disabled={isProcessing}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md hover:shadow-rose-600/20 cursor-pointer"
-                                  title="Tolak permohonan pencairan dana"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                  <span>Tolak</span>
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] font-medium text-slate-400 italic">
-                                Selesai Diproses
-                              </span>
-                            )}
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedDisbursementDetail(d)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition-colors cursor-pointer"
+                                title="Lihat detail lengkap pencairan dana"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-blue-600" />
+                                <span>Detail</span>
+                              </button>
+
+                              {d.status === 'pending' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateDisbursementStatus(d.id, 'approved')}
+                                    disabled={isProcessing}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md hover:shadow-emerald-600/20 cursor-pointer"
+                                    title="Setujui permohonan pencairan dana"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Setujui</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateDisbursementStatus(d.id, 'rejected')}
+                                    disabled={isProcessing}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md hover:shadow-rose-600/20 cursor-pointer"
+                                    title="Tolak permohonan pencairan dana"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                    <span>Tolak</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -3266,76 +3475,203 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         </div>
       )}
 
-      {/* Modal Preview Dokumen Legalitas Inisiator (AUTH-04) */}
-      {docPreviewUser && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      {/* Modal Detail Pencairan Dana */}
+      <DisbursementDetailModal
+        isOpen={!!selectedDisbursementDetail}
+        disbursement={selectedDisbursementDetail}
+        isAdmin
+        isProcessing={processingDisbursementId === selectedDisbursementDetail?.id}
+        onClose={() => setSelectedDisbursementDetail(null)}
+        onApprove={(id) => handleUpdateDisbursementStatus(id, 'approved')}
+        onReject={(id) => handleUpdateDisbursementStatus(id, 'rejected')}
+      />
+
+      {/* Modal Detail Laporan LPJ Lengkap (Read-Only) */}
+      <LpjReportDetailModal
+        isOpen={!!selectedLpjDetail}
+        report={selectedLpjDetail}
+        isAdmin
+        isProcessing={isProcessingLpj}
+        onClose={() => setSelectedLpjDetail(null)}
+        onApprove={handleApproveLpj}
+        onRequestReject={(lpjId) => handleOpenRejectLpjModal(lpjId)}
+        onUnverify={handleUnverifyLpj}
+      />
+
+      {/* Modal Input Wajib Alasan Penolakan LPJ */}
+      {rejectLpjTargetId && (
+        <div
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isProcessingLpj) setRejectLpjTargetId(null);
+          }}
+          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-rose-200 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                  <FileText className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <XCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Dokumen Identitas & Legalitas
-                  </h3>
+                  <h3 className="text-sm font-bold text-slate-900">Alasan Penolakan LPJ</h3>
                   <p className="text-[11px] text-slate-500">
-                    {docPreviewUser.name} • {docPreviewUser.email}
+                    Catatan ini wajib diisi dan akan ditampilkan langsung kepada Inisiator agar dapat diperbaiki.
                   </p>
                 </div>
               </div>
               <button
-                onClick={() => setDocPreviewUser(null)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center"
+                type="button"
+                disabled={isProcessingLpj}
+                onClick={() => setRejectLpjTargetId(null)}
+                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 max-h-72 flex items-center justify-center">
-                {docPreviewUser.identity_doc_url ? (
-                  <img
-                    src={docPreviewUser.identity_doc_url}
-                    alt={`Dokumen Identitas ${docPreviewUser.name}`}
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <p className="text-xs text-slate-400 py-8">Dokumen tidak dapat dimuat</p>
-                )}
+            {lpjRejectError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                {lpjRejectError}
               </div>
+            )}
 
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
-                <p><strong>Nama Pemohon:</strong> {docPreviewUser.name}</p>
-                <p><strong>WhatsApp:</strong> {docPreviewUser.phone_whatsapp || '-'}</p>
-                <p><strong>Kota Domisili:</strong> {docPreviewUser.city_domicile || '-'}</p>
-                <p><strong>Status Saat Ini:</strong> {docPreviewUser.is_verified ? 'Terverifikasi' : 'Menunggu Verifikasi'}</p>
-              </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Alasan Penolakan LPJ <span className="text-rose-500">*</span>
+              </label>
+              <textarea
+                rows={4}
+                value={lpjRejectReason}
+                onChange={(e) => setLpjRejectReason(e.target.value)}
+                placeholder="Contoh: Foto bukti kuitansi tidak terbaca jelas atau nominal belanja tidak sesuai dengan rincian pos..."
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+              />
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
               <button
-                onClick={() => setDocPreviewUser(null)}
-                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                type="button"
+                disabled={isProcessingLpj}
+                onClick={() => setRejectLpjTargetId(null)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
-                Tutup
+                Batal
               </button>
-              {!docPreviewUser.is_verified && (
-                <button
-                  onClick={() => {
-                    handleVerifyUser(docPreviewUser.id, true);
-                    setDocPreviewUser(null);
-                  }}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm"
-                >
-                  <UserCheck className="w-4 h-4" />
-                  <span>Verifikasi Inisiator Sekarang</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={isProcessingLpj}
+                onClick={handleSubmitRejectLpj}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {isProcessingLpj ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <XCircle className="w-3.5 h-3.5" />
+                )}
+                <span>Kirim Penolakan LPJ</span>
+              </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Modal Hentikan Pengguna (dengan alasan opsional) */}
+      {suspendUserTarget && (
+        <div
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && suspendingUserId === null) setSuspendUserTarget(null);
+          }}
+          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-amber-200 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <PauseCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Hentikan Pengguna</h3>
+                  <p className="text-[11px] text-slate-500">
+                    {suspendUserTarget.name} ({suspendUserTarget.email})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={suspendingUserId !== null}
+                onClick={() => setSuspendUserTarget(null)}
+                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Akun yang dihentikan tidak akan dapat masuk atau mengakses fitur platform sampai diaktifkan kembali oleh Admin.
+            </p>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Alasan Penghentian (Opsional)
+              </label>
+              <textarea
+                rows={3}
+                value={userSuspendReason}
+                onChange={(e) => setUserSuspendReason(e.target.value)}
+                placeholder="Contoh: Pelanggaran ketentuan komunitas atau aktivitas mencurigakan..."
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={suspendingUserId !== null}
+                onClick={() => setSuspendUserTarget(null)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={suspendingUserId !== null}
+                onClick={() => executeToggleSuspendUser(suspendUserTarget.id, userSuspendReason)}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {suspendingUserId !== null ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <PauseCircle className="w-3.5 h-3.5" />
+                )}
+                <span>Ya, Hentikan Pengguna</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Umum Pengelola Pengguna */}
+      <ConfirmModal
+        isOpen={!!confirmDialog}
+        onClose={() => {
+          if (!isConfirmLoading) setConfirmDialog(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmDialog) return;
+          setIsConfirmLoading(true);
+          try {
+            await confirmDialog.onConfirm();
+            setConfirmDialog(null);
+          } finally {
+            setIsConfirmLoading(false);
+          }
+        }}
+        title={confirmDialog?.title || 'Konfirmasi Aksi'}
+        description={confirmDialog?.description || ''}
+        confirmText={confirmDialog?.confirmText || 'Ya, Lanjutkan'}
+        variant={confirmDialog?.variant || 'primary'}
+        isLoading={isConfirmLoading}
+      />
 
       {/* Modal Detail Laporan Aduan & Bukti (REP-02) */}
       {selectedReportDetail && (() => {

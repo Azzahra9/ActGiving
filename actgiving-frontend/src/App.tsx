@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from './context/AuthContext';
 import api from './lib/axios';
 import campaignService, { isDummyImageUrl, mapBackendCampaignToFrontend } from './services/campaignService';
-import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats, VolunteerRegistrationStatus, VolunteerRegistrationEntry } from './types';
+import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats, VolunteerRegistrationStatus, VolunteerRegistrationEntry, AdminPendingSummary } from './types';
 import { DEFAULT_VOLUNTEER_STATS } from './utils/volunteerStats';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
@@ -100,6 +100,25 @@ export default function App() {
   const [volunteerSuccessToast, setVolunteerSuccessToast] = useState<string | null>(null);
   const [pendingVolunteersCount, setPendingVolunteersCount] = useState<number>(0);
   const [pendingLpjCount, setPendingLpjCount] = useState<number>(0);
+  const [adminSummary, setAdminSummary] = useState<AdminPendingSummary | undefined>(undefined);
+
+  const fetchAdminSummary = useCallback(async () => {
+    try {
+      const res = await api.get('/admin/summary');
+      const d = res?.data?.data;
+      if (d && typeof d === 'object') {
+        setAdminSummary({
+          pending_campaigns: Number(d.pending_campaigns ?? 0),
+          pending_disbursements: Number(d.pending_disbursements ?? 0),
+          pending_lpjs: Number(d.pending_lpjs ?? 0),
+          pending_deadline_extensions: Number(d.pending_deadline_extensions ?? 0),
+          pending_reports: Number(d.pending_reports ?? 0),
+        });
+      }
+    } catch {
+      // Abaikan jika bukan admin atau belum terautentikasi
+    }
+  }, []);
 
   const fetchMyVolunteerRegistrations = useCallback(async () => {
     try {
@@ -140,10 +159,16 @@ export default function App() {
       setVolunteerRegistrations([]);
       setPendingVolunteersCount(0);
       setPendingLpjCount(0);
+      setAdminSummary(undefined);
     } else {
       fetchMyVolunteerRegistrations();
+      if (currentUser.role === 'admin') {
+        fetchAdminSummary();
+      } else {
+        setAdminSummary(undefined);
+      }
     }
-  }, [currentUser.id, currentUser.role, fetchMyVolunteerRegistrations]);
+  }, [currentUser.id, currentUser.role, fetchMyVolunteerRegistrations, fetchAdminSummary]);
 
   // Global Application State (REST API & Real Data)
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -672,6 +697,7 @@ export default function App() {
           volunteerStats={volunteerStats}
           pendingVolunteersCount={pendingVolunteersCount}
           pendingLpjCount={pendingLpjCount}
+          adminSummary={adminSummary}
           onOpenCreateCampaign={handleOpenCreateCampaign}
           onOpenAuth={() => setIsAuthOpen(true)}
           onOpenSourceModal={() => setIsSourceOpen(true)}
@@ -766,6 +792,8 @@ export default function App() {
               onRejectCampaign={handleRejectCampaign}
               onOpenLpjModal={(camp) => setLpjCampaign(camp)}
               onRefreshCampaigns={fetchCampaigns}
+              adminSummary={adminSummary}
+              onRefreshAdminSummary={fetchAdminSummary}
               activeTab={adminTab}
               onTabChange={setAdminTab}
             />

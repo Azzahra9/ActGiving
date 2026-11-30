@@ -27,6 +27,8 @@ class User extends Authenticatable
         'skills',
         'identity_doc_url',
         'is_verified',
+        'is_suspended',
+        'suspension_reason',
         'role',
     ];
 
@@ -51,6 +53,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_verified' => 'boolean',
+            'is_suspended' => 'boolean',
             'skills' => 'array',
         ];
     }

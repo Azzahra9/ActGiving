@@ -51,8 +51,8 @@ Route::prefix('donations')->group(function () {
     Route::post('/webhook-simulate', [DonationController::class, 'simulateWebhook']);
 });
 
-// 4. PROTECTED ROUTES (Requires Sanctum Token)
-Route::middleware('auth:sanctum')->group(function () {
+// 4. PROTECTED ROUTES (Requires Sanctum Token & Active Account)
+Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
     // Auth Profile & Logout
     Route::prefix('auth')->group(function () {
@@ -112,6 +112,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ADMINISTRATOR: Verifikasi User, Kelola Kategori, Disbursement & Reports
     Route::prefix('admin')->middleware('admin')->group(function () {
+        // Ringkasan antrean moderasi & badge notifikasi Admin
+        Route::get('/summary', [AdminController::class, 'summary']);
+        Route::get('/stats', [AdminController::class, 'summary']);
+
         // Moderasi Kampanye, Audit Transaksi, & Audit LPJ (sebelumnya terbuka tanpa login)
         Route::get('/donations', [DonationController::class, 'indexAdmin']); // Audit Transaksi Sandbox
         Route::get('/campaigns', [AdminController::class, 'indexCampaigns']); // Antrean Moderasi Kampanye
@@ -123,6 +127,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/lpj/{id}/status', [LPJController::class, 'adminUpdateStatus']);
         Route::patch('/lpj/{id}/verify', [LPJController::class, 'adminVerify']);
         Route::patch('/lpj/{id}/unverify', [LPJController::class, 'adminUnverify']);
+        Route::post('/lpj/{id}/approve', [AdminController::class, 'approveLpj']);
+        Route::patch('/lpj/{id}/approve', [AdminController::class, 'approveLpj']);
+        Route::post('/lpj/{id}/reject', [AdminController::class, 'rejectLpj']);
+        Route::patch('/lpj/{id}/reject', [AdminController::class, 'rejectLpj']);
 
         // DIS-02 / FR-11: Antrean & Validasi Persetujuan Pencairan Dana
         Route::get('/disbursements', [AdminController::class, 'indexDisbursements']);
@@ -137,8 +145,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/deadline-extensions/{id}/approve', [AdminController::class, 'approveDeadlineExtension']);
         Route::post('/deadline-extensions/{id}/reject', [AdminController::class, 'rejectDeadlineExtension']);
 
-        // Verifikasi & Pengelolaan Role User
+        // Pengelola Pengguna
         Route::get('/users', [AdminController::class, 'indexUsers']);
+        Route::post('/users/{id}/toggle-suspend', [AdminController::class, 'toggleSuspendUser']);
+        Route::patch('/users/{id}/toggle-suspend', [AdminController::class, 'toggleSuspendUser']);
+        Route::delete('/users/{id}', [AdminController::class, 'destroyUser']);
         Route::patch('/users/{id}/verify', [AdminController::class, 'verifyUser']);
         Route::patch('/users/{id}/role', [AdminController::class, 'updateUserRole']);
 

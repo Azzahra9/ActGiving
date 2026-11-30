@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\CampaignDeadlineExtension;
 use App\Models\CampaignReport;
 use App\Models\Disbursement;
+use App\Models\LpjReport;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -163,13 +164,48 @@ class AdminController extends Controller
     }
 
     /**
-     * Daftar Pengguna (Admin)
+     * Ringkasan Antrean Notifikasi Admin
      *
-     * Admin: Melihat daftar pengguna sistem.
+     * Mengembalikan jumlah item berstatus pending pada tiap modul moderasi Admin.
+     */
+    public function summary(): JsonResponse
+    {
+        $pendingCampaigns = Campaign::where('status', 'pending')->count();
+        $pendingDisbursements = Disbursement::where('status', 'pending')->count();
+        $pendingLpjs = LpjReport::whereIn('status', ['pending', 'pending_audit'])->count();
+        $pendingDeadlineExtensions = CampaignDeadlineExtension::where('status', 'pending')->count();
+        $pendingReports = CampaignReport::where('status', 'pending')->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'pending_campaigns' => $pendingCampaigns,
+                'pending_disbursements' => $pendingDisbursements,
+                'pending_lpjs' => $pendingLpjs,
+                'pending_deadline_extensions' => $pendingDeadlineExtensions,
+                'pending_reports' => $pendingReports,
+            ],
+        ]);
+    }
+
+    /**
+     * Daftar Pengguna (Admin - Pengelola Pengguna)
+     *
+     * Admin: Melihat daftar seluruh pengguna tanpa menyertakan dokumen legalitas.
      */
     public function indexUsers(Request $request): JsonResponse
     {
-        $query = User::select('id', 'name', 'email', 'phone_whatsapp', 'city_domicile', 'identity_doc_url', 'is_verified', 'role', 'created_at');
+        $query = User::select(
+            'id',
+            'name',
+            'email',
+            'role',
+            'phone_whatsapp',
+            'is_verified',
+            'is_suspended',
+            'suspension_reason',
+            'created_at'
+        );
 
         if ($request->filled('role')) {
             $query->where('role', $request->role);
@@ -179,21 +215,117 @@ class AdminController extends Controller
             $query->where('is_verified', $request->boolean('is_verified'));
         }
 
+        if ($request->has('is_suspended')) {
+            $query->where('is_suspended', $request->boolean('is_suspended'));
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('city_domicile', 'like', "%{$search}%");
+                  ->orWhere('phone_whatsapp', 'like', "%{$search}%");
             });
         }
 
         $perPage = (int) $request->input('per_page', 50);
         $users = $query->latest()->paginate($perPage);
+        $users->getCollection()->transform(function (User $u) {
+            return [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'role' => $u->role,
+                'phone' => $u->phone_whatsapp,
+                'phone_whatsapp' => $u->phone_whatsapp,
+                'is_verified' => (bool) $u->is_verified,
+                'is_suspended' => (bool) ($u->is_suspended ?? false),
+                'suspension_reason' => $u->suspension_reason,
+                'created_at' => $u->created_at,
+            ];
+        });
 
         return response()->json([
             'success' => true,
             'data' => $users,
+        ]);
+    }
+
+    /**
+     * Hentikan / Aktifkan Kembali Pengguna (Admin)
+     */
+    public function toggleSuspendUser(Request $request, $id): JsonResponse
+    {
+        $user = User::findOrFail($id);
+
+        if ($request->user() && (int) $request->user()->id === (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak dapat menghentikan akun Anda sendiri.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:1000',
+            'suspension_reason' => 'nullable|string|max:1000',
+        ]);
+
+        $nextSuspended = ! (bool) ($user->is_suspended ?? false);
+        $reason = trim((string) ($validated['reason'] ?? $validated['suspension_reason'] ?? ''));
+
+        if ($nextSuspended) {
+            $user->is_suspended = true;
+            $user->suspension_reason = $reason !== '' ? $reason : null;
+            $user->tokens()->delete();
+        } else {
+            $user->is_suspended = false;
+            $user->suspension_reason = null;
+        }
+        $user->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $user->is_suspended
+                ? "Akun pengguna {$user->name} berhasil dihentikan."
+                : "Akun pengguna {$user->name} berhasil diaktifkan kembali.",
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'phone' => $user->phone_whatsapp,
+                'phone_whatsapp' => $user->phone_whatsapp,
+                'is_verified' => (bool) $user->is_verified,
+                'is_suspended' => (bool) $user->is_suspended,
+                'suspension_reason' => $user->suspension_reason,
+                'created_at' => $user->created_at,
+            ],
+        ]);
+    }
+
+    /**
+     * Hapus Pengguna (Admin)
+     */
+    public function destroyUser(Request $request, $id): JsonResponse
+    {
+        $user = User::findOrFail($id);
+
+        if ($request->user() && (int) $request->user()->id === (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak dapat menghapus akun Anda sendiri.',
+            ], 422);
+        }
+
+        $userName = $user->name;
+        DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
+            $user->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Pengguna {$userName} berhasil dihapus.",
         ]);
     }
 
@@ -622,5 +754,25 @@ class AdminController extends Controller
                 'data' => $extension->fresh(['campaign', 'user:id,name,email', 'reviewer:id,name']),
             ]);
         });
+    }
+
+    /**
+     * Setujui & Verifikasi LPJ (Admin)
+     */
+    public function approveLpj(Request $request, $id): JsonResponse
+    {
+        $request->merge(['status' => 'verified']);
+
+        return app(LPJController::class)->adminUpdateStatus($request, $id);
+    }
+
+    /**
+     * Tolak LPJ dengan Alasan Wajib (Admin)
+     */
+    public function rejectLpj(Request $request, $id): JsonResponse
+    {
+        $request->merge(['status' => 'rejected']);
+
+        return app(LPJController::class)->adminUpdateStatus($request, $id);
     }
 }

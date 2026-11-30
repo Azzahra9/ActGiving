@@ -80,7 +80,9 @@ class LPJController extends Controller
             ], 422);
         }
 
-        // 2. Validasi input & berkas gambar
+        $isVolunteerOnly = ($campaign->campaign_mode === 'volunteer_only');
+
+        // 2. Validasi input & berkas gambar (pisahkan Foto Kegiatan & Bukti Kuitansi)
         $request->validate([
             'description' => 'required|string|min:10',
             'title' => 'nullable|string|max:255',
@@ -96,26 +98,61 @@ class LPJController extends Controller
             'proof_image' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
             'activity_photos' => 'nullable|array',
             'activity_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'documentation_photos' => 'nullable|array',
+            'documentation_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'receipt_photos' => 'nullable|array',
+            'receipt_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
-        if (!$request->hasFile('proof_image') && !$request->hasFile('activity_photos')) {
+        $hasAnyDocUpload = $request->hasFile('documentation_photos') || $request->hasFile('activity_photos');
+        $hasAnyReceiptUpload = ! $isVolunteerOnly && $request->hasFile('receipt_photos');
+        $hasLegacyProof = $request->hasFile('proof_image');
+
+        if ($isVolunteerOnly && ! $hasAnyDocUpload && ! $hasLegacyProof) {
             return response()->json([
                 'success' => false,
-                'message' => 'Harap unggah minimal satu bukti berkas gambar (proof_image atau activity_photos).',
+                'message' => 'Kampanye relawan wajib mengunggah minimal satu Foto Dokumentasi Kegiatan.',
+                'errors' => [
+                    'documentation_photos' => ['Minimal satu Foto Kegiatan wajib diunggah.'],
+                ],
+            ], 422);
+        }
+
+        if (! $isVolunteerOnly && ! $hasAnyDocUpload && ! $hasAnyReceiptUpload && ! $hasLegacyProof) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Harap unggah minimal satu bukti berkas gambar (Foto Kegiatan atau Bukti Kuitansi).',
             ], 422);
         }
 
         $proofUrl = null;
         $fileStoredPath = null;
-        $activityPhotoUrls = [];
+        $documentationPhotoUrls = [];
+        $receiptPhotoUrls = [];
 
-        // 3. Upload berkas activity_photos jika ada (cegah duplikasi berkas)
-        if ($request->hasFile('activity_photos')) {
-            foreach ($request->file('activity_photos') as $photoFile) {
-                if ($photoFile) {
-                    $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
-                    $activityPhotoUrls[] = $uploaded['url'];
-                    if (!$proofUrl) {
+        // 3a. Upload Foto Kegiatan dari documentation_photos[] maupun alias legacy activity_photos[]
+        foreach (['documentation_photos', 'activity_photos'] as $docField) {
+            if ($request->hasFile($docField)) {
+                foreach ($request->file($docField) as $photoFile) {
+                    if ($photoFile) {
+                        $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
+                        $documentationPhotoUrls[] = $uploaded['url'];
+                        if (! $proofUrl) {
+                            $proofUrl = $uploaded['url'];
+                            $fileStoredPath = $uploaded['path'];
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3b. Upload Bukti Kuitansi terpisah (hanya untuk kampanye yang melibatkan dana)
+        if (! $isVolunteerOnly && $request->hasFile('receipt_photos')) {
+            foreach ($request->file('receipt_photos') as $receiptFile) {
+                if ($receiptFile) {
+                    $uploaded = $this->fileUploadService->upload($receiptFile, 'lpj_proofs');
+                    $receiptPhotoUrls[] = $uploaded['url'];
+                    if (! $proofUrl) {
                         $proofUrl = $uploaded['url'];
                         $fileStoredPath = $uploaded['path'];
                     }
@@ -123,20 +160,25 @@ class LPJController extends Controller
             }
         }
 
-        // 4. Jika proof_image diunggah dan activity_photos belum ada, upload proof_image
-        if (!$proofUrl && $request->hasFile('proof_image')) {
+        // 4. Fallback / kompatibilitas field legacy single proof_image
+        if ($hasLegacyProof) {
             $uploadResult = $this->fileUploadService->upload(
                 $request->file('proof_image'),
                 'lpj_proofs'
             );
-            $proofUrl = $uploadResult['url'];
-            $fileStoredPath = $uploadResult['path'];
-            $activityPhotoUrls[] = $proofUrl;
+            $legacyUrl = $uploadResult['url'];
+            if (! $proofUrl) {
+                $proofUrl = $legacyUrl;
+                $fileStoredPath = $uploadResult['path'];
+            }
+            if (empty($documentationPhotoUrls)) {
+                $documentationPhotoUrls[] = $legacyUrl;
+            }
         }
 
-        $activityPhotoUrls = array_values(array_unique($activityPhotoUrls));
-
-        $isVolunteerOnly = ($campaign->campaign_mode === 'volunteer_only');
+        $documentationPhotoUrls = array_values(array_unique($documentationPhotoUrls));
+        $receiptPhotoUrls = $isVolunteerOnly ? [] : array_values(array_unique($receiptPhotoUrls));
+        $primaryProofUrl = $receiptPhotoUrls[0] ?? $proofUrl ?? ($documentationPhotoUrls[0] ?? '');
 
         // Parse budget_items jika berbentuk JSON string
         $budgetItems = $request->input('budget_items');
@@ -176,6 +218,7 @@ class LPJController extends Controller
         $lpjReport = LpjReport::create([
             'campaign_id' => $campaign->id,
             'status' => 'pending',
+            'rejection_reason' => null,
             'is_final' => $isFinal,
             'report_type' => $reportType,
             'title' => $request->input('title', 'Penyaluran Bantuan Lapangan'),
@@ -185,8 +228,10 @@ class LPJController extends Controller
             'beneficiaries_count' => $request->input('beneficiaries_count', 0),
             'volunteers_involved' => $request->input('volunteers_involved', 0),
             'field_location' => $request->input('field_location', $campaign->location),
-            'proof_image_url' => $proofUrl ?? '',
-            'activity_photos' => $activityPhotoUrls,
+            'proof_image_url' => $primaryProofUrl,
+            'activity_photos' => $documentationPhotoUrls,
+            'documentation_photos' => $documentationPhotoUrls,
+            'receipt_photos' => $receiptPhotoUrls,
         ]);
 
         return response()->json([
@@ -195,8 +240,10 @@ class LPJController extends Controller
             'data' => [
                 'lpj_report' => $lpjReport,
                 'file_stored_path' => $fileStoredPath,
-                'public_url' => $proofUrl,
-                'activity_photo_urls' => $activityPhotoUrls,
+                'public_url' => $primaryProofUrl,
+                'activity_photo_urls' => $documentationPhotoUrls,
+                'documentation_photos' => $documentationPhotoUrls,
+                'receipt_photos' => $receiptPhotoUrls,
             ],
         ], 201);
     }
@@ -286,8 +333,16 @@ class LPJController extends Controller
             'proof_image' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
             'activity_photos' => 'nullable|array',
             'activity_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'documentation_photos' => 'nullable|array',
+            'documentation_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'receipt_photos' => 'nullable|array',
+            'receipt_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
             'retained_photos' => 'nullable',
             'existing_activity_photos' => 'nullable',
+            'retained_documentation_photos' => 'nullable',
+            'existing_documentation_photos' => 'nullable',
+            'retained_receipt_photos' => 'nullable',
+            'existing_receipt_photos' => 'nullable',
         ]);
 
         $isVolunteerOnly = ($campaign->campaign_mode === 'volunteer_only');
@@ -328,7 +383,20 @@ class LPJController extends Controller
             }
         }
 
-        unset($validated['actual_expense'], $validated['total_realisasi'], $validated['realized_amount'], $validated['retained_photos'], $validated['existing_activity_photos']);
+        unset(
+            $validated['actual_expense'],
+            $validated['total_realisasi'],
+            $validated['realized_amount'],
+            $validated['retained_photos'],
+            $validated['existing_activity_photos'],
+            $validated['retained_documentation_photos'],
+            $validated['existing_documentation_photos'],
+            $validated['retained_receipt_photos'],
+            $validated['existing_receipt_photos'],
+            $validated['documentation_photos'],
+            $validated['activity_photos'],
+            $validated['receipt_photos']
+        );
 
         if ($request->has('is_final') || $request->has('report_type')) {
             $isFinal = false;
@@ -341,20 +409,69 @@ class LPJController extends Controller
             $validated['report_type'] = $isFinal ? 'final' : 'progress';
         }
 
-        // Tangani foto lama yang dipertahankan vs unggahan foto baru
-        $existingPhotos = is_array($lpj->activity_photos) ? $lpj->activity_photos : [];
-        $hasRetainedSpec = $request->has('retained_photos') || $request->has('existing_activity_photos');
-        if ($hasRetainedSpec) {
-            $rawRetained = $request->input('retained_photos') ?? $request->input('existing_activity_photos');
-            if (is_string($rawRetained)) {
-                $decodedRetained = json_decode($rawRetained, true);
-                $rawRetained = is_array($decodedRetained) ? $decodedRetained : [];
+        $parseUrlList = function ($raw): array {
+            if (is_string($raw)) {
+                $decoded = json_decode($raw, true);
+                $raw = is_array($decoded) ? $decoded : [];
             }
-            $basePhotos = is_array($rawRetained)
-                ? array_values(array_filter($rawRetained, fn ($u) => is_string($u) && trim($u) !== ''))
+
+            return is_array($raw)
+                ? array_values(array_filter($raw, fn ($u) => is_string($u) && trim($u) !== ''))
                 : [];
-        } else {
-            $basePhotos = $existingPhotos;
+        };
+
+        // Tangani Foto Kegiatan lama yang dipertahankan vs unggahan baru
+        $existingDocPhotos = ! is_null($lpj->documentation_photos)
+            ? (is_array($lpj->documentation_photos) ? $lpj->documentation_photos : [])
+            : (is_array($lpj->activity_photos) ? $lpj->activity_photos : []);
+
+        $hasRetainedDocSpec = $request->hasAny([
+            'retained_documentation_photos',
+            'existing_documentation_photos',
+            'retained_photos',
+            'existing_activity_photos',
+        ]);
+        $baseDocPhotos = $hasRetainedDocSpec
+            ? $parseUrlList(
+                $request->input('retained_documentation_photos')
+                ?? $request->input('existing_documentation_photos')
+                ?? $request->input('retained_photos')
+                ?? $request->input('existing_activity_photos')
+            )
+            : $existingDocPhotos;
+
+        $docUploaded = false;
+        foreach (['documentation_photos', 'activity_photos'] as $docField) {
+            if ($request->hasFile($docField)) {
+                foreach ($request->file($docField) as $photoFile) {
+                    if ($photoFile) {
+                        $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
+                        $baseDocPhotos[] = $uploaded['url'];
+                        $docUploaded = true;
+                    }
+                }
+            }
+        }
+
+        // Tangani Bukti Kuitansi lama yang dipertahankan vs unggahan baru
+        $existingReceiptPhotos = is_array($lpj->receipt_photos) ? $lpj->receipt_photos : [];
+        $hasRetainedReceiptSpec = $request->hasAny(['retained_receipt_photos', 'existing_receipt_photos']);
+        $baseReceiptPhotos = $hasRetainedReceiptSpec
+            ? $parseUrlList(
+                $request->input('retained_receipt_photos')
+                ?? $request->input('existing_receipt_photos')
+            )
+            : $existingReceiptPhotos;
+
+        $receiptUploaded = false;
+        if (! $isVolunteerOnly && $request->hasFile('receipt_photos')) {
+            foreach ($request->file('receipt_photos') as $receiptFile) {
+                if ($receiptFile) {
+                    $uploaded = $this->fileUploadService->upload($receiptFile, 'lpj_proofs');
+                    $baseReceiptPhotos[] = $uploaded['url'];
+                    $receiptUploaded = true;
+                }
+            }
         }
 
         if ($request->hasFile('proof_image')) {
@@ -363,38 +480,44 @@ class LPJController extends Controller
                 'lpj_proofs'
             );
             $validated['proof_image_url'] = $uploadResult['url'];
-        }
-
-        if ($request->hasFile('activity_photos')) {
-            foreach ($request->file('activity_photos') as $photoFile) {
-                if ($photoFile) {
-                    $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
-                    $basePhotos[] = $uploaded['url'];
-                    if (empty($validated['proof_image_url']) && empty($lpj->proof_image_url)) {
-                        $validated['proof_image_url'] = $uploaded['url'];
-                    }
-                }
-            }
-            $validated['activity_photos'] = array_values(array_unique($basePhotos));
-        } elseif ($hasRetainedSpec) {
-            $validated['activity_photos'] = array_values(array_unique($basePhotos));
-            if (empty($validated['proof_image_url'])) {
-                $validated['proof_image_url'] = $validated['activity_photos'][0] ?? ($lpj->proof_image_url ?? '');
+            if ($isVolunteerOnly && ! $docUploaded) {
+                $baseDocPhotos[] = $uploadResult['url'];
+                $docUploaded = true;
             }
         }
 
-        // Jika sebelumnya ditolak, ubah kembali menjadi pending agar diverifikasi ulang Admin
-        if (strtolower((string) $lpj->status) === 'rejected') {
-            $validated['status'] = 'pending';
-            $validated['verified_at'] = null;
+        $cleanDocPhotos = array_values(array_unique($baseDocPhotos));
+        if ($docUploaded || $hasRetainedDocSpec || is_null($lpj->documentation_photos)) {
+            $validated['documentation_photos'] = $cleanDocPhotos;
+            $validated['activity_photos'] = $cleanDocPhotos;
         }
+
+        if ($isVolunteerOnly) {
+            $validated['receipt_photos'] = [];
+        } elseif ($receiptUploaded || $hasRetainedReceiptSpec) {
+            $cleanReceipts = array_values(array_unique($baseReceiptPhotos));
+            $validated['receipt_photos'] = $cleanReceipts;
+            if (empty($validated['proof_image_url']) && count($cleanReceipts) > 0) {
+                $validated['proof_image_url'] = $cleanReceipts[0];
+            }
+        }
+
+        if (empty($validated['proof_image_url']) && empty($lpj->proof_image_url)) {
+            $validated['proof_image_url'] = ($validated['receipt_photos'][0] ?? null)
+                ?? ($cleanDocPhotos[0] ?? '');
+        }
+
+        // Revisi oleh Inisiator mengembalikan status menjadi pending dan membersihkan alasan penolakan sebelumnya
+        $validated['status'] = 'pending';
+        $validated['verified_at'] = null;
+        $validated['rejection_reason'] = null;
 
         $lpj->update($validated);
-        $freshLpj = $lpj->fresh();
+        $freshLpj = $lpj->fresh('campaign');
 
         return response()->json([
             'success' => true,
-            'message' => 'Laporan Pertanggungjawaban (LPJ) berhasil diperbarui.',
+            'message' => 'Laporan Pertanggungjawaban (LPJ) berhasil diperbarui dan diajukan ulang untuk verifikasi Admin.',
             'data' => $freshLpj,
         ]);
     }
@@ -442,7 +565,7 @@ class LPJController extends Controller
     public function adminIndex(Request $request): JsonResponse
     {
         $query = LpjReport::with([
-            'campaign:id,title,user_id,status,location',
+            'campaign:id,title,user_id,status,location,campaign_mode',
             'campaign.user:id,name,email',
         ]);
 
@@ -459,7 +582,7 @@ class LPJController extends Controller
     }
 
     /**
-     * Ubah Status LPJ oleh Admin (Verifikasi Sah / Batal)
+     * Ubah Status LPJ oleh Admin (Verifikasi Sah / Tolak Beralasan / Batal)
      *
      * Endpoint: PATCH/PUT /api/admin/lpj/{id}/status atau /api/admin/lpj/{id}
      */
@@ -467,8 +590,13 @@ class LPJController extends Controller
     {
         $lpj = LpjReport::with('campaign')->findOrFail($id);
 
+        if (! $request->filled('rejection_reason') && $request->filled('reason')) {
+            $request->merge(['rejection_reason' => $request->input('reason')]);
+        }
+
         $validated = $request->validate([
             'status' => 'required|in:verified,sah,pending,pending_audit,needs_review,rejected',
+            'rejection_reason' => 'nullable|string|max:1000',
         ]);
 
         $status = strtolower($validated['status']);
@@ -476,6 +604,18 @@ class LPJController extends Controller
             $status = 'verified';
         } elseif (in_array($status, ['pending', 'needs_review'])) {
             $status = 'pending_audit';
+        }
+
+        if ($status === 'rejected') {
+            $request->validate([
+                'rejection_reason' => 'required|string|min:5|max:1000',
+            ], [
+                'rejection_reason.required' => 'Alasan penolakan LPJ wajib diisi (minimal 5 karakter).',
+                'rejection_reason.min' => 'Alasan penolakan LPJ minimal 5 karakter.',
+            ]);
+            $lpj->rejection_reason = trim((string) $request->input('rejection_reason'));
+        } elseif ($status === 'verified') {
+            $lpj->rejection_reason = null;
         }
 
         $lpj->status = $status;
@@ -497,12 +637,14 @@ class LPJController extends Controller
 
         $message = $status === 'verified'
             ? 'Laporan Pertanggungjawaban (LPJ) berhasil diverifikasi SAH dan kini tampil di linimasa publik.' . (($lpj->is_final || $lpj->report_type === 'final') ? ' Kampanye terkait otomatis disahkan selesai (ditutup).' : '')
-            : 'Status LPJ berhasil diubah menjadi: ' . $status;
+            : ($status === 'rejected'
+                ? 'Laporan Pertanggungjawaban (LPJ) ditolak dengan alasan perbaikan untuk Inisiator.'
+                : 'Status LPJ berhasil diubah menjadi: ' . $status);
 
         return response()->json([
             'success' => true,
             'message' => $message,
-            'data' => $lpj->load('campaign'),
+            'data' => $lpj->fresh('campaign'),
         ]);
     }
 
@@ -515,6 +657,7 @@ class LPJController extends Controller
     {
         $lpj = LpjReport::with('campaign')->findOrFail($id);
         $lpj->status = 'verified';
+        $lpj->rejection_reason = null;
         $lpj->verified_at = now();
         $lpj->save();
 
@@ -526,7 +669,7 @@ class LPJController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Laporan Pertanggungjawaban (LPJ) berhasil dinyatakan SAH dan Terverifikasi.' . (($lpj->is_final || $lpj->report_type === 'final') ? ' Kampanye terkait otomatis disahkan selesai (ditutup).' : ''),
-            'data' => $lpj->load('campaign'),
+            'data' => $lpj->fresh('campaign'),
         ]);
     }
 
@@ -539,6 +682,7 @@ class LPJController extends Controller
     {
         $lpj = LpjReport::with('campaign')->findOrFail($id);
         $lpj->status = 'pending_audit';
+        $lpj->rejection_reason = null;
         $lpj->verified_at = null;
         $lpj->save();
 
@@ -550,7 +694,7 @@ class LPJController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Status verifikasi LPJ dibatalkan untuk peninjauan ulang.',
-            'data' => $lpj->load('campaign'),
+            'data' => $lpj->fresh('campaign'),
         ]);
     }
 }

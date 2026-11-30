@@ -25,7 +25,7 @@ X,
   UserCheck,
   Flag
 } from 'lucide-react';
-import { Campaign, UserProfile, ActiveView, VolunteerStats } from '../types';
+import { Campaign, UserProfile, ActiveView, VolunteerStats, AdminPendingSummary } from '../types';
 import { formatRupiah } from '../utils/format';
 
 interface SidebarProps {
@@ -42,6 +42,7 @@ interface SidebarProps {
   volunteerStats?: VolunteerStats;
   pendingVolunteersCount?: number;
   pendingLpjCount?: number;
+  adminSummary?: AdminPendingSummary;
   onOpenCreateCampaign: () => void;
   onOpenAuth: () => void;
   onOpenSourceModal: () => void;
@@ -66,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   volunteerStats,
   pendingVolunteersCount = 0,
   pendingLpjCount = 0,
+  adminSummary,
   onOpenCreateCampaign,
   onOpenAuth,
   onOpenSourceModal,
@@ -75,8 +77,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsedDesktop,
   onToggleCollapseDesktop
 }) => {
-  // Calculate dynamic badge counts from campaigns list
+  // Calculate dynamic badge counts from campaigns & admin summary
   const pendingCampaignsCount = campaigns.filter(c => c.status === 'pending_approval' || c.status === 'pending').length;
+  const adminPendingCampaigns = adminSummary?.pending_campaigns ?? pendingCampaignsCount;
+  const adminPendingLpjs = adminSummary?.pending_lpjs ?? 0;
+  const adminPendingDisbursements = adminSummary?.pending_disbursements ?? 0;
+  const adminPendingExtensions = adminSummary?.pending_deadline_extensions ?? 0;
+  const adminPendingReports = adminSummary?.pending_reports ?? 0;
+  const totalAdminQueue =
+    adminPendingCampaigns +
+    adminPendingLpjs +
+    adminPendingDisbursements +
+    adminPendingExtensions +
+    adminPendingReports;
   // Kampanye milik pengguna: dicocokkan lewat ID pemilik (user_id), bukan lewat kecocokan nama
   const ownedCampaigns = campaigns.filter(
     c => Boolean(currentUser.managedCampaignIds?.includes(c.id)) ||
@@ -584,7 +597,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
 
                 <nav className="space-y-1">
-                  {/* 1. Antrean Moderasi Kampanye */}
+                  {/* 1. Verifikasi Kampanye */}
                   <button
                     onClick={() => handleAdminItemClick('moderasi')}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -592,20 +605,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         ? theme.activeBg
                         : 'text-slate-300 ' + theme.hoverBg
                     } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Antrean Moderasi Kampanye"
+                    title="Verifikasi Kampanye"
                   >
                     <ShieldCheck className="w-4 h-4 shrink-0 text-sky-400" />
                     {(!isCollapsedDesktop || isOpenMobile) && (
-                      <div className="truncate flex-1 text-left flex items-center justify-between">
-                        <span className="truncate">Antrean Moderasi</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold">
-                          {pendingCampaignsCount} Butuh Review
-                        </span>
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Verifikasi Kampanye</span>
+                        {adminPendingCampaigns > 0 && (
+                          <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold">
+                            {adminPendingCampaigns}
+                          </span>
+                        )}
                       </div>
                     )}
                   </button>
 
-                  {/* 2. Audit LPJ & Kuitansi */}
+                  {/* 2. Verifikasi LPJ */}
                   <button
                     onClick={() => handleAdminItemClick('audit_lpj')}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -613,15 +628,107 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         ? theme.activeBg
                         : 'text-slate-300 ' + theme.hoverBg
                     } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Audit LPJ & Kuitansi Publik"
+                    title="Verifikasi LPJ & Bukti Kuitansi"
                   >
                     <FileText className="w-4 h-4 shrink-0 text-blue-400" />
                     {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Audit LPJ & Kuitansi</span>
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Verifikasi LPJ</span>
+                        {adminPendingLpjs > 0 && (
+                          <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold">
+                            {adminPendingLpjs}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </button>
 
-                  {/* 3. Audit Transaksi Sandbox */}
+                  {/* 3. Pencairan Dana */}
+                  <button
+                    onClick={() => handleAdminItemClick('disbursements')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      activeView === 'admin_dashboard' && adminTab === 'disbursements'
+                        ? theme.activeBg
+                        : 'text-slate-300 ' + theme.hoverBg
+                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
+                    title="Pencairan Dana"
+                  >
+                    <DollarSign className="w-4 h-4 shrink-0 text-emerald-400" />
+                    {(!isCollapsedDesktop || isOpenMobile) && (
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Pencairan Dana</span>
+                        {adminPendingDisbursements > 0 && (
+                          <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold">
+                            {adminPendingDisbursements}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+
+                  {/* 4. Perpanjangan Tenggat Donasi */}
+                  <button
+                    onClick={() => handleAdminItemClick('deadline_extensions')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      activeView === 'admin_dashboard' && adminTab === 'deadline_extensions'
+                        ? theme.activeBg
+                        : 'text-slate-300 ' + theme.hoverBg
+                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
+                    title="Perpanjangan Tenggat Donasi"
+                  >
+                    <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+                    {(!isCollapsedDesktop || isOpenMobile) && (
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Perpanjangan Tenggat</span>
+                        {adminPendingExtensions > 0 && (
+                          <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold">
+                            {adminPendingExtensions}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+
+                  {/* 5. Pengelola Pengguna */}
+                  <button
+                    onClick={() => handleAdminItemClick('users')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      activeView === 'admin_dashboard' && adminTab === 'users'
+                        ? theme.activeBg
+                        : 'text-slate-300 ' + theme.hoverBg
+                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
+                    title="Pengelola Pengguna"
+                  >
+                    <UserCheck className="w-4 h-4 shrink-0 text-emerald-400" />
+                    {(!isCollapsedDesktop || isOpenMobile) && (
+                      <span className="truncate">Pengelola Pengguna</span>
+                    )}
+                  </button>
+
+                  {/* 6. Aduan Kampanye */}
+                  <button
+                    onClick={() => handleAdminItemClick('reports')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      activeView === 'admin_dashboard' && adminTab === 'reports'
+                        ? theme.activeBg
+                        : 'text-slate-300 ' + theme.hoverBg
+                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
+                    title="Aduan Kampanye"
+                  >
+                    <Flag className="w-4 h-4 shrink-0 text-rose-400" />
+                    {(!isCollapsedDesktop || isOpenMobile) && (
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Aduan Kampanye</span>
+                        {adminPendingReports > 0 && (
+                          <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold">
+                            {adminPendingReports}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+
+                  {/* 7. Audit Transaksi Sandbox */}
                   <button
                     onClick={() => handleAdminItemClick('transaksi')}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -637,7 +744,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )}
                   </button>
 
-                  {/* 4. Integritas ACID & Log Sistem */}
+                  {/* 8. Integritas Data & Log (Urutan Paling Bawah) */}
                   <button
                     onClick={() => handleAdminItemClick('sistem')}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -649,71 +756,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <Database className="w-4 h-4 shrink-0 text-blue-400" />
                     {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Integritas Data & Log</span>
-                    )}
-                  </button>
-
-                  {/* 5. Verifikasi Akun Inisiator */}
-                  <button
-                    onClick={() => handleAdminItemClick('users')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      activeView === 'admin_dashboard' && adminTab === 'users'
-                        ? theme.activeBg
-                        : 'text-slate-300 ' + theme.hoverBg
-                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Verifikasi Akun Inisiator"
-                  >
-                    <UserCheck className="w-4 h-4 shrink-0 text-emerald-400" />
-                    {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Verifikasi Inisiator</span>
-                    )}
-                  </button>
-
-                  {/* 6. Pencairan Dana */}
-                  <button
-                    onClick={() => handleAdminItemClick('disbursements')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      activeView === 'admin_dashboard' && adminTab === 'disbursements'
-                        ? theme.activeBg
-                        : 'text-slate-300 ' + theme.hoverBg
-                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Pencairan Dana"
-                  >
-                    <DollarSign className="w-4 h-4 shrink-0 text-emerald-400" />
-                    {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Pencairan Dana</span>
-                    )}
-                  </button>
-
-                  {/* 7. Aduan Kampanye */}
-                  <button
-                    onClick={() => handleAdminItemClick('reports')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      activeView === 'admin_dashboard' && adminTab === 'reports'
-                        ? theme.activeBg
-                        : 'text-slate-300 ' + theme.hoverBg
-                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Aduan Kampanye"
-                  >
-                    <Flag className="w-4 h-4 shrink-0 text-rose-400" />
-                    {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Aduan Kampanye</span>
-                    )}
-                  </button>
-
-                  {/* 8. Perpanjangan Tenggat Donasi */}
-                  <button
-                    onClick={() => handleAdminItemClick('deadline_extensions')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      activeView === 'admin_dashboard' && adminTab === 'deadline_extensions'
-                        ? theme.activeBg
-                        : 'text-slate-300 ' + theme.hoverBg
-                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
-                    title="Moderasi Perpanjangan Tenggat Donasi"
-                  >
-                    <Clock className="w-4 h-4 shrink-0 text-amber-400" />
-                    {(!isCollapsedDesktop || isOpenMobile) && (
-                      <span className="truncate">Perpanjangan Tenggat</span>
+                      <span className="truncate">Integritas Data &amp; Log</span>
                     )}
                   </button>
                 </nav>
@@ -723,8 +766,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {(!isCollapsedDesktop || isOpenMobile) && (
                 <div className="bg-slate-800/60 rounded-xl p-2.5 border border-slate-700/50 text-[11px] space-y-1.5">
                   <div className="flex justify-between text-slate-400">
-                    <span>Audit Status:</span>
-                    <span className="font-bold text-sky-400">1 Menunggu Review</span>
+                    <span>Antrean Review:</span>
+                    <span className={`font-bold ${totalAdminQueue > 0 ? 'text-amber-300' : 'text-emerald-300'}`}>
+                      {totalAdminQueue} Item
+                    </span>
                   </div>
                   <div className="flex justify-between text-slate-400">
                     <span>ACID Engine:</span>
