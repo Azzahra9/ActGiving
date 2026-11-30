@@ -803,20 +803,20 @@ export default function App() {
             <>
               {/* Notification Banner when browsing public catalog with a logged-in actor */}
               {currentUser.role !== 'guest' && (
-                <div className="bg-slate-900 text-white border-b border-slate-800 py-2.5 px-4">
+                <div className="bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#112B63] border-b border-blue-800/60 text-white py-2.5 px-4">
                   <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                      <span className="w-2 h-2 rounded-full bg-sky-400"></span>
                       <span>
                         Masuk sebagai: <strong>{currentUser.name}</strong> ({currentUser.role.toUpperCase()})
                       </span>
-                      <span className="text-slate-500">•</span>
-                      <span className="text-slate-300">Anda sedang melihat Beranda & Katalog Publik</span>
+                      <span className="text-blue-300/60">•</span>
+                      <span className="text-blue-200">Anda sedang melihat Beranda & Katalog Publik</span>
                     </div>
 
                     <button
                       onClick={handleReturnToWorkspace}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-colors shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1D63ED] hover:bg-blue-500 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
                     >
                       <LayoutDashboard className="w-3.5 h-3.5" />
                       <span>Kembali ke Workspace {currentUser.role.toUpperCase()} ➔</span>

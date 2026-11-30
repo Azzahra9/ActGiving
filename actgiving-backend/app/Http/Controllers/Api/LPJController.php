@@ -129,18 +129,27 @@ class LPJController extends Controller
         $fileStoredPath = null;
         $documentationPhotoUrls = [];
         $receiptPhotoUrls = [];
+        $seenDocHashes = [];
+        $seenReceiptHashes = [];
 
-        // 3a. Upload Foto Kegiatan dari documentation_photos[] maupun alias legacy activity_photos[]
-        foreach (['documentation_photos', 'activity_photos'] as $docField) {
-            if ($request->hasFile($docField)) {
-                foreach ($request->file($docField) as $photoFile) {
-                    if ($photoFile) {
-                        $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
-                        $documentationPhotoUrls[] = $uploaded['url'];
-                        if (! $proofUrl) {
-                            $proofUrl = $uploaded['url'];
-                            $fileStoredPath = $uploaded['path'];
-                        }
+        // 3a. Upload Foto Kegiatan dari documentation_photos[] (atau fallback alias legacy activity_photos[])
+        $primaryDocField = $request->hasFile('documentation_photos')
+            ? 'documentation_photos'
+            : ($request->hasFile('activity_photos') ? 'activity_photos' : null);
+
+        if ($primaryDocField) {
+            foreach ($request->file($primaryDocField) as $photoFile) {
+                if ($photoFile) {
+                    $fileKey = $photoFile->getClientOriginalName() . '_' . $photoFile->getSize() . '_' . ($photoFile->getRealPath() ? @md5_file($photoFile->getRealPath()) : '');
+                    if (isset($seenDocHashes[$fileKey])) {
+                        continue;
+                    }
+                    $seenDocHashes[$fileKey] = true;
+                    $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
+                    $documentationPhotoUrls[] = $uploaded['url'];
+                    if (! $proofUrl) {
+                        $proofUrl = $uploaded['url'];
+                        $fileStoredPath = $uploaded['path'];
                     }
                 }
             }
@@ -150,6 +159,11 @@ class LPJController extends Controller
         if (! $isVolunteerOnly && $request->hasFile('receipt_photos')) {
             foreach ($request->file('receipt_photos') as $receiptFile) {
                 if ($receiptFile) {
+                    $fileKey = $receiptFile->getClientOriginalName() . '_' . $receiptFile->getSize() . '_' . ($receiptFile->getRealPath() ? @md5_file($receiptFile->getRealPath()) : '');
+                    if (isset($seenReceiptHashes[$fileKey])) {
+                        continue;
+                    }
+                    $seenReceiptHashes[$fileKey] = true;
                     $uploaded = $this->fileUploadService->upload($receiptFile, 'lpj_proofs');
                     $receiptPhotoUrls[] = $uploaded['url'];
                     if (! $proofUrl) {
@@ -234,11 +248,13 @@ class LPJController extends Controller
             'receipt_photos' => $receiptPhotoUrls,
         ]);
 
+        $freshLpj = $lpjReport->fresh(['campaign.category', 'campaign.user']);
+
         return response()->json([
             'success' => true,
             'message' => 'Laporan Pertanggungjawaban (LPJ) berhasil diunggah. Menunggu verifikasi sah oleh Admin platform.',
             'data' => [
-                'lpj_report' => $lpjReport,
+                'lpj_report' => $freshLpj,
                 'file_stored_path' => $fileStoredPath,
                 'public_url' => $primaryProofUrl,
                 'activity_photo_urls' => $documentationPhotoUrls,
@@ -441,14 +457,22 @@ class LPJController extends Controller
             : $existingDocPhotos;
 
         $docUploaded = false;
-        foreach (['documentation_photos', 'activity_photos'] as $docField) {
-            if ($request->hasFile($docField)) {
-                foreach ($request->file($docField) as $photoFile) {
-                    if ($photoFile) {
-                        $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
-                        $baseDocPhotos[] = $uploaded['url'];
-                        $docUploaded = true;
+        $seenDocHashes = [];
+        $primaryDocField = $request->hasFile('documentation_photos')
+            ? 'documentation_photos'
+            : ($request->hasFile('activity_photos') ? 'activity_photos' : null);
+
+        if ($primaryDocField) {
+            foreach ($request->file($primaryDocField) as $photoFile) {
+                if ($photoFile) {
+                    $fileKey = $photoFile->getClientOriginalName() . '_' . $photoFile->getSize() . '_' . ($photoFile->getRealPath() ? @md5_file($photoFile->getRealPath()) : '');
+                    if (isset($seenDocHashes[$fileKey])) {
+                        continue;
                     }
+                    $seenDocHashes[$fileKey] = true;
+                    $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
+                    $baseDocPhotos[] = $uploaded['url'];
+                    $docUploaded = true;
                 }
             }
         }
@@ -464,9 +488,15 @@ class LPJController extends Controller
             : $existingReceiptPhotos;
 
         $receiptUploaded = false;
+        $seenReceiptHashes = [];
         if (! $isVolunteerOnly && $request->hasFile('receipt_photos')) {
             foreach ($request->file('receipt_photos') as $receiptFile) {
                 if ($receiptFile) {
+                    $fileKey = $receiptFile->getClientOriginalName() . '_' . $receiptFile->getSize() . '_' . ($receiptFile->getRealPath() ? @md5_file($receiptFile->getRealPath()) : '');
+                    if (isset($seenReceiptHashes[$fileKey])) {
+                        continue;
+                    }
+                    $seenReceiptHashes[$fileKey] = true;
                     $uploaded = $this->fileUploadService->upload($receiptFile, 'lpj_proofs');
                     $baseReceiptPhotos[] = $uploaded['url'];
                     $receiptUploaded = true;
@@ -513,7 +543,7 @@ class LPJController extends Controller
         $validated['rejection_reason'] = null;
 
         $lpj->update($validated);
-        $freshLpj = $lpj->fresh('campaign');
+        $freshLpj = $lpj->fresh(['campaign.category', 'campaign.user']);
 
         return response()->json([
             'success' => true,

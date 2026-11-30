@@ -57,11 +57,11 @@ export const LpjModal: React.FC<LpjModalProps> = ({
   }, 0) || campaign.filledVolunteers || 0;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
+      <div className="relative bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 my-auto max-h-[84vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Modal Header */}
-        <div className="px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/50">
+        <div className="shrink-0 px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/50">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
@@ -108,7 +108,7 @@ export const LpjModal: React.FC<LpjModalProps> = ({
         </div>
 
         {/* Modal Content */}
-        <div className="p-6 max-h-[76vh] overflow-y-auto space-y-6">
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-6">
           
           {/* Banner Status Kampanye Selesai Jika Ada LPJ Akhir yang Sah */}
           {(campaign.status === 'closed' || campaign.status === 'completed' || verifiedLpjReports.some(r => r.isFinal || r.reportType === 'final')) && (

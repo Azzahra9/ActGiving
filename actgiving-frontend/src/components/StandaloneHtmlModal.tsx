@@ -268,8 +268,8 @@ export const StandaloneHtmlModal: React.FC<StandaloneHtmlModalProps> = ({
   const isCurrentCopied = copiedKey === `${designMode}-${activeTab}`;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden relative flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8 animate-in fade-in duration-200">
+      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative flex flex-col my-auto max-h-[84vh]">
         {copyWarning && (
           <div className="px-6 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900 font-semibold">
             {copyWarning}

@@ -14,7 +14,7 @@ import {
   Layers,
   ExternalLink,
   ShieldCheck,
-  Wallet,
+  Printer,
 } from 'lucide-react';
 import { CampaignMode, LpjBudgetItem } from '../types';
 import { formatRupiah } from '../utils/format';
@@ -24,6 +24,7 @@ export interface FormalLpjDetailData {
   title: string;
   campaignTitle: string;
   campaignMode?: CampaignMode;
+  campaignCategory?: string;
   digitalRegNumber?: string;
   date: string;
   fieldLocation?: string;
@@ -76,39 +77,63 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
   const isVerified = report.status === 'verified' || report.status === 'sah';
   const isRejected = report.status === 'rejected';
   const isVolunteerOnly = report.campaignMode === 'relawan';
+  const uniqueDocPhotos = Array.from(new Set(report.documentationPhotos || []));
+  const uniqueReceiptPhotos = Array.from(new Set(report.receiptPhotos || []));
+  const docNumber = report.digitalRegNumber || `LPJ/AG/${new Date().getFullYear()}/${String(report.id).padStart(4, '0')}`;
 
   return (
     <div
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isProcessing) onClose();
       }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8 overflow-y-auto"
     >
-      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Header Dokumen Resmi */}
-        <div className="px-6 py-5 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-start justify-between gap-4 shrink-0">
+      <div className="relative w-full max-w-3xl bg-white rounded-3xl border border-slate-200/80 shadow-2xl my-auto max-h-[84vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Kop Dokumen Resmi */}
+        <div className="px-5 py-4 sm:px-6 sm:py-5 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 mt-0.5">
               <FileText className="w-5 h-5 text-sky-200" />
             </div>
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 text-blue-100 border border-white/20">
-                  Laporan Pertanggungjawaban (LPJ)
-                </span>
-                {report.digitalRegNumber && (
-                  <span className="text-[10px] font-mono font-bold text-sky-200">
-                    {report.digitalRegNumber}
-                  </span>
-                )}
+              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-200">
+                LAPORAN PERTANGGUNGJAWABAN (LPJ) REALISASI AKSI
               </div>
               <h3 className="text-base sm:text-lg font-bold text-white leading-snug">
                 {report.title}
               </h3>
-              <p className="text-xs text-blue-200 truncate">
-                Kampanye: <strong className="text-white">{report.campaignTitle}</strong>
-                {report.initiatorName ? ` • Inisiator: ${report.initiatorName}` : ''}
-              </p>
+              <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                <span className="text-[11px] font-mono font-semibold text-sky-100 bg-white/10 px-2 py-0.5 rounded-md border border-white/20">
+                  No. {docNumber}
+                </span>
+                {report.isFinal || report.reportType === 'final' ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/30 text-purple-100 border border-purple-300/40">
+                    <ShieldCheck className="w-3 h-3" />
+                    LPJ Akhir (Final)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/30 text-sky-100 border border-sky-300/40">
+                    <Layers className="w-3 h-3" />
+                    LPJ Progress (Tahapan)
+                  </span>
+                )}
+                {isVerified ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-300/40">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Terverifikasi Sah
+                  </span>
+                ) : isRejected ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/30 text-rose-100 border border-rose-300/40">
+                    <XCircle className="w-3 h-3" />
+                    Ditolak Admin
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/30 text-amber-100 border border-amber-300/40">
+                    <AlertTriangle className="w-3 h-3" />
+                    Menunggu Verifikasi
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -122,55 +147,8 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Isi Laporan Read-Only */}
-        <div className="p-6 sm:p-7 overflow-y-auto space-y-6 text-xs bg-slate-50/40">
-          {/* Status & Metadata Baris Atas */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-2">
-              {isVerified ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Terverifikasi Sah Admin
-                </span>
-              ) : isRejected ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                  Ditolak Admin (Perlu Perbaikan)
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                  Menunggu Verifikasi Admin
-                </span>
-              )}
-
-              {report.isFinal || report.reportType === 'final' ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                  <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                  LPJ Akhir (Final)
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
-                  <Layers className="w-3.5 h-3.5 text-sky-600" />
-                  LPJ Progress (Tahapan)
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                {report.date}
-              </span>
-              {report.fieldLocation && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  {report.fieldLocation}
-                </span>
-              )}
-            </div>
-          </div>
-
+        {/* Isi Dokumen Laporan Formal */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-5 text-xs bg-slate-50/40">
           {/* Kotak Alasan Penolakan dari Admin */}
           {isRejected && report.rejectionReason && (
             <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 text-rose-950 space-y-1.5">
@@ -184,147 +162,161 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
             </div>
           )}
 
-          {/* Ringkasan Realisasi & Dampak */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {!isVolunteerOnly && (
-              <div className="bg-white p-4 rounded-2xl border border-slate-200">
-                <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                  <Wallet className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Total Realisasi Dana</span>
-                </div>
-                <div className="text-base font-bold text-blue-700 font-mono mt-1">
-                  {formatRupiah(report.realizedAmount)}
-                </div>
-              </div>
-            )}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200">
-              <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Penerima Manfaat</span>
-              </div>
-              <div className="text-base font-bold text-slate-900 mt-1">
-                {report.beneficiariesCount ?? 0} Jiwa
-              </div>
+          {/* Tabel Identitas Kegiatan */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              Identitas Kegiatan
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200">
-              <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-sky-600" />
-                <span>Relawan Terlibat</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+              <div className="p-4 space-y-2.5">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Nama Program Kampanye</div>
+                  <div className="text-xs font-bold text-slate-900 mt-0.5">{report.campaignTitle}</div>
+                </div>
+                {report.campaignCategory && (
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Kategori</div>
+                    <div className="text-xs font-semibold text-slate-700 mt-0.5">{report.campaignCategory}</div>
+                  </div>
+                )}
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Penanggung Jawab (Inisiator)</div>
+                  <div className="text-xs font-semibold text-slate-800 mt-0.5">{report.initiatorName || 'Inisiator Kampanye'}</div>
+                </div>
               </div>
-              <div className="text-base font-bold text-slate-900 mt-1">
-                {report.volunteersInvolved ?? 0} Orang
+              <div className="p-4 space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Lokasi Titik Aksi</div>
+                    <div className="text-xs font-semibold text-slate-800 mt-0.5">{report.fieldLocation || '-'}</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Tanggal Pelaksanaan</div>
+                    <div className="text-xs font-semibold text-slate-800 mt-0.5">{report.date}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-slate-600">Penerima Manfaat: <strong className="text-slate-900">{report.beneficiariesCount ?? 0} Jiwa</strong></span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-sky-600" />
+                    <span className="text-slate-600">Relawan: <strong className="text-slate-900">{report.volunteersInvolved ?? 0} Orang</strong></span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Uraian Kegiatan */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Uraian Pelaksanaan Kegiatan
+          {/* Bagian I — Ringkasan & Kronologi Pelaksanaan */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2 shadow-2xs">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2">
+              Bagian I — Ringkasan &amp; Kronologi Pelaksanaan
             </h4>
-            <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+            <p className="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line pt-1">
               {report.description || '-'}
             </p>
           </div>
 
-          {/* Rincian Pos Belanja (jika mode dana / campuran dan tersedia) */}
-          {!isVolunteerOnly && report.budgetItems && report.budgetItems.length > 0 && (
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Rincian Penggunaan Anggaran ({report.budgetItems.length} Pos)
-              </h4>
+          {/* Bagian II — Rincian Realisasi Penggunaan Dana / Kontribusi Relawan */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2">
+              {isVolunteerOnly
+                ? 'Bagian II — Ringkasan Kontribusi Relawan Lapangan'
+                : 'Bagian II — Rincian Realisasi Penggunaan Dana'}
+            </h4>
+            {isVolunteerOnly ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[11px] text-slate-500">Relawan Terlibat</div>
+                  <div className="text-base font-bold text-slate-900 mt-0.5">{report.volunteersInvolved ?? 0} Orang</div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[11px] text-slate-500">Total Penerima Manfaat</div>
+                  <div className="text-base font-bold text-slate-900 mt-0.5">{report.beneficiariesCount ?? 0} Jiwa</div>
+                </div>
+              </div>
+            ) : (
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                      <th className="py-2.5 px-3.5">Uraian Pos Belanja</th>
-                      <th className="py-2.5 px-3.5 text-right">Nominal</th>
+                      <th className="py-2.5 px-3.5 w-12">No.</th>
+                      <th className="py-2.5 px-3.5">Uraian Pos Belanja / Kebutuhan</th>
+                      <th className="py-2.5 px-3.5 text-right">Nominal (Rp)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {report.budgetItems.map((item, idx) => (
-                      <tr key={idx}>
-                        <td className="py-2.5 px-3.5 text-slate-800 font-medium">{item.name}</td>
+                    {report.budgetItems && report.budgetItems.length > 0 ? (
+                      report.budgetItems.map((item, idx) => (
+                        <tr key={idx}>
+                          <td className="py-2.5 px-3.5 text-slate-500 font-mono">{idx + 1}</td>
+                          <td className="py-2.5 px-3.5 text-slate-800 font-medium">{item.name}</td>
+                          <td className="py-2.5 px-3.5 text-right font-mono font-bold text-slate-900">
+                            {formatRupiah(Number(item.amount || 0))}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td className="py-2.5 px-3.5 text-slate-500 font-mono">1</td>
+                        <td className="py-2.5 px-3.5 text-slate-800 font-medium">Realisasi Penyaluran Lapangan</td>
                         <td className="py-2.5 px-3.5 text-right font-mono font-bold text-slate-900">
-                          {formatRupiah(Number(item.amount || 0))}
+                          {formatRupiah(report.realizedAmount)}
                         </td>
                       </tr>
-                    ))}
+                    )}
+                    <tr className="bg-blue-50/80 border-t-2 border-blue-200">
+                      <td colSpan={2} className="py-3 px-3.5 font-bold text-blue-950">
+                        Total Realisasi Anggaran
+                      </td>
+                      <td className="py-3 px-3.5 text-right font-mono font-bold text-blue-700 text-sm">
+                        {formatRupiah(report.realizedAmount)}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
-              </div>
-            </div>
-          )}
-
-          {/* Galeri Foto Kegiatan Lapangan */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-blue-600" />
-                <span>Foto Kegiatan Lapangan ({report.documentationPhotos.length})</span>
-              </h4>
-            </div>
-            {report.documentationPhotos.length === 0 ? (
-              <div className="p-5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-400">
-                Belum ada foto dokumentasi kegiatan yang dilampirkan.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {report.documentationPhotos.map((url, idx) => (
-                  <a
-                    key={idx}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 block shadow-2xs"
-                  >
-                    <img
-                      src={url}
-                      alt={`Foto Kegiatan ${idx + 1}`}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                    <span className="absolute top-2 right-2 p-1 rounded-lg bg-slate-950/70 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </span>
-                  </a>
-                ))}
               </div>
             )}
           </div>
 
-          {/* Bagian Terpisah: Bukti Kuitansi / Nota (Hanya untuk kampanye yang melibatkan dana) */}
-          {!isVolunteerOnly && (
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Receipt className="w-4 h-4 text-emerald-600" />
-                  <span>Bukti Kuitansi / Nota Pembelanjaan ({report.receiptPhotos.length})</span>
-                </h4>
+          {/* Bagian III — Lampiran Dokumentasi Kegiatan & Bukti Kuitansi */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-5 shadow-2xs">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2">
+              Bagian III — Lampiran Dokumentasi Kegiatan &amp; Bukti Kuitansi
+            </h4>
+
+            {/* A. Foto Dokumentasi Kegiatan Lapangan */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <Camera className="w-4 h-4 text-blue-600" />
+                <span>A. Foto Dokumentasi Kegiatan Lapangan ({uniqueDocPhotos.length})</span>
               </div>
-              {report.receiptPhotos.length === 0 ? (
-                <div className="p-5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-400">
-                  Tidak ada lampiran bukti kuitansi terpisah pada laporan ini.
+              {uniqueDocPhotos.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-400">
+                  Belum ada foto dokumentasi kegiatan yang dilampirkan.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {report.receiptPhotos.map((url, idx) => (
+                  {uniqueDocPhotos.map((url, idx) => (
                     <a
-                      key={idx}
+                      key={url}
                       href={url}
                       target="_blank"
                       rel="noreferrer"
-                      className="group relative aspect-video rounded-xl overflow-hidden border border-emerald-200 bg-emerald-50/40 block shadow-2xs"
+                      className="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 block shadow-2xs"
                     >
                       <img
                         src={url}
-                        alt={`Bukti Kuitansi ${idx + 1}`}
+                        alt={`Foto Kegiatan ${idx + 1}`}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-slate-950/75 text-white text-[10px] font-semibold">
-                        Kuitansi #{idx + 1}
-                      </span>
                       <span className="absolute top-2 right-2 p-1 rounded-lg bg-slate-950/70 text-white opacity-0 group-hover:opacity-100 transition-opacity">
                         <ExternalLink className="w-3.5 h-3.5" />
                       </span>
@@ -333,19 +325,95 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
                 </div>
               )}
             </div>
-          )}
+
+            {/* B. Bukti Kuitansi / Nota Pembelanjaan */}
+            {!isVolunteerOnly && (
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Receipt className="w-4 h-4 text-emerald-600" />
+                  <span>B. Bukti Kuitansi / Nota Pembelanjaan ({uniqueReceiptPhotos.length})</span>
+                </div>
+                {uniqueReceiptPhotos.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-400">
+                    Tidak ada lampiran bukti kuitansi terpisah pada laporan ini.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {uniqueReceiptPhotos.map((url, idx) => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group relative aspect-video rounded-xl overflow-hidden border border-emerald-200 bg-emerald-50/40 block shadow-2xs"
+                      >
+                        <img
+                          src={url}
+                          alt={`Bukti Kuitansi ${idx + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-slate-950/75 text-white text-[10px] font-semibold">
+                          Kuitansi #{idx + 1}
+                        </span>
+                        <span className="absolute top-2 right-2 p-1 rounded-lg bg-slate-950/70 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Stempel Verifikasi Digital ActGiving */}
+          <div className="bg-slate-100/80 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                isVerified
+                  ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+                  : isRejected
+                  ? 'bg-rose-100 text-rose-700 border-rose-300'
+                  : 'bg-blue-100 text-blue-700 border-blue-300'
+              }`}>
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold text-slate-900">
+                  Stempel Verifikasi Digital ActGiving
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Dokumen tercatat secara elektronik • No. {docNumber}
+                </div>
+              </div>
+            </div>
+            <span className="text-[10px] font-mono text-slate-500">
+              {isVerified ? 'STATUS: SAH TERVERIFIKASI' : isRejected ? 'STATUS: PERLU REVISI' : 'STATUS: MENUNGGU AUDIT'}
+            </span>
+          </div>
         </div>
 
         {/* Footer Modal */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+        <div className="px-5 py-4 sm:px-6 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <button
             type="button"
-            disabled={isProcessing}
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            onClick={() => window.print()}
+            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            Tutup
+            <Printer className="w-3.5 h-3.5 text-blue-600" />
+            <span>Cetak / Simpan PDF</span>
           </button>
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isProcessing}
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Tutup
+            </button>
 
           {isAdmin && isRejected && (
             <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
@@ -387,6 +455,7 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
               <span>Terima &amp; Verifikasi LPJ</span>
             </button>
           )}
+          </div>
         </div>
       </div>
     </div>

@@ -314,11 +314,11 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
+      <div className="relative bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 my-auto max-h-[84vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div className="shrink-0 px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
@@ -338,7 +338,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
 
         {/* Modal Body: STEP 1 - Form Donasi */}
         {step === 1 && (
-          <form onSubmit={handleProceedToPayment} className="p-6 space-y-5">
+          <form onSubmit={handleProceedToPayment} className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-5">
             {/* Error Notification Banner */}
             {apiError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-start gap-2 animate-in fade-in">

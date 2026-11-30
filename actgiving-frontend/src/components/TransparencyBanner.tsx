@@ -209,8 +209,8 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
 
       {/* TRANSPARANSI LIVE AUDIT LOG MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#081736]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[88vh]">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#081736]/70 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
+          <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col my-auto max-h-[84vh]">
             {/* Modal Header */}
             <div className="px-6 py-5 bg-gradient-to-r from-[#0B1E45] to-[#132C5C] text-white flex items-start justify-between gap-4">
               <div>

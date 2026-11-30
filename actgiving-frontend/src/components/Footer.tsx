@@ -468,8 +468,8 @@ export const Footer: React.FC<FooterProps> = ({
 
       {/* MODAL TERPADU: PRIVACY POLICY, TERMS & FAQ */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-[#0B1E45] border border-white/15 w-full max-w-2xl rounded-3xl p-6 sm:p-8 text-slate-200 max-h-[85vh] overflow-y-auto shadow-2xl relative">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 sm:p-6 md:p-8 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#0B1E45] border border-white/15 w-full max-w-2xl rounded-3xl p-6 sm:p-8 text-slate-200 my-auto max-h-[84vh] overflow-y-auto shadow-2xl relative">
             <button
               type="button"
               onClick={() => setActiveModal(null)}

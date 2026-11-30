@@ -634,10 +634,33 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       e.target.value = '';
       return;
     }
-    const newUrls = validFiles.map((f) => URL.createObjectURL(f));
-    setReceiptPhotoFiles((prev) => [...prev, ...validFiles]);
-    setReceiptPhotos((prev) => [...prev, ...newUrls]);
-    showToast(`${validFiles.length} bukti kuitansi berhasil ditambahkan.`);
+
+    const existingKeys = new Set(receiptPhotoFiles.map((f) => `${f.name}_${f.size}`));
+    const nonDuplicateFiles: File[] = [];
+    const seenBatch = new Set<string>();
+    for (const file of validFiles) {
+      const key = `${file.name}_${file.size}`;
+      if (!existingKeys.has(key) && !seenBatch.has(key)) {
+        seenBatch.add(key);
+        nonDuplicateFiles.push(file);
+      }
+    }
+
+    if (nonDuplicateFiles.length === 0) {
+      showToast('Foto bukti kuitansi tersebut sudah ada dalam daftar.');
+      e.target.value = '';
+      if (receiptInputRef.current) receiptInputRef.current.value = '';
+      return;
+    }
+
+    const newUrls = nonDuplicateFiles.map((f) => URL.createObjectURL(f));
+    setReceiptPhotoFiles((prev) => {
+      const prevKeys = new Set(prev.map((f) => `${f.name}_${f.size}`));
+      const trulyNew = nonDuplicateFiles.filter((f) => !prevKeys.has(`${f.name}_${f.size}`));
+      return [...prev, ...trulyNew];
+    });
+    setReceiptPhotos((prev) => Array.from(new Set([...prev, ...newUrls])));
+    showToast(`${nonDuplicateFiles.length} bukti kuitansi berhasil ditambahkan.`);
     e.target.value = '';
     if (receiptInputRef.current) receiptInputRef.current.value = '';
   };
@@ -786,8 +809,59 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     });
   };
 
+  const buildFormalLpjDetail = (c: Campaign, lpj: LpjItem): FormalLpjDetailData => {
+    const docPhotos = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
+          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
+          lpj.photoUrl,
+        ]
+          .map((u) => resolveImageUrl(u))
+          .filter((u): u is string => Boolean(u))
+      )
+    );
+    const recPhotos = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(lpj.receiptPhotos) ? lpj.receiptPhotos : []),
+          ...(Array.isArray(lpj.receipt_photos) ? lpj.receipt_photos : []),
+          ...(c.mode !== 'relawan' && lpj.receiptUrl && !docPhotos.includes(lpj.receiptUrl)
+            ? [lpj.receiptUrl]
+            : []),
+        ]
+          .map((u) => resolveImageUrl(u))
+          .filter((u): u is string => Boolean(u))
+      )
+    );
+
+    return {
+      id: String(lpj.id),
+      title: lpj.title || 'Laporan Pertanggungjawaban',
+      campaignTitle: c.title,
+      campaignMode: c.mode,
+      campaignCategory: c.category,
+      digitalRegNumber: lpj.digitalRegNumber,
+      date: lpj.date || '-',
+      fieldLocation: lpj.fieldLocation || c.locationCity,
+      realizedAmount: Number(lpj.realizedAmount || 0),
+      beneficiariesCount: lpj.beneficiariesCount ?? 0,
+      volunteersInvolved: lpj.volunteersInvolved ?? c.filledVolunteers ?? 0,
+      description: lpj.description || '-',
+      budgetItems: lpj.budgetItems || [],
+      documentationPhotos: docPhotos,
+      receiptPhotos: recPhotos,
+      status: lpj.status || 'pending',
+      rejectionReason: lpj.rejectionReason ?? lpj.rejection_reason ?? null,
+      isFinal: Boolean(lpj.isFinal || lpj.reportType === 'final'),
+      reportType: lpj.reportType || (lpj.isFinal ? 'final' : 'progress'),
+      initiatorName: currentUser.name,
+    };
+  };
+
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingLpj) return;
     const targetCampId = selectedCampaignId || (publishableCampaigns.length > 0 ? publishableCampaigns[0].id : '');
     if (!targetCampId) {
       showToast('Pilih kampanye aktif terlebih dahulu sebelum mengunggah LPJ.');
@@ -845,9 +919,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     if (activityPhotoFiles.length > 0) {
       activityPhotoFiles.forEach((file) => {
         formData.append('documentation_photos[]', file);
-        formData.append('activity_photos[]', file);
       });
-      formData.append('proof_image', activityPhotoFiles[0]);
     }
 
     if (!isVolOnly && receiptPhotoFiles.length > 0) {
@@ -951,8 +1023,9 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       );
 
       onUpdateLpj?.(targetCampId, updatedLpj);
-      showToast(`Laporan LPJ "${updatedLpj.title}" berhasil diperbarui dan diajukan ulang ke Admin.`);
+      showToast(`Laporan LPJ "${updatedLpj.title}" berhasil diperbarui dan masuk antrean verifikasi Admin.`);
       handleCancelEditLpj();
+      setSelectedLpjDetail(buildFormalLpjDetail(currentCampaign, updatedLpj));
       return;
     }
 
@@ -989,7 +1062,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     );
 
     onAddLpj(targetCampId, newLpj);
-    showToast(`Formulir LPJ "${newLpj.title}" berhasil diunggah dan masuk antrean audit Admin!`);
+    showToast(`Formulir LPJ "${newLpj.title}" berhasil diunggah dan masuk antrean verifikasi Admin!`);
     setLpjTitle('');
     setLpjAmount('');
     setLpjDesc('');
@@ -1002,6 +1075,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     setReceiptPhotos([]);
     setReceiptPhotoFiles([]);
     setIsLpjFormOpen(false);
+    setSelectedLpjDetail(buildFormalLpjDetail(currentCampaign, newLpj));
   };
 
   return (
@@ -1808,52 +1882,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           );
 
           const openLpjFormalDetail = (c: Campaign, lpj: LpjItem) => {
-            const docPhotos = Array.from(
-              new Set(
-                [
-                  ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
-                  ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
-                  lpj.photoUrl,
-                ]
-                  .map((u) => resolveImageUrl(u))
-                  .filter((u): u is string => Boolean(u))
-              )
-            );
-            const recPhotos = Array.from(
-              new Set(
-                [
-                  ...(Array.isArray(lpj.receiptPhotos) ? lpj.receiptPhotos : []),
-                  ...(Array.isArray(lpj.receipt_photos) ? lpj.receipt_photos : []),
-                  ...(c.mode !== 'relawan' && lpj.receiptUrl && !docPhotos.includes(lpj.receiptUrl)
-                    ? [lpj.receiptUrl]
-                    : []),
-                ]
-                  .map((u) => resolveImageUrl(u))
-                  .filter((u): u is string => Boolean(u))
-              )
-            );
-
-            setSelectedLpjDetail({
-              id: String(lpj.id),
-              title: lpj.title || 'Laporan Pertanggungjawaban',
-              campaignTitle: c.title,
-              campaignMode: c.mode,
-              digitalRegNumber: lpj.digitalRegNumber,
-              date: lpj.date || '-',
-              fieldLocation: lpj.fieldLocation || c.locationCity,
-              realizedAmount: Number(lpj.realizedAmount || 0),
-              beneficiariesCount: lpj.beneficiariesCount ?? 0,
-              volunteersInvolved: lpj.volunteersInvolved ?? c.filledVolunteers ?? 0,
-              description: lpj.description || '-',
-              budgetItems: lpj.budgetItems || [],
-              documentationPhotos: docPhotos,
-              receiptPhotos: recPhotos,
-              status: lpj.status || 'pending',
-              rejectionReason: lpj.rejectionReason ?? lpj.rejection_reason ?? null,
-              isFinal: Boolean(lpj.isFinal || lpj.reportType === 'final'),
-              reportType: lpj.reportType || (lpj.isFinal ? 'final' : 'progress'),
-              initiatorName: currentUser.name,
-            });
+            setSelectedLpjDetail(buildFormalLpjDetail(c, lpj));
           };
 
           return (
@@ -2439,8 +2468,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
         {/* MODAL POP-UP DETAIL PROFIL RELAWAN LENGKAP                              */}
         {/* ========================================================================= */}
         {selectedVolunteerModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 flex flex-col">
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
+            <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[84vh] flex flex-col">
               {/* Modal Header */}
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-blue-50/50">
                 <div className="flex items-center gap-2.5">
@@ -2803,11 +2832,11 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSubmittingLpj) handleCancelEditLpj();
           }}
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8"
         >
           <div
             id="lpj-form-container"
-            className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            className="bg-white rounded-3xl max-w-3xl w-full my-auto max-h-[84vh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
           >
             <div className="px-6 py-4 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">

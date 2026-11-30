@@ -1987,8 +1987,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
 
       {/* MODAL: Preview E-Sertifikat */}
       {selectedCertCamp && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200/80 my-auto max-h-[84vh] overflow-y-auto space-y-6 animate-in fade-in zoom-in-95">
             
             <div className="border-4 border-double border-blue-400/60 p-6 sm:p-8 rounded-2xl bg-blue-50/20 text-center relative overflow-hidden">
               <div className="absolute top-2 right-2 text-[9px] font-mono text-slate-400">
