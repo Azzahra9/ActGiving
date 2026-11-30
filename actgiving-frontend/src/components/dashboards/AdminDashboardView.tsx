@@ -1222,9 +1222,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           >
             <FileText className="w-4 h-4" />
             <span>Verifikasi LPJ</span>
-            {(adminSummary?.pending_lpjs ?? displayLpjList.filter((l) => l.status === 'pending' || l.status === 'pending_audit').length) > 0 && (
+            {(adminSummary?.pending_lpjs ?? displayLpjList.filter((l) => l.status === 'pending').length) > 0 && (
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'audit_lpj' ? 'bg-white/20 text-white' : 'bg-rose-500 text-white'}`}>
-                {adminSummary?.pending_lpjs ?? displayLpjList.filter((l) => l.status === 'pending' || l.status === 'pending_audit').length}
+                {adminSummary?.pending_lpjs ?? displayLpjList.filter((l) => l.status === 'pending').length}
               </span>
             )}
           </button>
@@ -1765,7 +1765,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <span>Detail</span>
                         </button>
 
-                        {!isVerified ? (
+                        {isVerified ? (
+                          <button
+                            type="button"
+                            disabled={isProcessingLpj}
+                            onClick={() => handleUnverifyLpj(lpj.id)}
+                            className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Batalkan Sah</span>
+                          </button>
+                        ) : isRejectedLpj ? (
+                          <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                            Menunggu Revisi Inisiator
+                          </span>
+                        ) : (
                           <>
                             <button
                               type="button"
@@ -1786,16 +1800,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               <span>Tolak LPJ</span>
                             </button>
                           </>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={isProcessingLpj}
-                            onClick={() => handleUnverifyLpj(lpj.id)}
-                            className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>Batalkan Sah</span>
-                          </button>
                         )}
                       </div>
                     </div>

@@ -347,6 +347,12 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
             Tutup
           </button>
 
+          {isAdmin && isRejected && (
+            <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              Menunggu Revisi Inisiator
+            </span>
+          )}
+
           {isAdmin && isVerified && onUnverify && (
             <button
               type="button"
@@ -358,7 +364,7 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
             </button>
           )}
 
-          {isAdmin && !isVerified && onRequestReject && (
+          {isAdmin && !isVerified && !isRejected && onRequestReject && (
             <button
               type="button"
               disabled={isProcessing}
@@ -370,7 +376,7 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
             </button>
           )}
 
-          {isAdmin && !isVerified && onApprove && (
+          {isAdmin && !isVerified && !isRejected && onApprove && (
             <button
               type="button"
               disabled={isProcessing}
