@@ -249,6 +249,10 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
     canMarkCompleted: typeof item.can_mark_completed === 'boolean' ? item.can_mark_completed : undefined,
     completionLockReason: item.completion_lock_reason ?? null,
     schedules: Array.isArray(item.schedules) ? item.schedules : [],
+    has_schedule_conflict: Boolean(item.has_schedule_conflict),
+    conflict_reason: item.conflict_reason ?? null,
+    same_day_warning: Boolean(item.same_day_warning),
+    same_day_missions: Array.isArray(item.same_day_missions) ? item.same_day_missions : [],
     disbursements: Array.isArray(item.disbursements) ? item.disbursements : [],
   };
 };

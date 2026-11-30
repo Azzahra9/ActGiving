@@ -13,17 +13,21 @@ import {
   Share2,
   Flag,
   Check,
-  Lock
+  Lock,
+  AlertTriangle,
+  Info
 } from 'lucide-react';
-import { Campaign, VolunteerRegistrationStatus } from '../types';
+import { Campaign, VolunteerRegistrationEntry, VolunteerRegistrationStatus } from '../types';
 import { formatRupiah } from '../utils/format';
 import campaignService, { getDonationDeadlineSummary, resolveImageUrl } from '../services/campaignService';
+import { evaluateCampaignScheduleConflict } from '../utils/volunteerScheduleConflict';
 
 interface CampaignDetailModalProps {
   campaign: Campaign | null;
   isOpen: boolean;
   onClose: () => void;
   volunteerStatus?: VolunteerRegistrationStatus | null;
+  volunteerRegistrations?: VolunteerRegistrationEntry[];
   onDonateClick: (campaign: Campaign) => void;
   onVolunteerClick: (campaign: Campaign) => void;
   onGoToVolunteerSchedule?: () => void;
@@ -36,6 +40,7 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
   isOpen,
   onClose,
   volunteerStatus,
+  volunteerRegistrations = [],
   onDonateClick,
   onVolunteerClick,
   onGoToVolunteerSchedule,
@@ -83,6 +88,7 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
   ).length;
   const totalLpjCount = (active.lpjReports || []).length;
   const extensionLogs = Array.isArray(active.deadlineExtensionLogs) ? active.deadlineExtensionLogs : [];
+  const scheduleConflict = evaluateCampaignScheduleConflict(active, volunteerRegistrations);
 
   const fundPercent =
     active.targetFunds && active.collectedFunds
@@ -495,6 +501,45 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
             </div>
           )}
 
+          {/* Indikator Bentrok / Hari Sama (Sebelum Tombol Daftar Diklik) */}
+          {!isClosed &&
+            (isRelawanMode || isKeduanyaMode) &&
+            (!volunteerStatus || volunteerStatus === 'rejected') &&
+            scheduleConflict.hasConflict && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-rose-950">⚠ Jadwal Misi Bertabrakan</div>
+                  <p className="leading-relaxed">
+                    {scheduleConflict.conflictReason}
+                  </p>
+                </div>
+              </div>
+            )}
+
+          {!isClosed &&
+            (isRelawanMode || isKeduanyaMode) &&
+            (!volunteerStatus || volunteerStatus === 'rejected') &&
+            !scheduleConflict.hasConflict &&
+            scheduleConflict.hasSameDayWarning && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-amber-900">
+                    ℹ Anda memiliki misi lain di tanggal ini
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    Jam kegiatan tidak bertabrakan, sehingga Anda masih dapat mendaftar pada misi ini:
+                    {scheduleConflict.sameDayMissions.length > 0 &&
+                      ` (${scheduleConflict.sameDayMissions
+                        .map((m) => `${m.missionTitle} ${m.startTime}–${m.endTime}`)
+                        .join(', ')})`}
+                    .
+                  </p>
+                </div>
+              </div>
+            )}
+
           {/* Action CTA & Tombol Bagikan */}
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -553,6 +598,16 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
                   >
                     <Lock className="w-4 h-4 text-rose-500" />
                     <span>Pendaftaran Ditolak</span>
+                  </button>
+                ) : scheduleConflict.hasConflict ? (
+                  <button
+                    type="button"
+                    disabled
+                    title={scheduleConflict.conflictReason || 'Jadwal misi bertabrakan'}
+                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-rose-50 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    <span>⚠ Jadwal Bentrok</span>
                   </button>
                 ) : (
                   <button

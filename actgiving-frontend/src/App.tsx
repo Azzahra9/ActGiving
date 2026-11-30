@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from './context/AuthContext';
 import api from './lib/axios';
-import campaignService, { isDummyImageUrl } from './services/campaignService';
-import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats, VolunteerRegistrationStatus } from './types';
+import campaignService, { isDummyImageUrl, mapBackendCampaignToFrontend } from './services/campaignService';
+import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats, VolunteerRegistrationStatus, VolunteerRegistrationEntry } from './types';
 import { DEFAULT_VOLUNTEER_STATS } from './utils/volunteerStats';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
@@ -60,6 +60,7 @@ export default function App() {
   const [adminTab, setAdminTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions'>('moderasi');
   const [volunteerStats, setVolunteerStats] = useState<VolunteerStats>(DEFAULT_VOLUNTEER_STATS);
   const [volunteerStatusMap, setVolunteerStatusMap] = useState<Record<string, VolunteerRegistrationStatus>>({});
+  const [volunteerRegistrations, setVolunteerRegistrations] = useState<VolunteerRegistrationEntry[]>([]);
   const [volunteerSuccessToast, setVolunteerSuccessToast] = useState<string | null>(null);
   const [pendingVolunteersCount, setPendingVolunteersCount] = useState<number>(0);
   const [pendingLpjCount, setPendingLpjCount] = useState<number>(0);
@@ -70,13 +71,26 @@ export default function App() {
       const regItems = regRes?.data?.data?.data || regRes?.data?.data || [];
       if (Array.isArray(regItems)) {
         const nextMap: Record<string, VolunteerRegistrationStatus> = {};
+        const mappedEntries: VolunteerRegistrationEntry[] = [];
         regItems.forEach((r: any) => {
           const cid = r?.campaign_id ?? r?.campaign?.id;
+          const st = String(r.status || 'pending').toLowerCase() as VolunteerRegistrationStatus;
           if (cid != null) {
-            nextMap[String(cid)] = String(r.status || 'pending').toLowerCase() as VolunteerRegistrationStatus;
+            nextMap[String(cid)] = st;
+          }
+          if (r && r.campaign) {
+            mappedEntries.push({
+              id: r.id,
+              campaign_id: r.campaign_id ?? r.campaign.id,
+              status: st,
+              skills: r.skills,
+              created_at: r.created_at,
+              campaign: mapBackendCampaignToFrontend(r.campaign),
+            });
           }
         });
         setVolunteerStatusMap(nextMap);
+        setVolunteerRegistrations(mappedEntries);
       }
     } catch {
       // Abaikan jika belum terautentikasi
@@ -87,6 +101,7 @@ export default function App() {
     if (currentUser.role === 'guest') {
       setVolunteerStats(DEFAULT_VOLUNTEER_STATS);
       setVolunteerStatusMap({});
+      setVolunteerRegistrations([]);
       setPendingVolunteersCount(0);
       setPendingLpjCount(0);
     } else {
@@ -655,6 +670,7 @@ export default function App() {
               <CampaignCatalog
                 campaigns={filteredCampaigns}
                 volunteerStatusMap={volunteerStatusMap}
+                volunteerRegistrations={volunteerRegistrations}
                 isLoading={isLoadingCampaigns}
                 error={campaignError}
                 onRetry={() => {
@@ -916,6 +932,7 @@ export default function App() {
         isOpen={!!detailCampaign}
         onClose={() => setDetailCampaign(null)}
         volunteerStatus={detailCampaign ? volunteerStatusMap[detailCampaign.id] : null}
+        volunteerRegistrations={volunteerRegistrations}
         onDonateClick={(camp) => setCheckoutCampaign(camp)}
         onVolunteerClick={(camp) => setVolunteerCampaign(camp)}
         onGoToVolunteerSchedule={() => {
@@ -933,6 +950,7 @@ export default function App() {
         onClose={() => setVolunteerCampaign(null)}
         onVolunteerSuccess={handleVolunteerSuccess}
         currentUser={currentUser}
+        volunteerRegistrations={volunteerRegistrations}
         onNavigateToDashboard={() => {
           setVolunteerCampaign(null);
           setActiveView('relawan_dashboard');

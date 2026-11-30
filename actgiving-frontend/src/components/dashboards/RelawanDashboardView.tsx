@@ -23,6 +23,7 @@ import {
   getScheduleTimeStatus,
   isScheduleAttended,
 } from '../../utils/volunteerStats';
+import { evaluateCampaignScheduleConflict } from '../../utils/volunteerScheduleConflict';
 
 const STANDARD_VOLUNTEER_SKILLS = [
   'Pertolongan Pertama (P3K)',
@@ -101,6 +102,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const [registeredCampaigns, setRegisteredCampaigns] = useState<Campaign[]>([]);
   const [allRegistrations, setAllRegistrations] = useState<VolunteerRegistrationEntry[]>([]);
   const [registeringCampId, setRegisteringCampId] = useState<string | null>(null);
+  const [registerErrorBanner, setRegisterErrorBanner] = useState<string | null>(null);
   const [registerSuccessBanner, setRegisterSuccessBanner] = useState<{
     campaignTitle: string;
     message: string;
@@ -130,6 +132,7 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
 
   const handleRegisterVolunteerMission = async (camp: Campaign) => {
     if (registeringCampId) return;
+    setRegisterErrorBanner(null);
     setRegisteringCampId(camp.id);
     try {
       const res = await api.post(`/campaigns/${camp.id}/volunteer-register`, {
@@ -141,8 +144,12 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
       const regData = res?.data?.data?.registration || res?.data?.data;
       const regStatus: VolunteerRegistrationStatus =
         (regData?.status as VolunteerRegistrationStatus) || 'pending';
-      const successMessage =
+      const hasSameDayWarning = Boolean(res?.data?.same_day_warning || res?.data?.data?.same_day_warning);
+      const baseSuccessMessage =
         'Pendaftaran misi berhasil dikirim! Status kamu saat ini: Menunggu Persetujuan Inisiator. Kamu akan mendapat akses jadwal & QR presensi setelah disetujui.';
+      const successMessage = hasSameDayWarning
+        ? `${baseSuccessMessage} (ℹ Catatan: Anda memiliki misi lain di tanggal yang sama pada jam berbeda.)`
+        : baseSuccessMessage;
 
       setRegisterSuccessBanner({
         campaignTitle: camp.title,
@@ -176,12 +183,20 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
         showToast(msg, 'success');
         fetchVolunteerData();
         onRegistrationUpdated?.();
-      } else if (onOpenVolunteerModal && (statusCode === 401 || statusCode === 422)) {
+      } else if (statusCode === 422) {
+        const msg =
+          err?.response?.data?.message ||
+          'Pendaftaran ditolak karena bentrok jadwal atau kampanye tidak memenuhi syarat.';
+        setRegisterErrorBanner(msg);
+        showToast(msg, 'error');
+        fetchVolunteerData();
+      } else if (onOpenVolunteerModal && statusCode === 401) {
         onOpenVolunteerModal(camp);
       } else {
         const msg =
           err?.response?.data?.message ||
           'Gagal mengirim pendaftaran misi. Silakan coba beberapa saat lagi.';
+        setRegisterErrorBanner(msg);
         showToast(msg, 'error');
       }
     } finally {
@@ -612,6 +627,32 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Banner Error Pendaftaran / Bentrok Jadwal (HTTP 422) */}
+        {registerErrorBanner && (
+          <div
+            role="alert"
+            className="mt-5 bg-rose-50 border border-rose-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-950 shadow-xs animate-in fade-in"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-bold text-rose-900 text-xs sm:text-sm">
+                  Pendaftaran Misi Tidak Dapat Diproses
+                </div>
+                <p className="leading-relaxed text-rose-800">{registerErrorBanner}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRegisterErrorBanner(null)}
+              aria-label="Tutup pemberitahuan error"
+              className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-200/60 transition-colors cursor-pointer self-end sm:self-center"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Alert Banner Menonjol Setelah Berhasil Mendaftar Misi */}
         {registerSuccessBanner && (
@@ -1361,6 +1402,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                   const isRejected = regStatus === 'rejected';
                   const isQuotaFull = (camp.targetVolunteers || 0) > 0 && remainingQuota <= 0;
                   const isRegistering = registeringCampId === camp.id;
+                  const scheduleConflict = evaluateCampaignScheduleConflict(camp, allRegistrations);
+                  const firstSched = Array.isArray(camp.schedules) && camp.schedules.length > 0 ? camp.schedules[0] : null;
 
                   return (
                     <div
@@ -1415,6 +1458,17 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                             <span>Sisa Kuota:</span>
                             <strong className="text-blue-600">{remainingQuota} Relawan Lagi</strong>
                           </div>
+                          {firstSched && (
+                            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-600 bg-blue-50/60 border border-blue-100 px-2.5 py-1.5 rounded-xl">
+                              <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                              <span className="truncate font-medium">
+                                {formatIndoDate(firstSched.event_date)}
+                                {firstSched.start_time && firstSched.end_time
+                                  ? ` • ${String(firstSched.start_time).slice(0, 5)}–${String(firstSched.end_time).slice(0, 5)}`
+                                  : ''}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1451,6 +1505,26 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                               Lamaran Anda pada misi ini belum disetujui inisiator.
                             </p>
                           </div>
+                        ) : scheduleConflict.hasConflict ? (
+                          <div className="space-y-1.5">
+                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 leading-relaxed">
+                              <strong className="block text-rose-950">Bentrok Jadwal Misi:</strong>
+                              <span>
+                                {scheduleConflict.conflictingMissionTitle
+                                  ? `Bertabrakan dengan '${scheduleConflict.conflictingMissionTitle}' (${scheduleConflict.conflictingTimeRange}).`
+                                  : scheduleConflict.conflictReason}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled
+                              title={scheduleConflict.conflictReason || 'Jadwal bentrok'}
+                              className="w-full py-2.5 px-3 bg-rose-50 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                            >
+                              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                              <span>⚠ Jadwal Bentrok</span>
+                            </button>
+                          </div>
                         ) : isQuotaFull ? (
                           <button
                             type="button"
@@ -1460,24 +1534,37 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                             <span>Kuota Relawan Penuh</span>
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleRegisterVolunteerMission(camp)}
-                            disabled={isRegistering}
-                            className="w-full py-2.5 px-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            {isRegistering ? (
-                              <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                                <span>Mengirim Pendaftaran...</span>
-                              </>
-                            ) : (
-                              <>
-                                <HeartHandshake className="w-4 h-4" />
-                                <span>Daftar Jadi Relawan</span>
-                              </>
+                          <>
+                            {scheduleConflict.hasSameDayWarning && (
+                              <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold flex items-start gap-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                                <span>
+                                  ℹ Anda memiliki misi lain di tanggal ini
+                                  {scheduleConflict.sameDayMissions.length > 0
+                                    ? ` (${scheduleConflict.sameDayMissions[0].startTime}–${scheduleConflict.sameDayMissions[0].endTime})`
+                                    : ''}
+                                </span>
+                              </div>
                             )}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRegisterVolunteerMission(camp)}
+                              disabled={isRegistering}
+                              className="w-full py-2.5 px-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              {isRegistering ? (
+                                <>
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                  <span>Mengirim Pendaftaran...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <HeartHandshake className="w-4 h-4" />
+                                  <span>Daftar Jadi Relawan</span>
+                                </>
+                              )}
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>

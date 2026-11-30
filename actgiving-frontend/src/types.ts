@@ -132,6 +132,8 @@ export interface VolunteerRegistrationEntry {
   skills?: string;
   created_at?: string;
   campaign: Campaign;
+  has_schedule_conflict?: boolean;
+  conflict_reason?: string | null;
 }
 
 export interface VolunteerStats {
@@ -195,6 +197,11 @@ export interface Campaign {
   completionLockReason?: string | null;
   // Jadwal & Misi Harian
   schedules?: CampaignSchedule[];
+  // Deteksi Bentrok Jadwal Relawan (dari Backend)
+  has_schedule_conflict?: boolean;
+  conflict_reason?: string | null;
+  same_day_warning?: boolean;
+  same_day_missions?: any[];
   // Pencairan Dana (Disbursements)
   disbursements?: DisbursementRecord[];
 }

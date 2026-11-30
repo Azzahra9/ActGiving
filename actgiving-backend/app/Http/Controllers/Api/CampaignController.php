@@ -78,6 +78,41 @@ class CampaignController extends Controller
         $perPage = min(50, max(1, (int) $request->input('per_page', 10)));
         $campaigns = $query->latest()->paginate($perPage);
 
+        $authUser = $request->user('sanctum');
+        if ($authUser) {
+            $userRegs = VolunteerRegistration::with(['campaign.schedules'])
+                ->where('user_id', $authUser->id)
+                ->whereIn('status', ['pending', 'accepted'])
+                ->whereHas('campaign', function ($q) {
+                    $q->whereNotIn('status', ['completed', 'stopped', 'rejected', 'suspended', 'closed', 'draft']);
+                })
+                ->get();
+
+            $campaigns->getCollection()->transform(function (Campaign $camp) use ($authUser, $userRegs) {
+                $eval = CampaignSchedule::evaluateUserCampaignSchedule(
+                    (int) $authUser->id,
+                    $camp,
+                    ['pending', 'accepted'],
+                    $userRegs,
+                    'register'
+                );
+                $camp->setAttribute('has_schedule_conflict', $eval['has_schedule_conflict']);
+                $camp->setAttribute('conflict_reason', $eval['conflict_reason']);
+                $camp->setAttribute('same_day_warning', $eval['same_day_warning']);
+                $camp->setAttribute('same_day_missions', $eval['same_day_missions']);
+
+                if ($camp->relationLoaded('schedules')) {
+                    $camp->schedules->each(function (CampaignSchedule $sched) use ($eval) {
+                        $sc = $eval['schedule_conflicts'][$sched->id] ?? null;
+                        $sched->setAttribute('has_schedule_conflict', (bool) ($sc['has_schedule_conflict'] ?? false));
+                        $sched->setAttribute('conflict_reason', $sc['conflict_reason'] ?? null);
+                    });
+                }
+
+                return $camp;
+            });
+        }
+
         return response()->json([
             'success' => true,
             'data' => $campaigns,
@@ -253,6 +288,28 @@ class CampaignController extends Controller
                 'success' => false,
                 'message' => 'Kampanye belum disetujui untuk tayang ke publik.',
             ], 404);
+        }
+
+        if ($authUser) {
+            $eval = CampaignSchedule::evaluateUserCampaignSchedule(
+                (int) $authUser->id,
+                $campaign,
+                ['pending', 'accepted'],
+                null,
+                'register'
+            );
+            $campaign->setAttribute('has_schedule_conflict', $eval['has_schedule_conflict']);
+            $campaign->setAttribute('conflict_reason', $eval['conflict_reason']);
+            $campaign->setAttribute('same_day_warning', $eval['same_day_warning']);
+            $campaign->setAttribute('same_day_missions', $eval['same_day_missions']);
+
+            if ($campaign->relationLoaded('schedules')) {
+                $campaign->schedules->each(function (CampaignSchedule $sched) use ($eval) {
+                    $sc = $eval['schedule_conflicts'][$sched->id] ?? null;
+                    $sched->setAttribute('has_schedule_conflict', (bool) ($sc['has_schedule_conflict'] ?? false));
+                    $sched->setAttribute('conflict_reason', $sc['conflict_reason'] ?? null);
+                });
+            }
         }
 
         return response()->json([

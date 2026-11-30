@@ -7,14 +7,17 @@ import {
   CheckCircle2,
   Lock,
   Users,
+  AlertTriangle,
 } from 'lucide-react';
-import { Campaign, VolunteerRegistrationStatus } from '../types';
+import { Campaign, VolunteerRegistrationEntry, VolunteerRegistrationStatus } from '../types';
 import { formatRupiah } from '../utils/format';
 import { getDonationDeadlineSummary, resolveImageUrl } from '../services/campaignService';
+import { evaluateCampaignScheduleConflict } from '../utils/volunteerScheduleConflict';
 
 interface CampaignCardProps {
   campaign: Campaign;
   volunteerStatus?: VolunteerRegistrationStatus | null;
+  volunteerRegistrations?: VolunteerRegistrationEntry[];
   onDonateClick: (campaign: Campaign) => void;
   onVolunteerClick: (campaign: Campaign) => void;
   onGoToVolunteerSchedule?: () => void;
@@ -26,6 +29,7 @@ interface CampaignCardProps {
 export const CampaignCard: React.FC<CampaignCardProps> = ({
   campaign,
   volunteerStatus,
+  volunteerRegistrations = [],
   onDonateClick,
   onVolunteerClick,
   onGoToVolunteerSchedule,
@@ -60,6 +64,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
   const isVolunteerQuotaFull =
     (campaign.targetVolunteers || 0) > 0 &&
     (campaign.filledVolunteers || 0) >= (campaign.targetVolunteers || 0);
+  const scheduleConflict = evaluateCampaignScheduleConflict(campaign, volunteerRegistrations);
 
   const deadlineFooterLabel = (() => {
     if (isClosed) return 'Kampanye selesai';
@@ -282,6 +287,17 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   <Lock className="w-3 h-3" />
                   <span>{isClosed ? 'Selesai' : 'Kuota Penuh'}</span>
                 </button>
+              ) : scheduleConflict.hasConflict ? (
+                <button
+                  type="button"
+                  disabled
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-300 text-[11px] font-bold inline-flex items-center gap-1 cursor-not-allowed shrink-0"
+                  title={scheduleConflict.conflictReason || 'Jadwal bentrok'}
+                >
+                  <AlertTriangle className="w-3 h-3 text-rose-600" />
+                  <span>⚠ Jadwal Bentrok</span>
+                </button>
               ) : (
                 <button
                   type="button"
@@ -289,9 +305,14 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                     e.stopPropagation();
                     onVolunteerClick(campaign);
                   }}
+                  title={
+                    scheduleConflict.hasSameDayWarning
+                      ? 'ℹ Anda memiliki misi lain di tanggal ini (jam berbeda)'
+                      : undefined
+                  }
                   className="px-4 py-1.5 rounded-full border border-[#1D63ED] text-[#1D63ED] hover:bg-[#1D63ED] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
                 >
-                  Daftar Jadi Relawan
+                  {scheduleConflict.hasSameDayWarning ? 'Daftar (Misi Lain Hari Sama)' : 'Daftar Jadi Relawan'}
                 </button>
               )
             ) : isClosed || !donationSummary.isOpen ? (

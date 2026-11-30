@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Mail\VolunteerStatusMail;
 use App\Models\Campaign;
+use App\Models\CampaignSchedule;
 use App\Models\User;
 use App\Models\VolunteerRegistration;
 use Illuminate\Http\JsonResponse;
@@ -124,6 +125,23 @@ class VolunteerRegistrationController extends Controller
                 ], 409);
             }
 
+            // Validasi Deteksi Bentrok Jadwal Relawan terhadap pendaftaran aktif (pending / accepted)
+            $scheduleCheck = CampaignSchedule::evaluateUserCampaignSchedule(
+                (int) $currentUser->id,
+                $campaign,
+                ['pending', 'accepted'],
+                null,
+                'register'
+            );
+
+            if ($scheduleCheck['has_schedule_conflict']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $scheduleCheck['conflict_reason'],
+                    'conflict' => $scheduleCheck['conflict'],
+                ], 422);
+            }
+
             // Catat pendaftaran misi relawan
             $registration = VolunteerRegistration::create([
                 'campaign_id' => $campaign->id,
@@ -138,10 +156,14 @@ class VolunteerRegistrationController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Akun relawan resmi berhasil dibuat dan lamaran misi telah dikirim!',
+                'same_day_warning' => $scheduleCheck['same_day_warning'],
+                'same_day_missions' => $scheduleCheck['same_day_missions'],
                 'data' => [
                     'id' => $registration->id,
                     'status' => $registration->status,
                     'registration' => $registration,
+                    'same_day_warning' => $scheduleCheck['same_day_warning'],
+                    'same_day_missions' => $scheduleCheck['same_day_missions'],
                     'user' => [
                         'id' => $currentUser->id,
                         'name' => $currentUser->name,
@@ -389,8 +411,24 @@ class VolunteerRegistrationController extends Controller
             $newStatus = $validated['status'];
 
             if ($newStatus === 'accepted') {
-                // Jika status sebelumnya bukan accepted, periksa ketersediaan kuota
+                // Jika status sebelumnya bukan accepted, periksa bentrok jadwal terhadap misi yang sudah accepted & ketersediaan kuota
                 if ($registration->status !== 'accepted') {
+                    $approveConflict = CampaignSchedule::evaluateUserCampaignSchedule(
+                        (int) $registration->user_id,
+                        $campaign,
+                        ['accepted'],
+                        null,
+                        'approve'
+                    );
+
+                    if ($approveConflict['has_schedule_conflict']) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => $approveConflict['conflict_reason'],
+                            'conflict' => $approveConflict['conflict'],
+                        ], 422);
+                    }
+
                     if ($campaign->target_volunteers > 0 && $campaign->current_volunteers >= $campaign->target_volunteers) {
                         return response()->json([
                             'success' => false,

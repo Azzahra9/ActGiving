@@ -3,9 +3,10 @@ import {
   X, Users, Calendar, Clock, MapPin, CheckCircle2, ShieldCheck, 
   Send, AlertCircle, Lock, Eye, EyeOff, UserPlus, ArrowRight, Loader2 
 } from 'lucide-react';
-import { Campaign, UserProfile, VolunteerRegistrationStatus } from '../types';
+import { Campaign, UserProfile, VolunteerRegistrationEntry, VolunteerRegistrationStatus } from '../types';
 import api, { setAuthToken } from '../lib/axios';
 import { useAuth, mapBackendUserToProfile } from '../context/AuthContext';
+import { evaluateCampaignScheduleConflict } from '../utils/volunteerScheduleConflict';
 
 interface VolunteerModalProps {
   campaign: Campaign | null;
@@ -13,6 +14,7 @@ interface VolunteerModalProps {
   onClose: () => void;
   onVolunteerSuccess: (campaignId: string, status?: VolunteerRegistrationStatus) => void;
   currentUser?: UserProfile;
+  volunteerRegistrations?: VolunteerRegistrationEntry[];
   onNavigateToDashboard?: () => void;
 }
 
@@ -22,6 +24,7 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
   onClose,
   onVolunteerSuccess,
   currentUser,
+  volunteerRegistrations = [],
   onNavigateToDashboard
 }) => {
   const { setUser } = useAuth();
@@ -50,6 +53,7 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
   if (!isOpen || !campaign) return null;
 
   const remainingQuota = (campaign.targetVolunteers || 0) - (campaign.filledVolunteers || 0);
+  const scheduleConflict = evaluateCampaignScheduleConflict(campaign, volunteerRegistrations);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -334,12 +338,35 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
                 )}
               </div>
 
+                {scheduleConflict.hasConflict ? (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-xs text-rose-900">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold block">⚠ Jadwal Bentrok</span>
+                      <span>{scheduleConflict.conflictReason}</span>
+                    </div>
+                  </div>
+                ) : scheduleConflict.hasSameDayWarning ? (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 text-xs text-amber-900">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold block">ℹ Anda memiliki misi lain di tanggal ini</span>
+                      <span>Jam pelaksanaan tidak bertabrakan sehingga Anda tetap dapat mendaftar.</span>
+                    </div>
+                  </div>
+                ) : null}
+
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                disabled={isSubmitting || scheduleConflict.hasConflict}
+                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                {isSubmitting ? (
+                {scheduleConflict.hasConflict ? (
+                  <>
+                    <AlertCircle className="w-4 h-4" />
+                    <span>⚠ Jadwal Bentrok</span>
+                  </>
+                ) : isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Memproses Akun & Lamaran...</span>

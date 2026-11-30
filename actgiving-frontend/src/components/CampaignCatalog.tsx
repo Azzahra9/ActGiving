@@ -12,12 +12,13 @@ import {
   Filter,
   X,
 } from 'lucide-react';
-import { Campaign, VolunteerRegistrationStatus } from '../types';
+import { Campaign, VolunteerRegistrationEntry, VolunteerRegistrationStatus } from '../types';
 import { CampaignCard } from './CampaignCard';
 
 interface CampaignCatalogProps {
   campaigns: Campaign[];
   volunteerStatusMap?: Record<string, VolunteerRegistrationStatus>;
+  volunteerRegistrations?: VolunteerRegistrationEntry[];
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -43,6 +44,7 @@ interface CampaignCatalogProps {
 export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
   campaigns,
   volunteerStatusMap,
+  volunteerRegistrations,
   isLoading = false,
   error = null,
   onRetry,
@@ -382,6 +384,7 @@ export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
                 key={campaign.id}
                 campaign={campaign}
                 volunteerStatus={volunteerStatusMap?.[campaign.id]}
+                volunteerRegistrations={volunteerRegistrations}
                 onDonateClick={onDonateClick}
                 onVolunteerClick={onVolunteerClick}
                 onGoToVolunteerSchedule={onGoToVolunteerSchedule}
@@ -416,6 +419,7 @@ export const CampaignCatalog: React.FC<CampaignCatalogProps> = ({
                   key={campaign.id}
                   campaign={campaign}
                   volunteerStatus={volunteerStatusMap?.[campaign.id]}
+                  volunteerRegistrations={volunteerRegistrations}
                   onDonateClick={onDonateClick}
                   onVolunteerClick={onVolunteerClick}
                   onGoToVolunteerSchedule={onGoToVolunteerSchedule}

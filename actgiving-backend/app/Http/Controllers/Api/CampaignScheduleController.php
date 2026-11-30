@@ -53,7 +53,7 @@ class CampaignScheduleController extends Controller
      *
      * @unauthenticated
      */
-    public function index($campaign_id): JsonResponse
+    public function index(Request $request, $campaign_id): JsonResponse
     {
         $campaign = Campaign::findOrFail($campaign_id);
 
@@ -61,6 +61,22 @@ class CampaignScheduleController extends Controller
             ->orderBy('event_date', 'asc')
             ->orderBy('start_time', 'asc')
             ->get();
+
+        $authUser = $this->resolveUser($request);
+        if ($authUser) {
+            $eval = CampaignSchedule::evaluateUserCampaignSchedule(
+                (int) $authUser->id,
+                $campaign,
+                ['pending', 'accepted'],
+                null,
+                'register'
+            );
+            $schedules->each(function (CampaignSchedule $sched) use ($eval) {
+                $sc = $eval['schedule_conflicts'][$sched->id] ?? null;
+                $sched->setAttribute('has_schedule_conflict', (bool) ($sc['has_schedule_conflict'] ?? false));
+                $sched->setAttribute('conflict_reason', $sc['conflict_reason'] ?? null);
+            });
+        }
 
         return response()->json([
             'success' => true,
