@@ -1,14 +1,14 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from './context/AuthContext';
 import campaignService, { isDummyImageUrl } from './services/campaignService';
-import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats } from './types';
+import { Campaign, DigitalInvoice, UserProfile, LpjItem, ActiveView, DEFAULT_GUEST_USER, VolunteerStats, PublicStats } from './types';
 import { DEFAULT_VOLUNTEER_STATS } from './utils/volunteerStats';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { HowItWorks } from './components/HowItWorks';
 import { CampaignCatalog } from './components/CampaignCatalog';
+import { TransparencyBanner } from './components/TransparencyBanner';
 import { ActivityPhotoGallery } from './components/ActivityPhotoGallery';
-import { LiveCounter } from './components/LiveCounter';
 import { Sidebar } from './components/Sidebar';
 import { RelawanDashboardView } from './components/dashboards/RelawanDashboardView';
 import { InisiatorDashboardView } from './components/dashboards/InisiatorDashboardView';
@@ -76,6 +76,27 @@ export default function App() {
   const [totalDonationRp, setTotalDonationRp] = useState<number>(0);
   const [totalVolunteers, setTotalVolunteers] = useState<number>(0);
   const [completedPrograms, setCompletedPrograms] = useState<number>(0);
+  const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState<boolean>(true);
+  const [isCatalogExpanded, setIsCatalogExpanded] = useState<boolean>(false);
+  const [isLiveTransparencyOpen, setIsLiveTransparencyOpen] = useState<boolean>(false);
+
+  const fetchPublicStats = useCallback(async () => {
+    setIsLoadingStats(true);
+    try {
+      const stats = await campaignService.getPublicStats();
+      if (stats) {
+        setPublicStats(stats);
+        setTotalDonationRp(stats.total_donations_rp ?? 0);
+        setTotalVolunteers(stats.total_active_volunteers ?? 0);
+        setCompletedPrograms(stats.completed_programs_count ?? 0);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat statistik publik dari backend API:', err);
+    } finally {
+      setIsLoadingStats(false);
+    }
+  }, []);
 
   // Fetch real campaigns from Laravel REST API (GET /api/campaigns)
   const fetchCampaigns = useCallback(async () => {
@@ -99,9 +120,9 @@ export default function App() {
       const dynamicDonations = validCampaigns.reduce((acc, c) => acc + (c.collectedFunds || 0), 0);
       const dynamicVolunteers = validCampaigns.reduce((acc, c) => acc + (c.filledVolunteers || 0), 0);
       const dynamicCompleted = validCampaigns.filter(c => c.status === 'completed' || c.status === 'closed').length;
-      setTotalDonationRp(dynamicDonations);
-      setTotalVolunteers(dynamicVolunteers);
-      setCompletedPrograms(dynamicCompleted);
+      setTotalDonationRp((prev) => Math.max(prev, dynamicDonations));
+      setTotalVolunteers((prev) => Math.max(prev, dynamicVolunteers));
+      setCompletedPrograms((prev) => Math.max(prev, dynamicCompleted));
     } catch (err: any) {
       console.warn('Gagal memuat kampanye dari backend API:', err);
       setCampaignError('Tidak dapat terhubung ke server ActGiving saat ini. Silakan coba muat ulang beberapa saat lagi.');
@@ -116,7 +137,8 @@ export default function App() {
 
   useEffect(() => {
     fetchCampaigns();
-  }, [fetchCampaigns]);
+    fetchPublicStats();
+  }, [fetchCampaigns, fetchPublicStats]);
 
   // Multi-Filter Search States (SRS Subbab 2.3 Point 2)
   const [searchQuery, setSearchQuery] = useState('');
@@ -283,8 +305,17 @@ export default function App() {
       })
     );
 
-    // 2. Mutate Global Live Counter
+    // 2. Mutate Global Live Counter & PublicStats
     setTotalDonationRp((prev) => prev + amount);
+    setPublicStats((prev) =>
+      prev
+        ? {
+            ...prev,
+            total_donations_rp: (prev.total_donations_rp || 0) + amount,
+          }
+        : prev
+    );
+    fetchPublicStats();
   };
 
   // Atomic State Mutation for Volunteer Registration (UC-02)
@@ -302,8 +333,17 @@ export default function App() {
       })
     );
 
-    // 2. Mutate Global Live Counter
+    // 2. Mutate Global Live Counter & PublicStats
     setTotalVolunteers((prev) => prev + 1);
+    setPublicStats((prev) =>
+      prev
+        ? {
+            ...prev,
+            total_active_volunteers: (prev.total_active_volunteers || 0) + 1,
+          }
+        : prev
+    );
+    fetchPublicStats();
 
     // 3. Record in current volunteer's joined campaigns
     setCurrentUser((prev) => ({
@@ -454,6 +494,15 @@ export default function App() {
           onOpenAdminPanel={() => setActiveView('admin_dashboard')}
           onOpenRelawanActivity={() => setActiveView('relawan_dashboard')}
           onOpenInisiatorDashboard={() => setActiveView('inisiator_dashboard')}
+          onExploreCatalog={() => {
+            setActiveView('public');
+            setIsCatalogExpanded(true);
+            setTimeout(() => {
+              const el = document.getElementById('katalog-aksi');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }, 80);
+          }}
+          onOpenLiveTransparency={() => setIsLiveTransparencyOpen(true)}
           onSelectUser={handleSelectUser}
           onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
           isCollapsedDesktop={isCollapsedDesktop}
@@ -541,18 +590,27 @@ export default function App() {
                 </div>
               )}
 
-              {/* 2. Hero Section */}
+              {/* 2. Hero Section Asimetris + 4 Kartu Metrik Mengambang */}
               <HeroSection
                 campaigns={campaigns}
+                publicStats={publicStats}
+                totalDonationRp={totalDonationRp}
+                totalVolunteers={totalVolunteers}
+                isLoadingStats={isLoadingStats}
                 onViewLpj={(camp) => setLpjCampaign(camp)}
+                onDetailClick={(camp) => setDetailCampaign(camp)}
+                onOpenLiveTransparency={() => setIsLiveTransparencyOpen(true)}
               />
 
-              {/* 3. Katalog Aksi Terdekat 3 Mode Kampanye */}
+              {/* 3. Section Kampanye Terbaru & Eksplorasi Katalog */}
               <CampaignCatalog
                 campaigns={filteredCampaigns}
                 isLoading={isLoadingCampaigns}
                 error={campaignError}
-                onRetry={fetchCampaigns}
+                onRetry={() => {
+                  fetchCampaigns();
+                  fetchPublicStats();
+                }}
                 onDonateClick={(camp) => setCheckoutCampaign(camp)}
                 onVolunteerClick={(camp) => setVolunteerCampaign(camp)}
                 onViewLpjClick={(camp) => setLpjCampaign(camp)}
@@ -561,15 +619,33 @@ export default function App() {
                 onResetFilters={handleResetFilters}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
+                searchQuery={searchQuery}
+                onSearchQueryChange={setSearchQuery}
+                selectedCity={selectedCity}
+                onSelectCity={setSelectedCity}
+                selectedMode={selectedMode}
+                onSelectMode={setSelectedMode}
+                isExpanded={isCatalogExpanded}
+                onToggleExpanded={setIsCatalogExpanded}
               />
 
-              {/* 4. Dokumentasi Foto Kegiatan Lapangan & LPJ Digital Terhubung */}
+              {/* 4. Banner Gelap Transparansi Terpadu & Modal Transparansi Live */}
+              <TransparencyBanner
+                publicStats={publicStats}
+                campaigns={campaigns}
+                onViewLpj={(camp) => setLpjCampaign(camp)}
+                isLiveModalOpen={isLiveTransparencyOpen}
+                onOpenLiveModal={() => setIsLiveTransparencyOpen(true)}
+                onCloseLiveModal={() => setIsLiveTransparencyOpen(false)}
+              />
+
+              {/* 5. Dokumentasi Foto Kegiatan Lapangan & LPJ Digital Terhubung */}
               <ActivityPhotoGallery
-                campaigns={filteredCampaigns}
+                campaigns={campaigns}
                 onViewLpj={(camp) => setLpjCampaign(camp)}
               />
 
-              {/* 5. Seksi Tutorial Interaktif "Cara Kerja ActGiving" */}
+              {/* 6. Seksi Tiga Jalur Kontribusi & Panduan Interaktif */}
               <HowItWorks
                 onOpenCreateCampaign={() => setIsCreateOpen(true)}
                 onOpenAuth={() => setIsAuthOpen(true)}

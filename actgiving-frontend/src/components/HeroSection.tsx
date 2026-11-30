@@ -1,42 +1,44 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  MapPin, 
-  ArrowRight, 
-  FileText,
+import {
+  ArrowRight,
+  Play,
+  Wallet,
+  Users,
+  UsersRound,
   ShieldCheck,
-  Sparkles,
-  Heart,
-  Coins
+  MapPin,
+  HeartHandshake,
 } from 'lucide-react';
-import { Campaign, LpjItem } from '../types';
-import { formatRupiah } from '../utils/format';
+import { Campaign, LpjItem, PublicStats } from '../types';
+import { formatRupiah, formatNumber } from '../utils/format';
 import { campaignService, resolveImageUrl } from '../services/campaignService';
 import { LpjModal } from './LpjModal';
 
 export interface HeroSectionProps {
   campaigns?: Campaign[];
+  publicStats?: PublicStats | null;
+  totalDonationRp?: number;
+  totalVolunteers?: number;
+  isLoadingStats?: boolean;
   onViewLpj?: (campaign: Campaign) => void;
-  searchQuery?: string;
-  setSearchQuery?: (query: string) => void;
-  selectedCity?: string;
-  setSelectedCity?: (city: string) => void;
-  selectedCategory?: string;
-  setSelectedCategory?: (cat: string) => void;
-  selectedMode?: string;
-  setSelectedMode?: (mode: string) => void;
-  onResetFilters?: () => void;
-  activeFilterCount?: number;
+  onDetailClick?: (campaign: Campaign) => void;
+  onOpenLiveTransparency?: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   campaigns: propCampaigns,
+  publicStats,
+  totalDonationRp = 0,
+  totalVolunteers = 0,
+  isLoadingStats = false,
   onViewLpj,
+  onDetailClick,
+  onOpenLiveTransparency,
 }) => {
   const [internalCampaigns, setInternalCampaigns] = useState<Campaign[]>([]);
   const [localModalCampaign, setLocalModalCampaign] = useState<Campaign | null>(null);
   const [heroImgError, setHeroImgError] = useState(false);
 
-  // Jika props.campaigns tidak disediakan dari parent, panggil langsung dari REST API
   useEffect(() => {
     if (propCampaigns === undefined) {
       campaignService
@@ -54,408 +56,323 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const activeCampaigns = propCampaigns ?? internalCampaigns;
 
-  // 1. Ekstrak data LPJ yang berstatus 'sah' atau 'verified', lalu urutkan berdasarkan tanggal terbaru
-  const verifiedLpjs = useMemo(() => {
-    const list: {
-      lpj: LpjItem;
-      campaign: Campaign;
-      timestamp: number;
-    }[] = [];
+  // Ekstrak LPJ terverifikasi terbaru & kampanye dengan foto nyata dari database
+  const heroMedia = useMemo(() => {
+    const lpjList: { lpj: LpjItem; campaign: Campaign; timestamp: number; photo?: string }[] = [];
 
     (activeCampaigns || [])
-      .filter((camp) => camp && (camp.status === 'active' || camp.status === 'closed' || camp.status === 'completed' || !camp.status))
+      .filter((c) => c && (c.status === 'active' || c.status === 'closed' || c.status === 'completed' || !c.status))
       .forEach((campaign) => {
         const rawReports = Array.isArray(campaign.lpjReports)
           ? campaign.lpjReports
-          : (Array.isArray((campaign as any).lpj_reports) ? (campaign as any).lpj_reports : []);
+          : Array.isArray((campaign as any).lpj_reports)
+          ? (campaign as any).lpj_reports
+          : [];
 
         rawReports.forEach((lpj: any) => {
           if (!lpj) return;
-          const status = lpj.status;
-          if (status === 'verified' || status === 'sah') {
+          if (lpj.status === 'verified' || lpj.status === 'sah') {
             const rawDate =
               lpj.verified_at ||
-              (lpj as any).verifiedAt ||
+              lpj.verifiedAt ||
               lpj.report_date ||
-              (lpj as any).reportDate ||
+              lpj.reportDate ||
               lpj.createdAt ||
-              (lpj as any).created_at ||
-              lpj.date ||
-              (lpj as any).tanggal_kegiatan;
+              lpj.created_at ||
+              lpj.date;
 
-            let timestamp = 0;
-            if (rawDate) {
-              const parsed = new Date(rawDate).getTime();
-              if (!isNaN(parsed)) {
-                timestamp = parsed;
-              }
-            }
-            if (!timestamp) {
-              const numId = Number(lpj.id);
-              if (!isNaN(numId)) timestamp = numId;
-            }
+            const parsed = rawDate ? new Date(rawDate).getTime() : 0;
+            const timestamp = !Number.isNaN(parsed) && parsed > 0 ? parsed : Number(lpj.id) || 0;
 
-            list.push({
+            const photos = [
+              ...(Array.isArray(lpj.activity_photos) ? lpj.activity_photos : []),
+              ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
+              ...(Array.isArray(lpj.photos) ? lpj.photos : []),
+              lpj.photoUrl,
+              lpj.photo_url,
+              lpj.receiptUrl,
+              lpj.proof_image_url,
+            ]
+              .map((u) => resolveImageUrl(u))
+              .filter((u): u is string => Boolean(u));
+
+            lpjList.push({
               lpj,
               campaign,
               timestamp,
+              photo: photos[0] || resolveImageUrl(campaign.imageUrl),
             });
           }
         });
       });
 
-    // Urutkan dari tanggal rilis/verifikasi terbaru
-    list.sort((a, b) => b.timestamp - a.timestamp);
-    return list;
+    lpjList.sort((a, b) => b.timestamp - a.timestamp);
+    const latestVerifiedWithPhoto = lpjList.find((x) => Boolean(x.photo)) || lpjList[0] || null;
+    if (latestVerifiedWithPhoto?.photo) {
+      return {
+        photoUrl: latestVerifiedWithPhoto.photo,
+        title:
+          (latestVerifiedWithPhoto.lpj as any)?.judul_kegiatan ||
+          latestVerifiedWithPhoto.lpj.title ||
+          latestVerifiedWithPhoto.campaign.title,
+        location:
+          (latestVerifiedWithPhoto.lpj as any)?.lokasi_aksi ||
+          latestVerifiedWithPhoto.lpj.fieldLocation ||
+          latestVerifiedWithPhoto.campaign.locationCity,
+        campaign: latestVerifiedWithPhoto.campaign,
+        isLpj: true,
+      };
+    }
+
+    const campaignWithPhoto = (activeCampaigns || []).find((c) => Boolean(resolveImageUrl(c?.imageUrl)));
+    if (campaignWithPhoto) {
+      return {
+        photoUrl: resolveImageUrl(campaignWithPhoto.imageUrl),
+        title: campaignWithPhoto.title,
+        location: campaignWithPhoto.locationCity,
+        campaign: campaignWithPhoto,
+        isLpj: false,
+      };
+    }
+
+    return null;
   }, [activeCampaigns]);
-
-  // Ekstrak 1 data LPJ terverifikasi paling terbaru (index 0)
-  const latestEntry = verifiedLpjs[0] || null;
-  const latestLpj = latestEntry?.lpj;
-  const latestCampaign = latestEntry?.campaign;
-
-  // 2. Data Binding:
-  // a. Foto: foto pertama dari activity_photos atau imageUrl kampanye (tanpa fallback dummy)
-  const rawPhotos = latestLpj
-    ? [
-        ...(Array.isArray((latestLpj as any).activity_photos) ? (latestLpj as any).activity_photos : []),
-        ...(Array.isArray(latestLpj.activityPhotos) ? latestLpj.activityPhotos : []),
-        ...(Array.isArray((latestLpj as any).photos) ? (latestLpj as any).photos : []),
-        latestLpj.photoUrl,
-        (latestLpj as any).photo_url,
-        latestLpj.receiptUrl,
-        (latestLpj as any).proof_image_url,
-      ]
-        .map((u) => resolveImageUrl(u))
-        .filter((u): u is string => Boolean(u))
-    : [];
-
-  const displayPhoto =
-    rawPhotos[0] ||
-    resolveImageUrl(latestCampaign?.imageUrl) ||
-    undefined;
 
   useEffect(() => {
     setHeroImgError(false);
-  }, [displayPhoto]);
+  }, [heroMedia?.photoUrl]);
 
-  const hasHeroPhoto = Boolean(displayPhoto && !heroImgError);
+  const hasHeroPhoto = Boolean(heroMedia?.photoUrl && !heroImgError);
 
-  // b. Judul kegiatan atau judul kampanye terkait
-  const displayTitle =
-    (latestLpj as any)?.judul_kegiatan ||
-    latestLpj?.title ||
-    latestCampaign?.title ||
-    'Penyaluran Bantuan Lapangan';
-
-  // c. Lokasi aksi atau lokasi kampanye
-  const displayLocation =
-    (latestLpj as any)?.lokasi_aksi ||
-    latestLpj?.fieldLocation ||
-    (latestLpj as any)?.field_location ||
-    (latestLpj as any)?.location ||
-    latestCampaign?.locationCity ||
-    'Posko Aksi Lapangan';
-
-  // d. Tanggal rilis LPJ
-  const rawDate =
-    latestLpj?.date ||
-    latestLpj?.createdAt ||
-    (latestLpj as any)?.created_at ||
-    (latestLpj as any)?.report_date ||
-    (latestLpj as any)?.tanggal_kegiatan ||
-    (latestLpj as any)?.verified_at;
-
-  let displayDate = 'Terbaru';
-  if (rawDate) {
-    try {
-      const d = new Date(rawDate);
-      if (!isNaN(d.getTime())) {
-        displayDate = d.toLocaleDateString('id-ID', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        });
-      } else {
-        displayDate = String(rawDate);
-      }
-    } catch {
-      displayDate = String(rawDate);
+  const handlePhotoClick = () => {
+    if (!heroMedia?.campaign) return;
+    if (heroMedia.isLpj) {
+      if (onViewLpj) onViewLpj(heroMedia.campaign);
+      else setLocalModalCampaign(heroMedia.campaign);
+    } else if (onDetailClick) {
+      onDetailClick(heroMedia.campaign);
     }
-  }
+  };
 
-  // e. Angka Realisasi Dinamis: total_realisasi, relawan_terlibat, penerima_manfaat
-  const totalRealisasi = Number(
-    (latestLpj as any)?.total_realisasi ??
-    latestLpj?.realizedAmount ??
-    (latestLpj as any)?.amount_spent ??
-    (latestLpj as any)?.realized_amount ??
-    0
-  );
+  // Hitung fallback dinamis dari kampanye bila publicStats belum selesai dimuat (tetap 0 dummy hardcoded)
+  const fallbackMetrics = useMemo(() => {
+    let totalBeneficiaries = 0;
+    let totalLpj = 0;
+    let verifiedLpj = 0;
 
-  const relawanTerlibat = Number(
-    (latestLpj as any)?.relawan_terlibat ??
-    latestLpj?.volunteersInvolved ??
-    (latestLpj as any)?.volunteers_involved ??
-    latestCampaign?.filledVolunteers ??
-    0
-  );
+    (activeCampaigns || []).forEach((camp) => {
+      const reports = Array.isArray(camp?.lpjReports) ? camp.lpjReports : [];
+      totalLpj += reports.length;
+      reports.forEach((r) => {
+        if (r && (r.status === 'verified' || r.status === 'sah')) {
+          verifiedLpj += 1;
+          totalBeneficiaries += Number(r.beneficiariesCount || (r as any).beneficiaries_count || 0);
+        }
+      });
+    });
 
-  const penerimaManfaat = Number(
-    (latestLpj as any)?.penerima_manfaat ??
-    latestLpj?.beneficiariesCount ??
-    (latestLpj as any)?.beneficiaries_count ??
-    0
-  );
+    const pct = totalLpj > 0 ? Math.round((verifiedLpj / totalLpj) * 100) : 0;
+    return { totalBeneficiaries, verifiedLpj, totalLpj, pct };
+  }, [activeCampaigns]);
 
-  // 3. Interaktivitas Tombol: buka LpjModal
-  const handleOpenLpjModal = () => {
-    if (!latestCampaign) return;
-    if (onViewLpj) {
-      onViewLpj(latestCampaign);
-    } else {
-      setLocalModalCampaign(latestCampaign);
+  const displayDonationsRp = Math.max(publicStats?.total_donations_rp ?? 0, totalDonationRp);
+  const displayBeneficiaries = publicStats?.total_beneficiaries ?? fallbackMetrics.totalBeneficiaries;
+  const displayVolunteers = Math.max(publicStats?.total_active_volunteers ?? 0, totalVolunteers);
+  const displayLpjPct = publicStats?.verified_lpj_percentage ?? fallbackMetrics.pct;
+  const displayLpjCount = publicStats?.verified_lpj_count ?? fallbackMetrics.verifiedLpj;
+  const displayTotalLpj = publicStats?.total_lpj_count ?? fallbackMetrics.totalLpj;
+
+  const handleLearnTransparency = () => {
+    const el = document.getElementById('transparansi-terpadu');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else if (onOpenLiveTransparency) {
+      onOpenLiveTransparency();
     }
   };
 
   return (
-    <section className="relative overflow-hidden pt-12 pb-14 lg:pt-16 lg:pb-18 bg-gradient-to-b from-blue-50/50 via-white to-surface-bg border-b border-slate-200/80">
-      {/* Background Subtle Shapes & Ambient Glow */}
-      <div className="absolute top-0 inset-x-0 h-96 bg-radial from-blue-200/30 via-sky-100/10 to-transparent pointer-events-none" />
-      <div className="absolute inset-0 opacity-[0.025] bg-[radial-gradient(#2563eb_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
+    <section className="relative overflow-hidden bg-gradient-to-b from-[#F4F8FF] via-white to-[#F8FAFC] pt-8 pb-12 lg:pt-12 lg:pb-16">
+      {/* Soft organic blue wave accents on top-right background */}
+      <div className="absolute -top-24 -right-24 w-[540px] h-[540px] rounded-full bg-[#DBEAFE]/55 blur-3xl pointer-events-none" />
+      <div className="absolute top-28 right-1/4 w-72 h-72 rounded-full bg-[#EFF6FF] blur-2xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        
-        {/* ========================================================= */}
-        {/* HERO TWO-COLUMN: LEFT HEADLINE & RIGHT OVERLAPPING CARDS   */}
-        {/* ========================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-          
-          {/* LEFT COLUMN: HEADLINE, DESCRIPTION & TRUST STATS */}
-          <div className="lg:col-span-7 text-left">
-            
-            {/* Top Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/70 text-brand-blue text-xs font-semibold mb-6 shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse"></span>
-              <span>Guest Checkout Tanpa Login • Transparansi Form LPJ Real-Time</span>
+        {/* ASYMMETRIC TWO-COLUMN HERO */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* LEFT COLUMN: BADGE, HEADLINE, SUBTITLE, DUAL CTA */}
+          <div className="lg:col-span-6 text-left z-10">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D63ED] text-[11px] font-bold uppercase tracking-wider mb-5">
+              <span>DONASI</span>
+              <span className="text-blue-400">•</span>
+              <span>RELAWAN</span>
+              <span className="text-blue-400">•</span>
+              <span>TRANSPARANSI</span>
             </div>
 
-            {/* Headline */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.18] font-sans">
-              Kebaikan Nyata, <span className="text-brand-blue">Tercatat Terbuka</span> Hingga Titik Lapangan.
+            <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-tight leading-[1.15] font-sans">
+              <span className="block text-[#0B1E45]">Setiap Kebaikan Punya Cerita.</span>
+              <span className="block text-[#1D63ED] mt-1">Setiap Donasi Punya Bukti.</span>
             </h1>
 
-            {/* Subheading */}
-            <p className="mt-5 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-              Salurkan bantuan donasi secara instan menggunakan QRIS & Virtual Account tanpa hambatan login. Pantau foto kegiatan dan laporan pertanggungjawaban digital langsung yang diisi oleh inisiator terverifikasi.
+            <p className="mt-5 text-sm sm:text-base text-slate-600 leading-relaxed max-w-lg">
+              Salurkan bantuan, bergabung dalam aksi sosial, dan pantau realisasi donasi secara transparan.
             </p>
 
-            {/* Dual Action CTA Buttons */}
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="mt-7 flex flex-wrap items-center gap-3.5">
               <a
                 href="#katalog-aksi"
-                className="px-6 py-3.5 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white text-xs sm:text-sm font-bold shadow-lg shadow-brand-blue/25 transition-all flex items-center gap-2 hover:scale-[1.02]"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#1D63ED] hover:bg-[#1752C9] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#1D63ED]/25 transition-all hover:scale-[1.02]"
               >
-                <span>Pilih Aksi Kebaikan</span>
+                <span>Jelajahi Kampanye</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
 
-              <a
-                href="#galeri-kegiatan"
-                className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold border border-slate-300 shadow-xs transition-all flex items-center gap-2"
+              <button
+                type="button"
+                onClick={handleLearnTransparency}
+                className="inline-flex items-center gap-2.5 px-5 py-3.5 rounded-full bg-white hover:bg-blue-50/70 text-[#0B1E45] text-xs sm:text-sm font-bold border border-slate-200 hover:border-blue-200 shadow-xs transition-all cursor-pointer"
               >
-                <span>Lihat Foto Kegiatan Lapangan</span>
-              </a>
+                <span className="w-6 h-6 rounded-full bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center">
+                  <Play className="w-3 h-3 fill-[#1D63ED] ml-0.5" />
+                </span>
+                <span>Pelajari Transparansi</span>
+              </button>
             </div>
-
-            {/* 3 Trust Metric Indicators */}
-            <div className="mt-10 pt-8 border-t border-slate-200/80 grid grid-cols-3 gap-6 max-w-lg">
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-slate-900 font-sans">
-                  100%
-                </div>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">
-                  Bebas Biaya Admin
-                </div>
-              </div>
-
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-slate-900 font-sans">
-                  QRIS & VA
-                </div>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">
-                  Verifikasi Otomatis
-                </div>
-              </div>
-
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-slate-900 font-sans">
-                  Live Foto
-                </div>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">
-                  Dokumentasi Riil
-                </div>
-              </div>
-            </div>
-
           </div>
 
-          {/* RIGHT COLUMN: OVERLAPPING CARDS */}
-          <div className="lg:col-span-5 flex justify-center lg:justify-end relative">
-            
-            {/* Background Decorative Offset Card (layered depth) */}
-            <div 
-              className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 w-full max-w-md h-full rounded-3xl bg-gradient-to-br from-brand-blue/20 via-sky-400/10 to-transparent border border-blue-200/50 transform rotate-2 pointer-events-none hidden sm:block"
+          {/* RIGHT COLUMN: ORGANIC WAVE-MASKED FIELD PHOTO */}
+          <div className="lg:col-span-6 relative flex justify-center lg:justify-end">
+            {/* Soft blue organic wave shape behind photo */}
+            <svg
+              viewBox="0 0 600 480"
+              className="w-full max-w-[560px] h-auto select-none pointer-events-none absolute -top-6 -right-4 text-[#DBEAFE]/70"
               aria-hidden="true"
-            />
+            >
+              <path
+                fill="currentColor"
+                d="M110,45 C220,-15 410,5 510,85 C600,158 595,310 510,395 C425,480 235,465 130,415 C25,365 -20,210 30,115 C50,77 75,64 110,45 Z"
+              />
+            </svg>
 
-            {latestEntry && latestCampaign ? (
-              /* Main Foreground Card: Penyaluran Terverifikasi Terkini Dinamis */
-              <div className="relative w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
-                
-                {/* Card Header Pill & Timestamp */}
-                <div className="flex items-center justify-between gap-2 mb-3.5">
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-brand-blue border border-blue-200/60 uppercase tracking-wider flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-brand-blue" />
-                    Penyaluran Terverifikasi Terkini
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-medium truncate max-w-[45%] text-right" title={displayDate}>
-                    {displayDate}
-                  </span>
-                </div>
-
-                {/* Photo Container with Location Pin */}
-                <div 
-                  onClick={handleOpenLpjModal}
-                  className="relative h-48 sm:h-52 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 group cursor-pointer"
-                  title="Klik untuk melihat bukti foto & kuitansi LPJ digital"
-                >
-                  {hasHeroPhoto && (
-                    <>
-                      <img
-                        src={displayPhoto}
-                        alt={displayTitle}
-                        referrerPolicy="no-referrer"
-                        onError={() => setHeroImgError(true)}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-navy-darkest/70 via-transparent to-transparent pointer-events-none" />
-                    </>
-                  )}
-                  
-                  {/* Location Overlay Pin on Photo */}
-                  <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-navy-darkest/80 backdrop-blur-xs text-white text-[11px] font-medium border border-white/10 shadow-xs max-w-[90%]">
-                    <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                    <span className="truncate">{displayLocation}</span>
-                  </div>
-                </div>
-
-                {/* Content Body */}
-                <div className="mt-3.5">
-                  <h3 
-                    onClick={handleOpenLpjModal}
-                    className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2 hover:text-brand-blue cursor-pointer transition-colors"
-                    title={displayTitle}
-                  >
-                    {displayTitle}
-                  </h3>
-                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    Realisasi LPJ senilai <strong className="text-slate-900">{formatRupiah(totalRealisasi)}</strong>
-                    {relawanTerlibat > 0 && penerimaManfaat > 0 ? (
-                      <>
-                        {' '}didistribusikan langsung oleh <strong className="text-slate-800">{relawanTerlibat} relawan</strong> untuk{' '}
-                        <strong className="text-slate-800">{penerimaManfaat} warga</strong> terdampak.
-                      </>
-                    ) : relawanTerlibat > 0 ? (
-                      <>
-                        {' '}didistribusikan langsung oleh <strong className="text-slate-800">{relawanTerlibat} relawan</strong> di lapangan.
-                      </>
-                    ) : penerimaManfaat > 0 ? (
-                      <>
-                        {' '}disalurkan untuk <strong className="text-slate-800">{penerimaManfaat} warga</strong> penerima manfaat.
-                      </>
-                    ) : (
-                      <> disalurkan secara transparan dan akuntabel di lokasi posko.</>
-                    )}
-                  </p>
-
-                  {/* Proof Link Action */}
-                  <button
-                    type="button"
-                    onClick={handleOpenLpjModal}
-                    className="mt-4 w-full py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 text-brand-blue text-xs font-semibold border border-slate-200/80 hover:border-blue-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Lihat Bukti Foto & Kuitansi LPJ Digital</span>
-                  </button>
-                </div>
-
-              </div>
-            ) : (
-              /* Empty State Placeholder: Mengundang Donatur untuk Berdonasi */
-              <div className="relative w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-5 sm:p-6 transition-transform duration-300 hover:-translate-y-1">
-                {/* Card Header Pill & Timestamp */}
-                <div className="flex items-center justify-between gap-2 mb-3.5">
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/70 uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-amber-500" />
-                    Kawal Penyaluran Pertama
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-medium">
-                    100% Transparan
-                  </span>
-                </div>
-
-                {/* Photo / Graphic Container */}
-                <div className="relative h-48 sm:h-52 rounded-xl overflow-hidden bg-gradient-to-br from-blue-600 via-sky-600 to-indigo-700 p-6 flex flex-col items-center justify-center text-center shadow-inner group">
-                  <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px] opacity-15" />
-                  
-                  <div className="relative z-10 flex flex-col items-center">
-                    <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center mb-3 shadow-inner">
-                      <Heart className="w-6 h-6 text-white animate-pulse" />
+            <div
+              onClick={handlePhotoClick}
+              className={`relative w-full max-w-[560px] aspect-[16/11] overflow-hidden shadow-2xl shadow-blue-950/15 border-4 border-white ${
+                heroMedia?.campaign ? 'cursor-pointer group' : ''
+              }`}
+              style={{
+                borderRadius: '38% 18% 28% 36% / 24% 28% 22% 34%',
+              }}
+              title={heroMedia?.campaign ? 'Klik untuk melihat detail & dokumentasi lapangan' : undefined}
+            >
+              {hasHeroPhoto ? (
+                <>
+                  <img
+                    src={heroMedia!.photoUrl}
+                    alt={heroMedia!.title}
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeroImgError(true)}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1E45]/70 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3 pointer-events-none">
+                    <div className="bg-[#0B1E45]/80 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border border-white/15 max-w-[85%]">
+                      <div className="flex items-center gap-1.5 text-[11px] text-sky-300 font-semibold">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{heroMedia?.location || 'Indonesia'}</span>
+                      </div>
+                      <p className="text-xs font-bold line-clamp-1 mt-0.5">{heroMedia?.title}</p>
                     </div>
-                    <h4 className="font-bold text-base sm:text-lg text-white leading-tight">
-                      Mulai Aksi Kebaikan
-                    </h4>
-                    <p className="text-xs text-blue-100 mt-1 max-w-xs leading-relaxed">
-                      Salurkan donasi Anda sekarang untuk menggerakkan penyaluran bantuan langsung ke posko kemanusiaan.
+                  </div>
+                </>
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-[#1D63ED] via-[#2563EB] to-[#0B1E45] flex flex-col items-center justify-center p-8 text-center text-white relative">
+                  <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:18px_18px]" />
+                  <div className="relative z-10 flex flex-col items-center max-w-xs">
+                    <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center mb-3 border border-white/20">
+                      <HeartHandshake className="w-7 h-7 text-white" />
+                    </div>
+                    <p className="text-base font-extrabold tracking-tight">Aksi Nyata Terverifikasi</p>
+                    <p className="text-xs text-blue-100 mt-1.5 leading-relaxed">
+                      Dokumentasi foto kegiatan lapangan &amp; laporan LPJ digital akan tampil otomatis setelah kampanye diverifikasi.
                     </p>
                   </div>
-
-                  {/* Location Overlay Pin on Photo */}
-                  <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-navy-darkest/80 backdrop-blur-xs text-white text-[11px] font-medium border border-white/10 shadow-xs">
-                    <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                    <span>Seluruh Posko Lapangan Indonesia</span>
-                  </div>
                 </div>
-
-                {/* Content Body */}
-                <div className="mt-3.5">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                    Jadilah Bagian dari Jejak Kebaikan Ini
-                  </h3>
-                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    Setiap bantuan yang disalurkan akan dilaporkan secara akuntabel dan transparan melalui linimasa LPJ digital terbuka.
-                  </p>
-
-                  {/* Action Link to Catalog */}
-                  <a
-                    href="#katalog-aksi"
-                    className="mt-4 w-full py-2.5 px-3 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white text-xs font-bold shadow-md shadow-brand-blue/20 flex items-center justify-center gap-1.5 transition-all hover:scale-[1.01]"
-                  >
-                    <Coins className="w-3.5 h-3.5" />
-                    <span>Donasi Sekarang & Mulai Penyaluran</span>
-                  </a>
-                </div>
-              </div>
-            )}
-
+              )}
+            </div>
           </div>
-
         </div>
 
+        {/* FLOATING 4 METRIC CARDS BAR (100% REAL DATABASE DATA) */}
+        <div className="mt-10 lg:mt-12 relative z-20 grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+          {/* Card 1: Donasi Terkumpul */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-[0_10px_30px_rgba(11,30,69,0.06)] flex items-center gap-3.5 hover:-translate-y-0.5 transition-transform">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+              <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <div className="min-w-0">
+              <div
+                className="text-base sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate"
+                title={formatRupiah(displayDonationsRp)}
+              >
+                {isLoadingStats ? '...' : formatRupiah(displayDonationsRp)}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
+                Donasi Terkumpul
+              </p>
+            </div>
+          </div>
+
+          {/* Card 2: Penerima Manfaat */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-[0_10px_30px_rgba(11,30,69,0.06)] flex items-center gap-3.5 hover:-translate-y-0.5 transition-transform">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+              <Users className="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-base sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate">
+                {isLoadingStats ? '...' : formatNumber(displayBeneficiaries)}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
+                Penerima Manfaat
+              </p>
+            </div>
+          </div>
+
+          {/* Card 3: Relawan Aktif */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-[0_10px_30px_rgba(11,30,69,0.06)] flex items-center gap-3.5 hover:-translate-y-0.5 transition-transform">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+              <UsersRound className="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-base sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate">
+                {isLoadingStats ? '...' : formatNumber(displayVolunteers)}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
+                Relawan Aktif
+              </p>
+            </div>
+          </div>
+
+          {/* Card 4: LPJ Terverifikasi */}
+          <div
+            className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-[0_10px_30px_rgba(11,30,69,0.06)] flex items-center gap-3.5 hover:-translate-y-0.5 transition-transform"
+            title={`${displayLpjCount} dari ${displayTotalLpj} laporan LPJ terverifikasi`}
+          >
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#EFF6FF] text-[#1D63ED] flex items-center justify-center shrink-0 border border-blue-100">
+              <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-base sm:text-xl font-extrabold text-[#0B1E45] tracking-tight truncate">
+                {isLoadingStats ? '...' : `${displayLpjPct}%`}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
+                LPJ Terverifikasi
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Modal Fallback jika HeroSection digunakan secara independen tanpa onViewLpj prop */}
       {localModalCampaign && (
         <LpjModal
           campaign={localModalCampaign}

@@ -282,3 +282,52 @@ export interface CampaignReportRecord {
     email: string;
   } | null;
 }
+
+export interface PublicDonationLog {
+  id: number | string;
+  campaign_id: number | string;
+  campaign_title: string;
+  donor_name: string;
+  amount: number;
+  payment_channel: string;
+  created_at?: string;
+}
+
+export interface PublicLpjLog {
+  id: number | string;
+  campaign_id: number | string;
+  campaign_title: string;
+  title: string;
+  amount_spent: number;
+  beneficiaries_count: number;
+  volunteers_involved: number;
+  field_location: string;
+  is_final: boolean;
+  verified_at?: string;
+}
+
+export interface PublicDisbursementLog {
+  id: number | string;
+  campaign_id: number | string;
+  campaign_title: string;
+  amount: number;
+  bank_name: string;
+  status: string;
+  created_at?: string;
+}
+
+export interface PublicStats {
+  total_donations_rp: number;
+  total_beneficiaries: number;
+  total_active_volunteers: number;
+  verified_lpj_count: number;
+  total_lpj_count: number;
+  verified_lpj_percentage: number;
+  completed_programs_count: number;
+  active_campaigns_count: number;
+  total_paid_donations_count: number;
+  updated_at?: string;
+  recent_donations?: PublicDonationLog[];
+  recent_verified_lpjs?: PublicLpjLog[];
+  recent_disbursements?: PublicDisbursementLog[];
+}

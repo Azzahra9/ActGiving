@@ -82,12 +82,12 @@ export const LpjModal: React.FC<LpjModalProps> = ({
                 )}
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900 text-xs font-bold shadow-2xs">
                   <Users className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>👥 {totalBeneficiaries > 0 ? totalBeneficiaries : 100}+ Jiwa Penerima Manfaat</span>
+                  <span>{totalBeneficiaries} Jiwa Penerima Manfaat</span>
                 </span>
                 {campaign.mode !== 'dana' && (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-900 text-xs font-bold shadow-2xs">
                     <Heart className="w-3.5 h-3.5 text-sky-600" />
-                    <span>🤝 {totalVolunteers > 0 ? totalVolunteers : 10}+ Relawan Terlibat</span>
+                    <span>{totalVolunteers} Relawan Terlibat</span>
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-50 border border-purple-200/80 text-purple-900 text-xs font-bold shadow-2xs">
@@ -265,7 +265,7 @@ export const LpjModal: React.FC<LpjModalProps> = ({
                           Penerima Manfaat:
                         </span>
                         <span className="font-bold text-slate-800 text-sm">
-                          {reportBeneficiaries > 0 ? reportBeneficiaries : 100}+ Jiwa
+                          {reportBeneficiaries} Jiwa
                         </span>
                       </div>
 
@@ -276,7 +276,7 @@ export const LpjModal: React.FC<LpjModalProps> = ({
                             Relawan Lapangan:
                           </span>
                           <span className="font-bold text-slate-800 text-sm">
-                            {reportVolunteers > 0 ? reportVolunteers : (campaign.filledVolunteers || 8)} Relawan
+                            {reportVolunteers || campaign.filledVolunteers || 0} Relawan
                           </span>
                         </div>
                       )}

@@ -7,7 +7,10 @@ use App\Models\Campaign;
 use App\Models\CampaignDeadlineExtension;
 use App\Models\CampaignSchedule;
 use App\Models\Category;
+use App\Models\Disbursement;
+use App\Models\Donation;
 use App\Models\LpjReport;
+use App\Models\VolunteerRegistration;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,12 +75,143 @@ class CampaignController extends Controller
             });
         }
 
-        $campaigns = $query->latest()->paginate(10);
+        $perPage = min(50, max(1, (int) $request->input('per_page', 10)));
+        $campaigns = $query->latest()->paginate($perPage);
 
         return response()->json([
             'success' => true,
             'data' => $campaigns,
+            'stats' => $this->buildPublicStats(),
         ]);
+    }
+
+    /**
+     * Ringkasan Statistik Publik ActGiving (Data Asli Database)
+     *
+     * @unauthenticated
+     */
+    public function publicStats(): JsonResponse
+    {
+        $publicStatuses = ['active', 'closed', 'completed'];
+
+        $recentDonations = Donation::with('campaign:id,title')
+            ->where('status', 'paid')
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(function (Donation $d) {
+                return [
+                    'id' => $d->id,
+                    'campaign_id' => $d->campaign_id,
+                    'campaign_title' => $d->campaign?->title ?? 'Kampanye ActGiving',
+                    'donor_name' => $d->is_anonymous ? 'Hamba Allah' : ($d->donor_name ?: 'Donatur'),
+                    'amount' => (float) $d->amount,
+                    'payment_channel' => $d->payment_channel,
+                    'created_at' => $d->created_at?->toIso8601String(),
+                ];
+            });
+
+        $recentVerifiedLpjs = LpjReport::with('campaign:id,title,location,campaign_mode')
+            ->whereIn('status', ['verified', 'sah'])
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->latest('verified_at')
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->map(function (LpjReport $lpj) {
+                return [
+                    'id' => $lpj->id,
+                    'campaign_id' => $lpj->campaign_id,
+                    'campaign_title' => $lpj->campaign?->title ?? 'Kampanye ActGiving',
+                    'title' => $lpj->title ?: 'Penyaluran Bantuan Lapangan',
+                    'amount_spent' => (float) ($lpj->amount_spent ?? 0),
+                    'beneficiaries_count' => (int) ($lpj->beneficiaries_count ?? 0),
+                    'volunteers_involved' => (int) ($lpj->volunteers_involved ?? 0),
+                    'field_location' => $lpj->field_location ?: ($lpj->campaign?->location ?? 'Indonesia'),
+                    'is_final' => (bool) ($lpj->is_final || $lpj->report_type === 'final'),
+                    'verified_at' => $lpj->verified_at?->toIso8601String() ?? $lpj->created_at?->toIso8601String(),
+                ];
+            });
+
+        $recentDisbursements = Disbursement::with('campaign:id,title')
+            ->whereIn('status', ['approved', 'disbursed'])
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(function (Disbursement $disb) {
+                return [
+                    'id' => $disb->id,
+                    'campaign_id' => $disb->campaign_id,
+                    'campaign_title' => $disb->campaign?->title ?? 'Kampanye ActGiving',
+                    'amount' => (float) $disb->amount,
+                    'bank_name' => $disb->bank_name,
+                    'status' => $disb->status,
+                    'created_at' => $disb->created_at?->toIso8601String(),
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'data' => array_merge($this->buildPublicStats(), [
+                'recent_donations' => $recentDonations,
+                'recent_verified_lpjs' => $recentVerifiedLpjs,
+                'recent_disbursements' => $recentDisbursements,
+            ]),
+        ]);
+    }
+
+    /**
+     * Hitung statistik publik langsung dari query database asli (tanpa angka dummy).
+     */
+    private function buildPublicStats(): array
+    {
+        $publicStatuses = ['active', 'closed', 'completed'];
+
+        $campaignDonationSum = (float) Campaign::whereIn('status', $publicStatuses)->sum('current_amount');
+        $paidDonationSum = (float) Donation::where('status', 'paid')
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->sum('amount');
+        $totalDonationsRp = max($campaignDonationSum, $paidDonationSum);
+
+        $totalBeneficiaries = (int) LpjReport::whereIn('status', ['verified', 'sah'])
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->sum('beneficiaries_count');
+
+        $campaignVolunteerSum = (int) Campaign::whereIn('status', $publicStatuses)->sum('current_volunteers');
+        $acceptedRegistrationsCount = (int) VolunteerRegistration::where('status', 'accepted')
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->count();
+        $totalActiveVolunteers = max($campaignVolunteerSum, $acceptedRegistrationsCount);
+
+        $totalLpjCount = (int) LpjReport::whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->count();
+        $verifiedLpjCount = (int) LpjReport::whereIn('status', ['verified', 'sah'])
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->count();
+        $verifiedLpjPercentage = $totalLpjCount > 0
+            ? (int) round(($verifiedLpjCount / $totalLpjCount) * 100)
+            : 0;
+
+        $completedProgramsCount = (int) Campaign::whereIn('status', ['closed', 'completed'])->count();
+        $activeCampaignsCount = (int) Campaign::where('status', 'active')->count();
+        $totalPaidDonationsCount = (int) Donation::where('status', 'paid')
+            ->whereHas('campaign', fn ($q) => $q->whereIn('status', $publicStatuses))
+            ->count();
+
+        return [
+            'total_donations_rp' => $totalDonationsRp,
+            'total_beneficiaries' => $totalBeneficiaries,
+            'total_active_volunteers' => $totalActiveVolunteers,
+            'verified_lpj_count' => $verifiedLpjCount,
+            'total_lpj_count' => $totalLpjCount,
+            'verified_lpj_percentage' => $verifiedLpjPercentage,
+            'completed_programs_count' => $completedProgramsCount,
+            'active_campaigns_count' => $activeCampaignsCount,
+            'total_paid_donations_count' => $totalPaidDonationsCount,
+            'updated_at' => now('Asia/Jakarta')->toIso8601String(),
+        ];
     }
 
     /**

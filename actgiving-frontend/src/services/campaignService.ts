@@ -1,11 +1,12 @@
 import api, { API_BASE_URL } from '../lib/axios';
-import { Campaign, CampaignMode, CampaignSchedule, Category, LpjItem } from '../types';
+import { Campaign, CampaignMode, CampaignSchedule, Category, LpjItem, PublicStats } from '../types';
 
 export interface CampaignQueryParams {
   category_id?: number;
   campaign_mode?: 'fund_only' | 'volunteer_only' | 'both';
   search?: string;
   page?: number;
+  per_page?: number;
 }
 
 export interface CreateCampaignPayload {
@@ -439,7 +440,9 @@ export const campaignService = {
    * Endpoint: GET /api/campaigns
    */
   async getCampaigns(params?: CampaignQueryParams): Promise<Campaign[]> {
-    const response = await api.get('/campaigns', { params });
+    const response = await api.get('/campaigns', {
+      params: { per_page: 50, ...params },
+    });
     const responseData = response.data;
 
     let items: any[] = [];
@@ -454,6 +457,15 @@ export const campaignService = {
     }
 
     return items.map(mapBackendCampaignToFrontend);
+  },
+
+  /**
+   * Mengambil ringkasan statistik publik & log transparansi live dari database asli
+   * Endpoint: GET /api/public-stats
+   */
+  async getPublicStats(): Promise<PublicStats> {
+    const response = await api.get('/public-stats');
+    return response.data?.data;
   },
 
   /**
