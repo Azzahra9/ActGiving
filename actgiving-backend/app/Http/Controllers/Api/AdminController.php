@@ -51,8 +51,11 @@ class AdminController extends Controller
         $campaign = Campaign::findOrFail($id);
 
         $validated = $request->validate([
-            'status' => 'required|in:active,rejected,closed,completed,suspended',
+            'status' => 'required|in:active,rejected,closed,completed,suspended,stopped',
             'rejection_reason' => 'nullable|string|max:1000',
+            'reason' => 'nullable|string|max:1000',
+            'stop_reason' => 'nullable|string|max:1000',
+            'admin_note' => 'nullable|string|max:1000',
             'admin_notes' => 'nullable|string|max:1000',
         ]);
 
@@ -70,8 +73,19 @@ class AdminController extends Controller
         if ($validated['status'] === 'rejected') {
             $reason = trim((string) ($validated['rejection_reason'] ?? $validated['admin_notes'] ?? ''));
             $campaign->rejection_reason = $reason !== '' ? $reason : null;
+        } elseif (in_array($validated['status'], ['suspended', 'stopped'], true)) {
+            $stopReason = trim((string) ($validated['stop_reason'] ?? $validated['reason'] ?? $validated['admin_note'] ?? $validated['admin_notes'] ?? ''));
+            if ($stopReason !== '') {
+                $campaign->stop_reason = $stopReason;
+                $campaign->admin_note = $stopReason;
+            }
+            $campaign->stopped_at = now();
+            $campaign->is_donation_closed = true;
         } elseif ($validated['status'] === 'active') {
             $campaign->rejection_reason = null;
+            $campaign->stop_reason = null;
+            $campaign->admin_note = null;
+            $campaign->stopped_at = null;
         }
         $campaign->save();
 
@@ -85,25 +99,66 @@ class AdminController extends Controller
     /**
      * Hentikan Kampanye (Admin)
      *
-     * Admin: Menghentikan kampanye secara paksa dengan mengubah status menjadi 'suspended'.
+     * Admin: Menghentikan kampanye secara paksa dengan menyimpan alasan penghentian.
      */
     public function suspendCampaign(Request $request, $id): JsonResponse
     {
+        return $this->haltCampaign($request, $id, 'suspended');
+    }
+
+    /**
+     * Hentikan Kampanye (Admin - alias endpoint /stop)
+     */
+    public function stopCampaign(Request $request, $id): JsonResponse
+    {
+        return $this->haltCampaign($request, $id, 'stopped');
+    }
+
+    private function haltCampaign(Request $request, $id, string $defaultStatus = 'suspended'): JsonResponse
+    {
         $campaign = Campaign::findOrFail($id);
 
-        $validated = $request->validate([
-            'reason' => 'nullable|string|max:500',
-        ]);
+        $rawReason = trim((string) (
+            $request->input('reason') ??
+            $request->input('stop_reason') ??
+            $request->input('admin_note') ??
+            ''
+        ));
+
+        if ($rawReason === '') {
+            $request->validate([
+                'reason' => 'required|string|min:5|max:1000',
+            ], [
+                'reason.required' => 'Alasan penghentian kampanye wajib diisi (minimal 5 karakter).',
+                'reason.min' => 'Alasan penghentian kampanye minimal 5 karakter.',
+            ]);
+        } elseif (mb_strlen($rawReason) < 5) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Alasan penghentian kampanye minimal 5 karakter.',
+                'errors' => [
+                    'reason' => ['Alasan penghentian kampanye minimal 5 karakter.'],
+                ],
+            ], 422);
+        }
+
+        $targetStatus = in_array($request->input('status'), ['suspended', 'stopped'], true)
+            ? (string) $request->input('status')
+            : $defaultStatus;
 
         $campaignTitle = $campaign->title;
-        $campaign->status = 'suspended';
+        $campaign->status = $targetStatus;
+        $campaign->stop_reason = $rawReason;
+        $campaign->admin_note = $rawReason;
+        $campaign->stopped_at = now();
+        $campaign->is_donation_closed = true;
         $campaign->save();
 
         return response()->json([
             'success' => true,
-            'message' => "Kampanye '{$campaignTitle}' berhasil dihentikan (suspended) oleh Admin.",
-            'reason' => $validated['reason'] ?? null,
-            'data' => $campaign,
+            'message' => "Kampanye '{$campaignTitle}' berhasil dihentikan ({$targetStatus}) oleh Admin.",
+            'reason' => $rawReason,
+            'data' => $campaign->fresh(),
         ]);
     }
 
@@ -296,8 +351,8 @@ class AdminController extends Controller
 
             $newStatus = $request->status;
 
-            // UC-04 A2: dana kampanye yang dibekukan tidak boleh dicairkan
-            if ($newStatus === 'approved' && $campaign && $campaign->status === 'suspended') {
+            // UC-04 A2: dana kampanye yang dibekukan/dihentikan tidak boleh dicairkan
+            if ($newStatus === 'approved' && $campaign && in_array($campaign->status, ['suspended', 'stopped'], true)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Kampanye sedang dibekukan. Pencairan tidak dapat disetujui.',

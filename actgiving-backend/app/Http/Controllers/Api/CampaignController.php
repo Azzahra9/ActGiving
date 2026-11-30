@@ -487,10 +487,10 @@ class CampaignController extends Controller
         $requestedStatus = $request->filled('status')
             ? strtolower((string) $request->input('status'))
             : null;
-        if ($campaign->status === 'suspended' && in_array($requestedStatus, ['active', 'pending'], true)) {
+        if (in_array($campaign->status, ['suspended', 'stopped'], true) && in_array($requestedStatus, ['active', 'pending'], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kampanye yang dibekukan tidak dapat diaktifkan kembali oleh inisiator.',
+                'message' => 'Kampanye yang dihentikan atau dibekukan Admin tidak dapat diaktifkan kembali oleh inisiator.',
             ], 422);
         }
 

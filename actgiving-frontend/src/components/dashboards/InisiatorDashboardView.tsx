@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Campaign, UserProfile, LpjItem, LpjBudgetItem, DisbursementRecord } from '../../types';
 import api, { getAuthToken } from '../../lib/axios';
-import { evaluateCampaignLpjStatus, getDonationDeadlineSummary, mapBackendCampaignToFrontend, resolveImageUrl } from '../../services/campaignService';
+import { evaluateCampaignLpjStatus, getDonationDeadlineSummary, mapBackendCampaignToFrontend, mapBackendLpjToFrontend, resolveImageUrl } from '../../services/campaignService';
 import { formatRupiah } from '../../utils/format';
 import { CampaignScheduleModal } from '../CampaignScheduleModal';
 import { DisbursementModal } from '../DisbursementModal';
@@ -403,9 +403,18 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   const totalTargetRelawan = myCampaigns.reduce((acc, c) => acc + (c?.targetVolunteers || 0), 0);
   const totalLpjCount = myCampaigns.reduce((acc, c) => acc + (Array.isArray(c?.lpjReports) ? c.lpjReports.length : 0), 0);
 
-  // Ambil daftar kampanye yang telah disetujui/tayang agar dapat dikelola pada tab Unggah LPJ
+  // Ambil daftar kampanye yang telah disetujui/tayang, plus kampanye dihentikan yang terlanjur memiliki pencairan atau LPJ
   const publishableCampaigns = React.useMemo(
-    () => myCampaigns.filter((c) => c.status === 'active' || c.status === 'closed' || c.status === 'completed'),
+    () =>
+      myCampaigns.filter(
+        (c) =>
+          c.status === 'active' ||
+          c.status === 'closed' ||
+          c.status === 'completed' ||
+          ((c.status === 'suspended' || c.status === 'stopped') &&
+            (evaluateCampaignLpjStatus(c).canUpload ||
+              (Array.isArray(c.lpjReports) && c.lpjReports.length > 0)))
+      ),
     [myCampaigns]
   );
 
@@ -567,25 +576,34 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       showToast('LPJ sudah berstatus Sah oleh Admin dan terkunci dari perubahan.');
       return;
     }
-    setEditingLpjId(lpj.id);
-    setEditingCampaignId(campaignId);
-    setSelectedCampaignId(campaignId);
-    setLpjTitle(lpj.title);
-    setLpjAmount(lpj.realizedAmount.toString());
-    setLpjDesc(lpj.description);
+    const existingPhotoUrls = Array.from(
+      new Set(
+        [lpj.photoUrl, ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : [])]
+          .map((p) => resolveImageUrl(p) || (typeof p === 'string' ? p.trim() : ''))
+          .filter((p): p is string => Boolean(p))
+      )
+    );
+    setEditingLpjId(String(lpj.id));
+    setEditingCampaignId(String(campaignId));
+    setSelectedCampaignId(String(campaignId));
+    setLpjTitle(lpj.title || '');
+    setLpjAmount(String(lpj.realizedAmount ?? 0));
+    setLpjDesc(lpj.description || '');
     setFieldLocation(lpj.fieldLocation || '');
-    setBeneficiariesCount((lpj.beneficiariesCount || '').toString());
-    setVolunteersInvolved((lpj.volunteersInvolved || '').toString());
+    setBeneficiariesCount(lpj.beneficiariesCount != null ? String(lpj.beneficiariesCount) : '');
+    setVolunteersInvolved(lpj.volunteersInvolved != null ? String(lpj.volunteersInvolved) : '');
     setIsFinalReport(Boolean(lpj.isFinal || lpj.reportType === 'final'));
-    setBudgetItems(lpj.budgetItems || []);
-    setActivityPhotos(lpj.activityPhotos || (lpj.photoUrl ? [lpj.photoUrl] : []));
+    setBudgetItems(Array.isArray(lpj.budgetItems) ? lpj.budgetItems : []);
+    setActivityPhotos(existingPhotoUrls);
     setActivityPhotoFiles([]);
-    showToast(`Mode edit aktif: "${lpj.title}". Silakan sesuaikan data lalu simpan.`);
+    showToast(`Mode edit aktif: "${lpj.title}". Silakan sesuaikan data lalu klik Simpan Perubahan LPJ.`);
 
-    const formEl = document.getElementById('lpj-form-container');
-    if (formEl) {
-      formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    setTimeout(() => {
+      const formEl = document.getElementById('lpj-form-container');
+      if (formEl) {
+        formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 50);
   };
 
   const handleCancelEditLpj = () => {
@@ -704,18 +722,38 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
     let serverProofUrl = '';
     let serverActivityUrls: string[] = [];
+    let backendUpdatedLpjRaw: any = null;
+    const isEditingMode = Boolean(editingLpjId && editingCampaignId);
+
+    if (isEditingMode) {
+      const retainedOldUrls = activityPhotos.filter((u) => u && !u.startsWith('blob:'));
+      formData.append('retained_photos', JSON.stringify(retainedOldUrls));
+      formData.append('_method', 'PUT');
+    }
 
     try {
-      const res = await api.post(`/campaigns/${targetCampId}/lpj`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      const res = isEditingMode
+        ? await api.post(`/lpjs/${editingLpjId}`, formData, {
+            headers: {
+              'Content-Type': undefined as any,
+            },
+          })
+        : await api.post(`/campaigns/${targetCampId}/lpj`, formData, {
+            headers: {
+              'Content-Type': undefined as any,
+            },
+          });
 
       if (res.data?.data) {
-        serverProofUrl = res.data.data.public_url || res.data.data.lpj_report?.proof_image_url || '';
+        backendUpdatedLpjRaw = res.data.data.lpj_report || res.data.data;
+        serverProofUrl =
+          res.data.data.public_url ||
+          backendUpdatedLpjRaw?.proof_image_url ||
+          '';
         if (Array.isArray(res.data.data.activity_photo_urls)) {
           serverActivityUrls = res.data.data.activity_photo_urls;
+        } else if (Array.isArray(backendUpdatedLpjRaw?.activity_photos)) {
+          serverActivityUrls = backendUpdatedLpjRaw.activity_photos;
         }
       }
       fetchInitiatorData();
@@ -723,7 +761,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       console.warn('Backend API LPJ upload notice:', err);
       const errMsg = err?.response?.data?.message;
       if (err?.response?.status === 422 || err?.response?.status === 403 || errMsg) {
-        showToast(errMsg || 'Gagal mengunggah LPJ ke server.');
+        showToast(errMsg || (isEditingMode ? 'Gagal memperbarui LPJ di server.' : 'Gagal mengunggah LPJ ke server.'));
         return;
       }
     } finally {
@@ -733,31 +771,38 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     const primaryPhoto = serverProofUrl || activityPhotos[0] || '';
     const finalPhotos = serverActivityUrls.length > 0 ? serverActivityUrls : activityPhotos;
 
-    if (editingLpjId && editingCampaignId) {
-      const updatedLpj: LpjItem = {
-        id: editingLpjId,
-        digitalRegNumber: `LPJ-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-        title: lpjTitle || defaultTitle,
-        date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-        realizedAmount: finalAmount,
-        description: descriptionText,
-        budgetItems: isVolOnly ? [] : finalBudgetItems,
-        activityPhotos: finalPhotos.length > 0 ? finalPhotos : (primaryPhoto ? [primaryPhoto] : []),
-        photoUrl: primaryPhoto,
-        beneficiariesCount: parseInt(beneficiariesCount) || 120,
-        volunteersInvolved: parseInt(volunteersInvolved) || 8,
-        fieldLocation: fieldLocation.trim() || currentCampaign?.locationCity || 'Posko Aksi Lapangan',
-        status: 'pending',
-        isFinal: isFinalReport,
-        reportType: isFinalReport ? 'final' : 'progress',
-      };
+    if (isEditingMode && editingLpjId) {
+      const mappedBackend = backendUpdatedLpjRaw?.id
+        ? mapBackendLpjToFrontend(backendUpdatedLpjRaw)
+        : null;
+      const updatedLpj: LpjItem = mappedBackend
+        ? mappedBackend
+        : {
+            id: editingLpjId,
+            digitalRegNumber: `LPJ-${new Date().getFullYear()}-${String(editingLpjId).slice(-3)}`,
+            title: lpjTitle || defaultTitle,
+            date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+            realizedAmount: finalAmount,
+            description: descriptionText,
+            budgetItems: isVolOnly ? [] : finalBudgetItems,
+            activityPhotos: finalPhotos.length > 0 ? finalPhotos : (primaryPhoto ? [primaryPhoto] : []),
+            photoUrl: primaryPhoto,
+            beneficiariesCount: parseInt(beneficiariesCount) || 0,
+            volunteersInvolved: parseInt(volunteersInvolved) || 0,
+            fieldLocation: fieldLocation.trim() || currentCampaign?.locationCity || 'Posko Aksi Lapangan',
+            status: 'pending',
+            isFinal: isFinalReport,
+            reportType: isFinalReport ? 'final' : 'progress',
+          };
 
       setInitiatorCampaigns((prev) =>
         prev.map((c) => {
-          if (c.id === targetCampId) {
+          if (String(c.id) === String(targetCampId)) {
             return {
               ...c,
-              lpjReports: (c.lpjReports || []).map((r) => (r.id === editingLpjId ? updatedLpj : r)),
+              lpjReports: (c.lpjReports || []).map((r) =>
+                String(r.id) === String(editingLpjId) ? updatedLpj : r
+              ),
             };
           }
           return c;
@@ -770,23 +815,25 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       return;
     }
 
-    const newLpj: LpjItem = {
-      id: `lpj-custom-${Date.now()}`,
-      digitalRegNumber: `LPJ-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-      title: lpjTitle || defaultTitle,
-      date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-      realizedAmount: finalAmount,
-      description: descriptionText,
-      budgetItems: isVolOnly ? [] : finalBudgetItems,
-      activityPhotos: finalPhotos.length > 0 ? finalPhotos : (primaryPhoto ? [primaryPhoto] : []),
-      photoUrl: primaryPhoto,
-      beneficiariesCount: parseInt(beneficiariesCount) || 120,
-      volunteersInvolved: parseInt(volunteersInvolved) || 8,
-      fieldLocation: fieldLocation.trim() || currentCampaign?.locationCity || 'Posko Aksi Lapangan',
-      status: 'pending',
-      isFinal: isFinalReport,
-      reportType: isFinalReport ? 'final' : 'progress',
-    };
+    const newLpj: LpjItem = backendUpdatedLpjRaw?.id
+      ? mapBackendLpjToFrontend(backendUpdatedLpjRaw)
+      : {
+          id: `lpj-custom-${Date.now()}`,
+          digitalRegNumber: `LPJ-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+          title: lpjTitle || defaultTitle,
+          date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+          realizedAmount: finalAmount,
+          description: descriptionText,
+          budgetItems: isVolOnly ? [] : finalBudgetItems,
+          activityPhotos: finalPhotos.length > 0 ? finalPhotos : (primaryPhoto ? [primaryPhoto] : []),
+          photoUrl: primaryPhoto,
+          beneficiariesCount: parseInt(beneficiariesCount) || 0,
+          volunteersInvolved: parseInt(volunteersInvolved) || 0,
+          fieldLocation: fieldLocation.trim() || currentCampaign?.locationCity || 'Posko Aksi Lapangan',
+          status: 'pending',
+          isFinal: isFinalReport,
+          reportType: isFinalReport ? 'final' : 'progress',
+        };
 
     setInitiatorCampaigns((prev) =>
       prev.map((c) => {
@@ -1086,6 +1133,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                 const isDraft = camp.status === 'draft';
                 const isPendingApproval = camp.status === 'pending' || camp.status === 'pending_approval';
                 const isRejected = camp.status === 'rejected';
+                const isStopped = camp.status === 'suspended' || camp.status === 'stopped';
                 const isActive = camp.status === 'active';
                 const canRequestDisbursement =
                   camp.user_id != null &&
@@ -1093,6 +1141,17 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                   isActive;
                 const lpjEval = evaluateCampaignLpjStatus(camp);
                 const donationSummary = getDonationDeadlineSummary(camp);
+                const hasApprovedDisbursement =
+                  Array.isArray(camp.disbursements) &&
+                  camp.disbursements.some((d) =>
+                    ['approved', 'disbursed'].includes(String(d?.status || '').toLowerCase())
+                  );
+                const canShowStoppedLpj =
+                  isStopped &&
+                  (hasApprovedDisbursement ||
+                    (donationSummary.disbursedAmount || 0) > 0 ||
+                    lpjEval.canUpload ||
+                    (Array.isArray(camp.lpjReports) && camp.lpjReports.length > 0));
                 const percentDana = camp.targetFunds
                   ? Math.min(100, Math.round(((camp.collectedFunds || 0) / camp.targetFunds) * 100))
                   : 0;
@@ -1103,15 +1162,37 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                 return (
                   <div
                     key={camp.id}
-                    className={`bg-white rounded-3xl border shadow-xs overflow-hidden transition-all flex flex-col ${
-                      isPendingApproval
-                        ? 'border-amber-300/90 hover:border-amber-400'
+                    className={`rounded-3xl border shadow-xs overflow-hidden transition-all flex flex-col ${
+                      isStopped
+                        ? 'bg-red-50/40 border-red-300 border-t-4 border-t-red-600 hover:border-red-400'
+                        : isPendingApproval
+                        ? 'bg-white border-amber-300/90 hover:border-amber-400'
                         : isRejected
-                        ? 'border-rose-300 hover:border-rose-400'
-                        : 'border-slate-200 hover:border-blue-300'
+                        ? 'bg-white border-rose-300 hover:border-rose-400'
+                        : 'bg-white border-slate-200 hover:border-blue-300'
                     }`}
                   >
-                    {/* Banner Status Verifikasi di Bagian Atas Kartu */}
+                    {/* Banner Status Verifikasi / Penghentian di Bagian Atas Kartu */}
+                    {isStopped && (
+                      <div className="bg-red-100/90 border-b border-red-200 px-4 py-3 text-xs text-red-950 space-y-1">
+                        <div className="font-bold flex items-start gap-2 text-red-900">
+                          <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                          <span>
+                            Kampanye Dihentikan oleh Admin — Alasan:{' '}
+                            <span className="underline decoration-red-400/70">
+                              {camp.stopReason || camp.adminNote || 'Pelanggaran ketentuan & kebijakan platform.'}
+                            </span>
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-red-800 pl-6">
+                          Galang dana dan rekrutmen relawan publik telah dihentikan.
+                          {canShowStoppedLpj
+                            ? ' Dana yang terlanjur dicairkan tetap wajib dilaporkan melalui LPJ.'
+                            : ''}
+                        </p>
+                      </div>
+                    )}
+
                     {isPendingApproval && (
                       <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-start gap-2.5 text-xs text-amber-950">
                         <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1184,10 +1265,9 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                   Selesai (Ditutup)
                                 </span>
-                              ) : camp.status === 'suspended' ? (
-                                <span className="text-[10px] font-bold text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-1">
-                                  <XCircle className="w-3 h-3 text-rose-600" />
-                                  Dibekukan Admin
+                              ) : isStopped ? (
+                                <span className="text-[10px] font-bold text-white bg-red-600 px-2.5 py-0.5 rounded-full border border-red-700 flex items-center gap-1 shadow-2xs">
+                                  <span>⛔ Dihentikan oleh Admin</span>
                                 </span>
                               ) : isRejected ? (
                                 <span className="text-[10px] font-bold text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300">
@@ -1298,15 +1378,17 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                     </div>
 
                     {/* Bottom action buttons */}
-                    <div className="bg-slate-50 p-3 border-t border-slate-200 flex flex-col gap-2 text-xs">
+                    <div className={`p-3 border-t flex flex-col gap-2 text-xs ${isStopped ? 'bg-red-50/70 border-red-200' : 'bg-slate-50 border-slate-200'}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-[11px] text-slate-500 font-medium">
+                        <div className={`text-[11px] font-medium ${isStopped ? 'text-red-800' : 'text-slate-500'}`}>
                           {isDraft
                             ? 'Draft (Belum Diajukan)'
                             : isPendingApproval
                             ? 'Menunggu Persetujuan Admin (Belum Tayang)'
                             : isRejected
                             ? 'Ditolak Admin — Perlu Revisi & Pengajuan Ulang'
+                            : isStopped
+                            ? 'Dihentikan Admin — Kontrol Operasional Dikunci'
                             : `${camp.lpjReports?.length || 0} Bukti LPJ Terbit`}
                         </div>
 
@@ -1337,54 +1419,60 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             </button>
                           )}
 
-                          {/* Tombol Kelola Jadwal/Misi */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenScheduleModal(camp)}
-                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
-                            title="Kelola Jadwal & Misi Harian Relawan"
-                          >
-                            <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Kelola Jadwal/Misi</span>
-                          </button>
+                          {/* Tombol Kelola Jadwal/Misi (dinonaktifkan jika dihentikan Admin) */}
+                          {!isStopped && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenScheduleModal(camp)}
+                              className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                              title="Kelola Jadwal & Misi Harian Relawan"
+                            >
+                              <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                              <span>Kelola Jadwal/Misi</span>
+                            </button>
+                          )}
 
-                          {/* Tombol Edit / Ajukan Verifikasi Kampanye */}
-                          <button
-                            type="button"
-                            onClick={() => onEditCampaign?.(camp)}
-                            className={`px-2.5 py-1.5 border font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs ${
-                              isDraft || isRejected
-                                ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
-                                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-                            }`}
-                            title={
-                              isDraft
-                                ? 'Edit atau Ajukan Verifikasi Draft Kampanye'
-                                : isRejected
-                                ? 'Edit dan Ajukan Ulang Verifikasi Admin'
-                                : 'Edit Data Kampanye'
-                            }
-                          >
-                            <Pencil className={`w-3.5 h-3.5 ${isDraft || isRejected ? 'text-white' : 'text-amber-600'}`} />
-                            <span>
-                              {isDraft
-                                ? 'Edit / Ajukan'
-                                : isRejected
-                                ? 'Edit & Ajukan Ulang'
-                                : 'Edit'}
-                            </span>
-                          </button>
+                          {/* Tombol Edit / Ajukan Verifikasi Kampanye (disembunyikan saat dihentikan Admin) */}
+                          {!isStopped && (
+                            <button
+                              type="button"
+                              onClick={() => onEditCampaign?.(camp)}
+                              className={`px-2.5 py-1.5 border font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs ${
+                                isDraft || isRejected
+                                  ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
+                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                              }`}
+                              title={
+                                isDraft
+                                  ? 'Edit atau Ajukan Verifikasi Draft Kampanye'
+                                  : isRejected
+                                  ? 'Edit dan Ajukan Ulang Verifikasi Admin'
+                                  : 'Edit Data Kampanye'
+                              }
+                            >
+                              <Pencil className={`w-3.5 h-3.5 ${isDraft || isRejected ? 'text-white' : 'text-amber-600'}`} />
+                              <span>
+                                {isDraft
+                                  ? 'Edit / Ajukan'
+                                  : isRejected
+                                  ? 'Edit & Ajukan Ulang'
+                                  : 'Edit'}
+                              </span>
+                            </button>
+                          )}
 
                           {/* Tombol Hapus Kampanye */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCampaign(camp)}
-                            className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
-                            title="Hapus Kampanye"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                            <span>Hapus</span>
-                          </button>
+                          {!isStopped && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCampaign(camp)}
+                              className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                              title="Hapus Kampanye"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                              <span>Hapus</span>
+                            </button>
+                          )}
 
                           {/* Tombol Tutup Donasi Lebih Awal & Perpanjang Tenggat (hanya saat status === 'active') */}
                           {isActive && (camp.mode === 'dana' || camp.mode === 'keduanya') && (
@@ -1429,8 +1517,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             </button>
                           )}
 
-                          {/* Kontrol LPJ (hanya tampil setelah kampanye disetujui Admin) */}
-                          {!isDraft && !isPendingApproval && !isRejected && (
+                          {/* Kontrol LPJ (tampil setelah kampanye disetujui Admin, ATAU jika dihentikan namun sudah ada dana yang terlanjur dicairkan) */}
+                          {((!isDraft && !isPendingApproval && !isRejected && !isStopped) || canShowStoppedLpj) && (
                             <>
                               {lpjEval.state === 'done' && (
                                 <button
@@ -1512,18 +1600,40 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           <div className="mt-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
             
             {/* Form LPJ Digital Tanpa Upload Dokumen */}
-            <div className="xl:col-span-6 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100">
-                <div className="w-9 h-9 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-                  <FileCheck2 className="w-5 h-5" />
+            <div id="lpj-form-container" className="xl:col-span-6 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2.5 pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold ${editingLpjId ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
+                    <FileCheck2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {editingLpjId ? 'Edit Laporan Pertanggungjawaban (LPJ)' : 'Formulir LPJ Digital Langsung di Web'}
+                    </h3>
+                    <span className="text-[10px] text-blue-700 font-bold uppercase tracking-wider">
+                      {editingLpjId ? 'Pembaruan Data LPJ Tersimpan • Foto Lama Dipertahankan' : 'Tanpa Upload Dokumen • Terhubung ke Landing Page'}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Formulir LPJ Digital Langsung di Web</h3>
-                  <span className="text-[10px] text-blue-700 font-bold uppercase tracking-wider">
-                    Tanpa Upload Dokumen • Terhubung ke Landing Page
-                  </span>
-                </div>
+                {editingLpjId && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEditLpj}
+                    className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Batal Edit
+                  </button>
+                )}
               </div>
+
+              {editingLpjId && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 flex items-start gap-2">
+                  <Pencil className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="leading-relaxed">
+                    <strong>Mode Edit LPJ Aktif:</strong> Foto dokumentasi dan kuitansi lama yang tersimpan tetap dipertahankan otomatis apabila Anda tidak menghapus atau mengunggah foto pengganti.
+                  </div>
+                </div>
+              )}
 
               <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3.5 text-xs text-blue-950 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold text-blue-900">
@@ -1892,7 +2002,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                               </button>
                             </div>
                             <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-white text-[9px] rounded font-medium">
-                              Foto #{pIdx + 1}
+                              {photo.startsWith('blob:') ? `Baru #${pIdx + 1}` : `Tersimpan #${pIdx + 1}`}
                             </span>
                           </div>
                         ))}
@@ -1947,7 +2057,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                       <CheckCircle2 className="w-4 h-4" />
                       <span>
                         {isSubmittingLpj
-                          ? 'Mengunggah LPJ...'
+                          ? (editingLpjId ? 'Menyimpan Perubahan...' : 'Mengunggah LPJ...')
                           : editingLpjId
                           ? 'Simpan Perubahan LPJ'
                           : 'Terbitkan LPJ & Ajukan ke Audit Admin'}
@@ -2017,6 +2127,11 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1 shadow-2xs">
                                   <Lock className="w-3 h-3 text-emerald-600" />
                                   Terkunci & Sah oleh Admin
+                                </span>
+                              ) : lpj.status === 'rejected' ? (
+                                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-1">
+                                  <XCircle className="w-3 h-3 text-rose-600" />
+                                  Ditolak Admin — Perlu Revisi
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1">

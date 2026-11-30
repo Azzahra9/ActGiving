@@ -41,11 +41,11 @@ class DisbursementController extends Controller
             ], 403);
         }
 
-        // UC-04 A2: dana kampanye yang dibekukan tidak dapat dicairkan
-        if ($campaign->status === 'suspended') {
+        // UC-04 A2: dana kampanye yang dibekukan/dihentikan tidak dapat dicairkan
+        if (in_array($campaign->status, ['suspended', 'stopped'], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kampanye sedang dibekukan. Pencairan dana tidak dapat diajukan.',
+                'message' => 'Kampanye sedang dihentikan/dibekukan. Pencairan dana tidak dapat diajukan.',
             ], 422);
         }
 
@@ -213,10 +213,10 @@ class DisbursementController extends Controller
 
             $newStatus = $request->status;
 
-            if ($newStatus === 'approved' && $campaign->status === 'suspended') {
+            if ($newStatus === 'approved' && in_array($campaign->status, ['suspended', 'stopped'], true)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Kampanye sedang dibekukan. Pencairan tidak dapat disetujui.',
+                    'message' => 'Kampanye sedang dihentikan/dibekukan. Pencairan tidak dapat disetujui.',
                 ], 422);
             }
 

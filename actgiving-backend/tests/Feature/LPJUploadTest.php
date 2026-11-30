@@ -635,4 +635,98 @@ class LPJUploadTest extends TestCase
         $this->assertEquals(1000, $lpjData['beneficiaries_count']);
         $this->assertEquals(12, $lpjData['volunteers_involved']);
     }
+
+    public function test_editing_existing_lpj_updates_in_place_preserves_old_photos_and_resets_rejected_status(): void
+    {
+        Storage::fake('public');
+
+        $initiator = User::create([
+            'name' => 'Inisiator Edit LPJ',
+            'email' => 'edit_lpj@actgiving.com',
+            'password' => bcrypt('password123'),
+            'role' => 'user',
+            'is_verified' => true,
+        ]);
+
+        $otherUser = User::create([
+            'name' => 'Bukan Pemilik',
+            'email' => 'stranger_lpj@actgiving.com',
+            'password' => bcrypt('password123'),
+            'role' => 'user',
+        ]);
+
+        $category = Category::create(['category_name' => 'Sosial']);
+
+        $campaign = Campaign::create([
+            'user_id' => $initiator->id,
+            'category_id' => $category->id,
+            'title' => 'Kampanye Edit LPJ',
+            'description' => 'Menguji edit LPJ in-place.',
+            'target_amount' => 10000000,
+            'current_amount' => 10000000,
+            'location' => 'Bandung',
+            'status' => 'active',
+            'campaign_mode' => 'fund_only',
+        ]);
+
+        Disbursement::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $initiator->id,
+            'amount' => 5000000,
+            'bank_name' => 'BCA',
+            'bank_account' => '1122334455',
+            'account_number' => '1122334455',
+            'account_name' => 'Inisiator Edit LPJ',
+            'status' => 'approved',
+        ]);
+
+        $photo = UploadedFile::fake()->image('bukti_awal.jpg', 600, 600)->size(400);
+        $createRes = $this->actingAs($initiator, 'sanctum')->post("/api/campaigns/{$campaign->id}/lpj", [
+            'title' => 'Laporan Awal Distribusi',
+            'description' => 'Penyaluran paket sembako awal sebanyak 100 paket untuk warga.',
+            'beneficiaries_count' => 100,
+            'total_realisasi' => 3000000,
+            'activity_photos' => [$photo],
+        ], ['Accept' => 'application/json']);
+
+        $createRes->assertStatus(201);
+        $lpjId = $createRes->json('data.lpj_report.id');
+        $originalPhotos = $createRes->json('data.lpj_report.activity_photos');
+        $this->assertEquals(1, LpjReport::count());
+
+        // Simulasikan LPJ sempat ditolak Admin sebelum direvisi
+        LpjReport::where('id', $lpjId)->update(['status' => 'rejected']);
+
+        // Non-pemilik tidak boleh mengedit (403)
+        $this->actingAs($otherUser, 'sanctum')
+            ->postJson("/api/lpjs/{$lpjId}", [
+                '_method' => 'PUT',
+                'title' => 'Upaya Edit Ilegal',
+                'description' => 'Percobaan mengubah laporan orang lain.',
+            ])
+            ->assertStatus(403);
+
+        // Pemilik mengedit lewat POST /api/lpjs/{id} (_method=PUT) tanpa upload foto baru -> ID sama, count tetap 1, foto lama tetap tersimpan, status kembali pending
+        $updateRes = $this->actingAs($initiator, 'sanctum')->post("/api/lpjs/{$lpjId}", [
+            '_method' => 'PUT',
+            'title' => 'Laporan Distribusi Revisi Final',
+            'description' => 'Penyaluran paket sembako tahap 1 revisi untuk 150 warga penerima manfaat.',
+            'beneficiaries_count' => 150,
+            'total_realisasi' => 4500000,
+        ], ['Accept' => 'application/json']);
+
+        $updateRes->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.id', $lpjId)
+            ->assertJsonPath('data.title', 'Laporan Distribusi Revisi Final')
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->assertEquals(1, LpjReport::count());
+        $fresh = LpjReport::find($lpjId);
+        $this->assertEquals('Laporan Distribusi Revisi Final', $fresh->title);
+        $this->assertEquals(4500000.0, (float) $fresh->amount_spent);
+        $this->assertEquals(150, (int) $fresh->beneficiaries_count);
+        $this->assertEquals('pending', $fresh->status);
+        $this->assertEquals($originalPhotos, $fresh->activity_photos);
+    }
 }

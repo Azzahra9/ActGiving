@@ -202,21 +202,68 @@ class LPJController extends Controller
     }
 
     /**
-     * Update LPJ (Inisiator)
+     * Update LPJ (Inisiator) melalui route nested /campaigns/{campaign_id}/lpj/{id}
      *
      * ATURAN PENGUNCIAN: Jika LPJ sudah berstatus 'verified' atau 'sah',
      * Inisiator DILARANG mengubah data (Read-Only / 403 Forbidden).
      */
     public function update(Request $request, $campaign_id, $id): JsonResponse
     {
-        $campaign = Campaign::where('id', $campaign_id)
-            ->where('user_id', $request->user()->id)
-            ->firstOrFail();
+        $campaign = Campaign::findOrFail($campaign_id);
+        $user = $request->user();
+        $isOwnerOrAdmin = $user && (
+            (int) $campaign->user_id === (int) $user->id ||
+            strtolower((string) ($user->role ?? '')) === 'admin'
+        );
+        if (! $isOwnerOrAdmin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki otorisasi untuk mengubah LPJ kampanye ini.',
+            ], 403);
+        }
 
         $lpj = LpjReport::where('campaign_id', $campaign->id)->findOrFail($id);
 
+        return $this->performUpdate($request, $campaign, $lpj);
+    }
+
+    /**
+     * Update LPJ (Inisiator) melalui route langsung PUT/PATCH/POST /api/lpjs/{id}
+     */
+    public function updateStandalone(Request $request, $id): JsonResponse
+    {
+        $lpj = LpjReport::with('campaign')->findOrFail($id);
+        $campaign = $lpj->campaign;
+        if (! $campaign) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye terkait LPJ tidak ditemukan.',
+            ], 404);
+        }
+
+        $user = $request->user();
+        $isOwnerOrAdmin = $user && (
+            (int) $campaign->user_id === (int) $user->id ||
+            strtolower((string) ($user->role ?? '')) === 'admin'
+        );
+        if (! $isOwnerOrAdmin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki otorisasi untuk mengubah LPJ ini.',
+            ], 403);
+        }
+
+        return $this->performUpdate($request, $campaign, $lpj);
+    }
+
+    /**
+     * Eksekusi pembaruan record LPJ yang sudah ada (tanpa membuat record baru)
+     * serta mempertahankan foto lama jika tidak diganti.
+     */
+    private function performUpdate(Request $request, Campaign $campaign, LpjReport $lpj): JsonResponse
+    {
         // ATURAN PENGUNCIAN: Status verified / sah terkunci secara permanen bagi Inisiator
-        if (in_array(strtolower($lpj->status), ['verified', 'sah'])) {
+        if (in_array(strtolower((string) $lpj->status), ['verified', 'sah'], true)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Laporan Pertanggungjawaban (LPJ) ini telah diverifikasi Sah oleh Admin dan berstatus Terkunci (Read-Only). Perubahan tidak diizinkan demi integritas audit.',
@@ -227,6 +274,7 @@ class LPJController extends Controller
             'title' => 'sometimes|string|max:255',
             'description' => 'sometimes|string|min:10',
             'amount_spent' => 'sometimes|numeric|min:0',
+            'actual_expense' => 'sometimes|numeric|min:0',
             'total_realisasi' => 'sometimes|numeric|min:0',
             'realized_amount' => 'sometimes|numeric|min:0',
             'field_location' => 'nullable|string|max:255',
@@ -238,6 +286,8 @@ class LPJController extends Controller
             'proof_image' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
             'activity_photos' => 'nullable|array',
             'activity_photos.*' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'retained_photos' => 'nullable',
+            'existing_activity_photos' => 'nullable',
         ]);
 
         $isVolunteerOnly = ($campaign->campaign_mode === 'volunteer_only');
@@ -246,14 +296,20 @@ class LPJController extends Controller
             $validated['amount_spent'] = 0;
             $validated['budget_items'] = null;
         } else {
-            if ($request->has('total_realisasi') || $request->has('amount_spent') || $request->has('realized_amount')) {
+            if (
+                $request->has('total_realisasi') ||
+                $request->has('amount_spent') ||
+                $request->has('realized_amount') ||
+                $request->has('actual_expense')
+            ) {
                 $val = $request->input('total_realisasi')
                     ?? $request->input('amount_spent')
-                    ?? $request->input('realized_amount');
+                    ?? $request->input('realized_amount')
+                    ?? $request->input('actual_expense');
                 $validated['amount_spent'] = floatval($val ?? 0);
             } elseif ($request->has('budget_items')) {
-                $bItems = is_string($request->input('budget_items')) 
-                    ? json_decode($request->input('budget_items'), true) 
+                $bItems = is_string($request->input('budget_items'))
+                    ? json_decode($request->input('budget_items'), true)
                     : $request->input('budget_items');
                 if (is_array($bItems) && count($bItems) > 0) {
                     $validated['amount_spent'] = array_reduce($bItems, function ($carry, $item) {
@@ -262,10 +318,17 @@ class LPJController extends Controller
                 }
             }
 
-            if ($request->has('budget_items') && is_string($request->input('budget_items'))) {
-                $validated['budget_items'] = json_decode($request->input('budget_items'), true);
+            if ($request->has('budget_items')) {
+                $decoded = is_string($request->input('budget_items'))
+                    ? json_decode($request->input('budget_items'), true)
+                    : $request->input('budget_items');
+                if (is_array($decoded)) {
+                    $validated['budget_items'] = $decoded;
+                }
             }
         }
+
+        unset($validated['actual_expense'], $validated['total_realisasi'], $validated['realized_amount'], $validated['retained_photos'], $validated['existing_activity_photos']);
 
         if ($request->has('is_final') || $request->has('report_type')) {
             $isFinal = false;
@@ -278,6 +341,22 @@ class LPJController extends Controller
             $validated['report_type'] = $isFinal ? 'final' : 'progress';
         }
 
+        // Tangani foto lama yang dipertahankan vs unggahan foto baru
+        $existingPhotos = is_array($lpj->activity_photos) ? $lpj->activity_photos : [];
+        $hasRetainedSpec = $request->has('retained_photos') || $request->has('existing_activity_photos');
+        if ($hasRetainedSpec) {
+            $rawRetained = $request->input('retained_photos') ?? $request->input('existing_activity_photos');
+            if (is_string($rawRetained)) {
+                $decodedRetained = json_decode($rawRetained, true);
+                $rawRetained = is_array($decodedRetained) ? $decodedRetained : [];
+            }
+            $basePhotos = is_array($rawRetained)
+                ? array_values(array_filter($rawRetained, fn ($u) => is_string($u) && trim($u) !== ''))
+                : [];
+        } else {
+            $basePhotos = $existingPhotos;
+        }
+
         if ($request->hasFile('proof_image')) {
             $uploadResult = $this->fileUploadService->upload(
                 $request->file('proof_image'),
@@ -287,26 +366,36 @@ class LPJController extends Controller
         }
 
         if ($request->hasFile('activity_photos')) {
-            $currentPhotos = $lpj->activity_photos ?: [];
             foreach ($request->file('activity_photos') as $photoFile) {
                 if ($photoFile) {
                     $uploaded = $this->fileUploadService->upload($photoFile, 'lpj_proofs');
-                    $currentPhotos[] = $uploaded['url'];
+                    $basePhotos[] = $uploaded['url'];
+                    if (empty($validated['proof_image_url']) && empty($lpj->proof_image_url)) {
+                        $validated['proof_image_url'] = $uploaded['url'];
+                    }
                 }
             }
-            $validated['activity_photos'] = array_values(array_unique($currentPhotos));
+            $validated['activity_photos'] = array_values(array_unique($basePhotos));
+        } elseif ($hasRetainedSpec) {
+            $validated['activity_photos'] = array_values(array_unique($basePhotos));
+            if (empty($validated['proof_image_url'])) {
+                $validated['proof_image_url'] = $validated['activity_photos'][0] ?? ($lpj->proof_image_url ?? '');
+            }
         }
 
-        if (!$isVolunteerOnly && $request->has('budget_items') && is_string($request->input('budget_items'))) {
-            $validated['budget_items'] = json_decode($request->input('budget_items'), true);
+        // Jika sebelumnya ditolak, ubah kembali menjadi pending agar diverifikasi ulang Admin
+        if (strtolower((string) $lpj->status) === 'rejected') {
+            $validated['status'] = 'pending';
+            $validated['verified_at'] = null;
         }
 
         $lpj->update($validated);
+        $freshLpj = $lpj->fresh();
 
         return response()->json([
             'success' => true,
             'message' => 'Laporan Pertanggungjawaban (LPJ) berhasil diperbarui.',
-            'data' => $lpj,
+            'data' => $freshLpj,
         ]);
     }
 

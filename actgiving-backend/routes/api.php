@@ -79,6 +79,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{id}/lpj', [LPJController::class, 'store']); // FR-12: Upload LPJ via FileUploadService
     Route::put('/campaigns/{campaign_id}/lpj/{id}', [LPJController::class, 'update']);
     Route::patch('/campaigns/{campaign_id}/lpj/{id}', [LPJController::class, 'update']);
+    Route::post('/campaigns/{campaign_id}/lpj/{id}', [LPJController::class, 'update']);
+    Route::put('/lpjs/{id}', [LPJController::class, 'updateStandalone']);
+    Route::patch('/lpjs/{id}', [LPJController::class, 'updateStandalone']);
+    Route::post('/lpjs/{id}', [LPJController::class, 'updateStandalone']);
     Route::delete('/campaigns/{campaign_id}/lpj/{id}', [LPJController::class, 'destroy']);
 
     // Manajemen Jadwal & Misi Harian Kampanye oleh Inisiator
@@ -113,6 +117,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/campaigns', [AdminController::class, 'indexCampaigns']); // Antrean Moderasi Kampanye
         Route::patch('/campaigns/{id}/status', [AdminController::class, 'updateCampaignStatus']);
         Route::patch('/campaigns/{id}/suspend', [AdminController::class, 'suspendCampaign']);
+        Route::patch('/campaigns/{id}/stop', [AdminController::class, 'stopCampaign']);
+        Route::post('/campaigns/{id}/stop', [AdminController::class, 'stopCampaign']);
         Route::get('/lpj', [LPJController::class, 'adminIndex']); // Antrean Audit LPJ
         Route::patch('/lpj/{id}/status', [LPJController::class, 'adminUpdateStatus']);
         Route::patch('/lpj/{id}/verify', [LPJController::class, 'adminVerify']);

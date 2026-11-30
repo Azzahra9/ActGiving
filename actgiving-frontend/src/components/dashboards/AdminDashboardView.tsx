@@ -100,7 +100,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [detailModalCampaign, setDetailModalCampaign] = useState<Campaign | null>(null);
   const [suspendTargetCampaign, setSuspendTargetCampaign] = useState<Campaign | null>(null);
-  const [suspendReason, setSuspendReason] = useState<string>('Pelanggaran ketentuan & integritas platform');
+  const [suspendReason, setSuspendReason] = useState<string>('');
+  const [suspendError, setSuspendError] = useState<string | null>(null);
   const [isSubmittingSuspend, setIsSubmittingSuspend] = useState<boolean>(false);
   const [rejectTargetCampaign, setRejectTargetCampaign] = useState<Campaign | null>(null);
   const [rejectReason, setRejectReason] = useState<string>('');
@@ -515,14 +516,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       c.status !== 'draft'
   );
   const rejectedCampaigns = displayCampaigns.filter((c) => c.status === 'rejected');
-  const runningActiveCampaigns = activeCampaigns.filter((c) => c.status !== 'suspended');
-  const suspendedCampaigns = activeCampaigns.filter((c) => c.status === 'suspended');
+  const runningActiveCampaigns = activeCampaigns.filter((c) => c.status !== 'suspended' && c.status !== 'stopped');
+  const suspendedCampaigns = activeCampaigns.filter((c) => c.status === 'suspended' || c.status === 'stopped');
 
   const filteredMonitoredCampaigns = activeCampaigns.filter((camp) => {
-    if (monitoredFilter === 'active' && camp.status === 'suspended') {
+    if (monitoredFilter === 'active' && (camp.status === 'suspended' || camp.status === 'stopped')) {
       return false;
     }
-    if (monitoredFilter === 'suspended' && camp.status !== 'suspended') {
+    if (monitoredFilter === 'suspended' && camp.status !== 'suspended' && camp.status !== 'stopped') {
       return false;
     }
     if (monitoredSearch.trim()) {
@@ -773,36 +774,55 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
+  const handleOpenSuspendModal = (camp: Campaign) => {
+    setSuspendTargetCampaign(camp);
+    setSuspendReason('');
+    setSuspendError(null);
+  };
+
   const handleSuspendCampaign = async () => {
     if (!suspendTargetCampaign) return;
+    const trimmedReason = suspendReason.trim();
+    if (trimmedReason.length < 5) {
+      setSuspendError('Alasan Penghentian Kampanye wajib diisi minimal 5 karakter.');
+      return;
+    }
+    setSuspendError(null);
     setIsSubmittingSuspend(true);
     try {
       await api.patch(`/admin/campaigns/${suspendTargetCampaign.id}/suspend`, {
-        reason: suspendReason || 'Pelanggaran pedoman & integritas platform',
-      }).catch(() =>
-        api.patch(`/admin/campaigns/${suspendTargetCampaign.id}/status`, {
-          status: 'suspended',
-        })
-      );
+        reason: trimmedReason,
+        stop_reason: trimmedReason,
+      });
 
       // Optimistic update pada state admin lokal
       setAdminCampaigns((prev) =>
         prev.map((c) =>
-          c.id === suspendTargetCampaign.id ? { ...c, status: 'suspended' } : c
+          c.id === suspendTargetCampaign.id
+            ? { ...c, status: 'suspended', stopReason: trimmedReason, adminNote: trimmedReason }
+            : c
         )
       );
 
-      showToast(`Kampanye "${suspendTargetCampaign.title}" berhasil dihentikan/ditangguhkan.`);
+      showToast(`Kampanye "${suspendTargetCampaign.title}" berhasil dihentikan oleh Admin.`);
       setSuspendTargetCampaign(null);
+      setSuspendReason('');
       if (detailModalCampaign?.id === suspendTargetCampaign.id) {
-        setDetailModalCampaign((prev) => (prev ? { ...prev, status: 'suspended' } : null));
+        setDetailModalCampaign((prev) =>
+          prev ? { ...prev, status: 'suspended', stopReason: trimmedReason, adminNote: trimmedReason } : null
+        );
       }
 
       await fetchAdminCampaigns();
       onRefreshCampaigns?.();
     } catch (err: any) {
       console.error('Gagal menghentikan kampanye:', err);
-      showToast(err?.response?.data?.message || 'Gagal mengubah status kampanye di server.');
+      const errMsg =
+        err?.response?.data?.errors?.reason?.[0] ||
+        err?.response?.data?.message ||
+        'Gagal menghentikan kampanye di server.';
+      setSuspendError(errMsg);
+      showToast(errMsg);
     } finally {
       setIsSubmittingSuspend(false);
     }
@@ -1386,7 +1406,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             {camp.filledVolunteers || 0} / {camp.targetVolunteers || 0}
                           </td>
                           <td className="p-3">
-                            {camp.status === 'suspended' ? (
+                            {camp.status === 'suspended' || camp.status === 'stopped' ? (
                               <span className="bg-red-100 text-red-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 border border-red-200">
                                 <Ban className="w-3 h-3 text-red-600" />
                                 Dihentikan
@@ -1425,8 +1445,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 <span>Audit LPJ</span>
                               </button>
 
-                              {/* Tombol Hentikan (Suspend) */}
-                              {camp.status === 'suspended' ? (
+                              {/* Tombol Hentikan (Suspend / Stop) */}
+                              {camp.status === 'suspended' || camp.status === 'stopped' ? (
                                 <span
                                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg font-semibold text-xs cursor-not-allowed opacity-75"
                                   title="Kampanye ini sudah dihentikan secara paksa"
@@ -1436,15 +1456,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 </span>
                               ) : (
                                 <button
-                                  onClick={() => {
-                                    setSuspendTargetCampaign(camp);
-                                    setSuspendReason('Pelanggaran pedoman & integritas platform');
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-50 hover:bg-red-600 hover:text-white text-red-700 border border-red-200 rounded-lg font-semibold transition-colors text-xs shadow-2xs"
+                                  onClick={() => handleOpenSuspendModal(camp)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-50 hover:bg-red-600 hover:text-white text-red-700 border border-red-200 rounded-lg font-semibold transition-colors text-xs shadow-2xs cursor-pointer"
                                   title="Hentikan / Tangguhkan Kampanye Secara Paksa"
                                 >
                                   <Ban className="w-3.5 h-3.5" />
-                                  <span>Hentikan</span>
+                                  <span>Hentikan Kampanye</span>
                                 </button>
                               )}
                             </div>
@@ -2855,7 +2872,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                {detailModalCampaign.status === 'suspended' ? (
+                {detailModalCampaign.status === 'suspended' || detailModalCampaign.status === 'stopped' ? (
                   <span className="bg-red-100 text-red-800 text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1 border border-red-200">
                     <Ban className="w-3 h-3 text-red-600" />
                     Dihentikan
@@ -3073,13 +3090,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </button>
 
               <div className="flex items-center gap-2">
-                {detailModalCampaign.status !== 'suspended' && (
+                {detailModalCampaign.status !== 'suspended' && detailModalCampaign.status !== 'stopped' && (
                   <button
-                    onClick={() => {
-                      setSuspendTargetCampaign(detailModalCampaign);
-                      setSuspendReason('Pelanggaran pedoman & integritas platform');
-                    }}
-                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
+                    onClick={() => handleOpenSuspendModal(detailModalCampaign)}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <Ban className="w-4 h-4" />
                     <span>Hentikan Kampanye</span>
@@ -3198,23 +3212,34 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
             <div className="space-y-1.5 text-xs">
               <label className="font-bold text-slate-700 block">
-                Alasan / Catatan Penghentian (Audit Log):
+                Alasan Penghentian Kampanye <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={suspendReason}
-                onChange={(e) => setSuspendReason(e.target.value)}
-                placeholder="Contoh: Ditemukan indikasi penipuan, pelanggaran SOP, atau keluhan donatur..."
+                onChange={(e) => {
+                  setSuspendReason(e.target.value);
+                  if (suspendError && e.target.value.trim().length >= 5) {
+                    setSuspendError(null);
+                  }
+                }}
+                placeholder="Contoh: Indikasi pelanggaran ketentuan, perubahan kondisi lapangan, atau permintaan audit dokumen ulang..."
                 rows={3}
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 bg-slate-50"
               />
+              {suspendError && (
+                <p className="text-[11px] font-semibold text-red-600">{suspendError}</p>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 disabled={isSubmittingSuspend}
-                onClick={() => setSuspendTargetCampaign(null)}
-                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                onClick={() => {
+                  setSuspendTargetCampaign(null);
+                  setSuspendError(null);
+                }}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
               >
                 Batal
               </button>

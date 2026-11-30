@@ -198,12 +198,17 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
       ? 'rejected' 
       : item.status === 'suspended'
       ? 'suspended'
+      : item.status === 'stopped'
+      ? 'stopped'
       : item.status === 'completed'
       ? 'completed'
       : item.status === 'closed'
       ? 'closed'
       : 'pending_approval',
     rejectionReason: item.rejection_reason ?? item.admin_notes ?? null,
+    stopReason: item.stop_reason ?? item.admin_note ?? null,
+    adminNote: item.admin_note ?? item.stop_reason ?? null,
+    stoppedAt: item.stopped_at ?? null,
     targetFunds: targetFunds,
     collectedFunds: collectedFunds,
     deadlineDays: item.deadline_days || 14,
@@ -320,8 +325,8 @@ export const getDonationDeadlineSummary = (camp: Campaign): DonationDeadlineSumm
     statusLabel = 'Belum Tayang (Menunggu Admin)';
   } else if (status === 'rejected') {
     statusLabel = 'Ditolak Admin';
-  } else if (status === 'suspended') {
-    statusLabel = 'Dibekukan Admin';
+  } else if (status === 'suspended' || status === 'stopped') {
+    statusLabel = 'Dihentikan Admin';
   } else if (status === 'closed' || status === 'completed') {
     statusLabel = 'Kampanye Selesai';
   } else if (isClosedManually) {

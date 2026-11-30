@@ -31,6 +31,9 @@ class Campaign extends Model
         'deadline_extension_logs',
         'status',
         'rejection_reason',
+        'stop_reason',
+        'admin_note',
+        'stopped_at',
         'campaign_mode',
         'image_url',
     ];
@@ -56,6 +59,7 @@ class Campaign extends Model
             'current_volunteers' => 'integer',
             'activity_date' => 'date',
             'donation_deadline' => 'date:Y-m-d',
+            'stopped_at' => 'datetime',
             'is_donation_closed' => 'boolean',
             'deadline_extension_count' => 'integer',
             'deadline_extension_logs' => 'array',
@@ -327,7 +331,7 @@ class Campaign extends Model
     public function evaluateCompletionEligibility(): array
     {
         $status = strtolower((string) ($this->status ?? 'pending'));
-        if (in_array($status, ['draft', 'pending', 'rejected', 'suspended'], true)) {
+        if (in_array($status, ['draft', 'pending', 'rejected', 'suspended', 'stopped'], true)) {
             return [
                 'can_mark_completed' => false,
                 'completion_lock_reason' => 'Kampanye harus berstatus aktif sebelum dapat diselesaikan.',
