@@ -145,25 +145,25 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
                     {
                       num: 1,
                       icon: MousePointerClick,
-                      title: '1. Pilih Kampanye',
+                      title: 'Pilih Kampanye',
                       desc: 'Pilih aksi berlabel "Hanya Butuh Dana" atau "Dana & Relawan" yang masih dalam masa tenggat donasi.',
                     },
                     {
                       num: 2,
                       icon: Coins,
-                      title: '2. Tentukan Nominal',
+                      title: 'Tentukan Nominal',
                       desc: 'Pilih nominal instan (10rb, 25rb, 50rb, 100rb, atau kustom) dan opsi anonim ("Hamba Allah").',
                     },
                     {
                       num: 3,
                       icon: QrCode,
-                      title: '3. Scan QRIS / Salin VA',
+                      title: 'Scan QRIS / Salin VA',
                       desc: 'Sistem menggenerasi QRIS dinamis atau nomor VA dengan timer aktif 15 menit.',
                     },
                     {
                       num: 4,
                       icon: FileCheck,
-                      title: '4. Bukti Terbit & Pantau LPJ',
+                      title: 'Bukti Terbit & Pantau LPJ',
                       desc: 'Invoice digital terbit seketika dengan kode referensi unik dan realisasi dana dapat dipantau lewat LPJ.',
                     },
                   ].map((step) => (
@@ -215,25 +215,25 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
                     {
                       num: 1,
                       icon: MapPin,
-                      title: '1. Pilih Misi Terdekat',
+                      title: 'Pilih Misi Terdekat',
                       desc: 'Temukan kampanye berlabel "Hanya Butuh Relawan" atau "Dana & Relawan" sesuai domisili dan keahlianmu.',
                     },
                     {
                       num: 2,
                       icon: UserCheck,
-                      title: '2. Daftar & Lengkapi Profil',
+                      title: 'Daftar & Lengkapi Profil',
                       desc: 'Ajukan diri sebagai relawan lapangan dan pastikan kontak WhatsApp serta keahlian siap bertugas.',
                     },
                     {
                       num: 3,
                       icon: QrCode,
-                      title: '3. Hadir & Scan QR Presensi',
+                      title: 'Hadir & Scan QR Presensi',
                       desc: 'Tunjukkan kode QR atau lakukan presensi pada tiap jadwal misi di hari-H bersama inisiator.',
                     },
                     {
                       num: 4,
                       icon: Award,
-                      title: '4. Jam & E-Sertifikat Terbit',
+                      title: 'Jam & E-Sertifikat Terbit',
                       desc: 'Durasi jam kontribusi, poin reputasi, dan E-Sertifikat resmi terbit otomatis setelah misi selesai.',
                     },
                   ].map((step) => (
@@ -285,25 +285,25 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
                     {
                       num: 1,
                       icon: Layers,
-                      title: '1. Buat Kampanye & Misi',
+                      title: 'Buat Kampanye & Misi',
                       desc: 'Tentukan mode aksi, batas akhir donasi, serta jadwal dan SOP misi pertama (atau simpan sebagai draft).',
                     },
                     {
                       num: 2,
                       icon: ClipboardCheck,
-                      title: '2. Seleksi & Presensi Relawan',
+                      title: 'Seleksi & Presensi Relawan',
                       desc: 'Terima notifikasi pendaftar baru, setujui relawan, dan catat kehadiran mereka saat kegiatan berlangsung.',
                     },
                     {
                       num: 3,
                       icon: Wallet,
-                      title: '3. Ajukan Pencairan Dana',
+                      title: 'Ajukan Pencairan Dana',
                       desc: 'Cairkan dana donasi terkumpul sesuai kebutuhan operasional aksi secara bertahap dan teraudit.',
                     },
                     {
                       num: 4,
                       icon: Camera,
-                      title: '4. Wajib Unggah LPJ Publik',
+                      title: 'Wajib Unggah LPJ Publik',
                       desc: 'Unggah bukti foto dan kuitansi realisasi setelah pencairan atau misi selesai agar dapat dipantau publik.',
                     },
                   ].map((step) => (
