@@ -1877,7 +1877,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                   className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors self-start sm:self-auto cursor-pointer disabled:cursor-not-allowed"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>+ Tambah LPJ</span>
+                  <span>Tambah LPJ</span>
                 </button>
               </div>
 
@@ -1926,7 +1926,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                           <th className="py-3 px-4">Realisasi Dana</th>
                           <th className="py-3 px-4">Tanggal Kegiatan</th>
                           <th className="py-3 px-4">Status Verifikasi</th>
-                          <th className="py-3 px-4 text-right">Aksi</th>
+                          <th className="py-3 px-4 min-w-[235px] text-right">Aksi</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 bg-white">
@@ -1995,12 +1995,12 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                   )}
                                 </td>
 
-                                <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                                  <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                                <td className="py-3.5 px-4 align-top min-w-[235px] text-right whitespace-nowrap">
+                                  <div className="flex items-center justify-end gap-2 flex-nowrap">
                                     <button
                                       type="button"
                                       onClick={() => openLpjFormalDetail(c, lpj)}
-                                      className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                      className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                     >
                                       <Eye className="w-3.5 h-3.5 text-blue-600" />
                                       <span>Detail</span>
@@ -2011,7 +2011,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                         <button
                                           type="button"
                                           onClick={() => handleStartEditLpj(c.id, lpj)}
-                                          className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer border ${
+                                          className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${
                                             isRejectedLpj
                                               ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600'
                                               : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200'
@@ -2024,7 +2024,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteLpjReport(c.id, lpj.id, lpj.status)}
-                                          className="p-1.5 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-rose-600 rounded-xl transition-colors cursor-pointer"
+                                          className="p-1.5 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-rose-600 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                           title="Hapus LPJ"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
@@ -2038,8 +2038,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                               {isRejectedLpj && (
                                 <tr className="bg-rose-50/70">
                                   <td colSpan={6} className="px-4 py-3">
-                                    <div className="flex items-start gap-2 text-xs text-rose-900">
-                                      <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                    <div className="flex items-center gap-2 text-xs text-rose-600">
+                                      <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                                       <div>
                                         <strong className="text-rose-800">Alasan Penolakan dari Admin: </strong>
                                         <span>
