@@ -694,26 +694,27 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
       showToast('LPJ sudah berstatus Sah oleh Admin dan terkunci dari perubahan.');
       return;
     }
-    const existingPhotoUrls = Array.from(
-      new Set(
-        [
-          ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
-          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
-          lpj.photoUrl,
-        ]
-          .map((p) => resolveImageUrl(p) || (typeof p === 'string' ? p.trim() : ''))
-          .filter((p): p is string => Boolean(p))
-      )
-    );
     const existingReceiptUrls = Array.from(
       new Set(
         [
           ...(Array.isArray(lpj.receiptPhotos) ? lpj.receiptPhotos : []),
           ...(Array.isArray(lpj.receipt_photos) ? lpj.receipt_photos : []),
-          lpj.receiptUrl,
         ]
           .map((p) => resolveImageUrl(p) || (typeof p === 'string' ? p.trim() : ''))
           .filter((p): p is string => Boolean(p))
+      )
+    );
+    const receiptSet = new Set(existingReceiptUrls);
+    const existingPhotoUrls = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
+          ...(Array.isArray(lpj.documentation_photos) ? lpj.documentation_photos : []),
+          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
+          ...(Array.isArray(lpj.activity_photos) ? lpj.activity_photos : []),
+        ]
+          .map((p) => resolveImageUrl(p) || (typeof p === 'string' ? p.trim() : ''))
+          .filter((p): p is string => Boolean(p) && !receiptSet.has(p))
       )
     );
     setEditingLpjId(String(lpj.id));
@@ -810,28 +811,27 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   };
 
   const buildFormalLpjDetail = (c: Campaign, lpj: LpjItem): FormalLpjDetailData => {
-    const docPhotos = Array.from(
-      new Set(
-        [
-          ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
-          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
-          lpj.photoUrl,
-        ]
-          .map((u) => resolveImageUrl(u))
-          .filter((u): u is string => Boolean(u))
-      )
-    );
     const recPhotos = Array.from(
       new Set(
         [
           ...(Array.isArray(lpj.receiptPhotos) ? lpj.receiptPhotos : []),
           ...(Array.isArray(lpj.receipt_photos) ? lpj.receipt_photos : []),
-          ...(c.mode !== 'relawan' && lpj.receiptUrl && !docPhotos.includes(lpj.receiptUrl)
-            ? [lpj.receiptUrl]
-            : []),
         ]
           .map((u) => resolveImageUrl(u))
           .filter((u): u is string => Boolean(u))
+      )
+    );
+    const receiptSet = new Set(recPhotos);
+    const docPhotos = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(lpj.documentationPhotos) ? lpj.documentationPhotos : []),
+          ...(Array.isArray(lpj.documentation_photos) ? lpj.documentation_photos : []),
+          ...(Array.isArray(lpj.activityPhotos) ? lpj.activityPhotos : []),
+          ...(Array.isArray(lpj.activity_photos) ? lpj.activity_photos : []),
+        ]
+          .map((u) => resolveImageUrl(u))
+          .filter((u): u is string => Boolean(u) && !receiptSet.has(u))
       )
     );
 

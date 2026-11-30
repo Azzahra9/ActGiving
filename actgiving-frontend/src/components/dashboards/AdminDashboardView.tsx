@@ -611,8 +611,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const displayLpjList: (FormalLpjDetailData & { campaignStatus?: string; campaignId?: number | string })[] =
     adminLpjReports.length > 0
       ? adminLpjReports.map((r) => {
-          const docPhotos = normalizeUrlArray(r.documentation_photos ?? r.activity_photos);
           const recPhotos = normalizeUrlArray(r.receipt_photos);
+          const recSet = new Set(recPhotos);
+          const docPhotos = normalizeUrlArray(r.documentation_photos ?? r.activity_photos).filter(
+            (u) => !recSet.has(u)
+          );
           const legacyProof = resolveImageUrl(r.receipt_image_url || r.proof_image_url);
           const campaignMode: CampaignMode | undefined = r.campaign?.campaign_mode
             ? mapBackendModeToFrontend(r.campaign.campaign_mode)
@@ -652,8 +655,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         })
       : (campaigns || []).flatMap((c) =>
           (Array.isArray(c?.lpjReports) ? c.lpjReports : []).map((lpj) => {
-            const docPhotos = normalizeUrlArray(lpj.documentationPhotos ?? lpj.documentation_photos ?? lpj.activityPhotos ?? lpj.activity_photos);
             const recPhotos = normalizeUrlArray(lpj.receiptPhotos ?? lpj.receipt_photos);
+            const recSet = new Set(recPhotos);
+            const docPhotos = normalizeUrlArray(
+              lpj.documentationPhotos ?? lpj.documentation_photos ?? lpj.activityPhotos ?? lpj.activity_photos
+            ).filter((u) => !recSet.has(u));
             return {
               id: String(lpj.id),
               title: lpj.title || 'Laporan Realisasi Penyaluran',

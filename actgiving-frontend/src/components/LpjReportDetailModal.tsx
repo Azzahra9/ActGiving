@@ -77,8 +77,11 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
   const isVerified = report.status === 'verified' || report.status === 'sah';
   const isRejected = report.status === 'rejected';
   const isVolunteerOnly = report.campaignMode === 'relawan';
-  const uniqueDocPhotos = Array.from(new Set(report.documentationPhotos || []));
   const uniqueReceiptPhotos = Array.from(new Set(report.receiptPhotos || []));
+  const receiptSet = new Set(uniqueReceiptPhotos);
+  const uniqueDocPhotos = Array.from(new Set(report.documentationPhotos || [])).filter(
+    (url) => !receiptSet.has(url)
+  );
   const docNumber = report.digitalRegNumber || `LPJ/AG/${new Date().getFullYear()}/${String(report.id).padStart(4, '0')}`;
 
   return (

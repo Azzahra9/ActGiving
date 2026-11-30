@@ -190,9 +190,9 @@ class LPJController extends Controller
             }
         }
 
-        $documentationPhotoUrls = array_values(array_unique($documentationPhotoUrls));
         $receiptPhotoUrls = $isVolunteerOnly ? [] : array_values(array_unique($receiptPhotoUrls));
-        $primaryProofUrl = $receiptPhotoUrls[0] ?? $proofUrl ?? ($documentationPhotoUrls[0] ?? '');
+        $documentationPhotoUrls = array_values(array_diff(array_unique($documentationPhotoUrls), $receiptPhotoUrls));
+        $primaryProofUrl = $documentationPhotoUrls[0] ?? $proofUrl ?? ($receiptPhotoUrls[0] ?? '');
 
         // Parse budget_items jika berbentuk JSON string
         $budgetItems = $request->input('budget_items');
@@ -530,6 +530,12 @@ class LPJController extends Controller
             if (empty($validated['proof_image_url']) && count($cleanReceipts) > 0) {
                 $validated['proof_image_url'] = $cleanReceipts[0];
             }
+        }
+
+        $effectiveReceipts = $validated['receipt_photos'] ?? $existingReceiptPhotos;
+        if (isset($validated['documentation_photos'])) {
+            $validated['documentation_photos'] = array_values(array_diff($validated['documentation_photos'], $effectiveReceipts));
+            $validated['activity_photos'] = $validated['documentation_photos'];
         }
 
         if (empty($validated['proof_image_url']) && empty($lpj->proof_image_url)) {

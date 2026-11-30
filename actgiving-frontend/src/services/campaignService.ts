@@ -118,18 +118,19 @@ export const mapBackendLpjToFrontend = (lpj: any): LpjItem => {
     );
   };
 
+  const receiptPhotos = parsePhotoList(lpj.receipt_photos ?? lpj.receiptPhotos);
+  const receiptSet = new Set(receiptPhotos);
   const documentationPhotos = parsePhotoList(
     lpj.documentation_photos ??
       lpj.documentationPhotos ??
       lpj.activity_photos ??
       lpj.activityPhotos ??
       lpj.photos
-  );
-  const receiptPhotos = parsePhotoList(lpj.receipt_photos ?? lpj.receiptPhotos);
+  ).filter((url) => !receiptSet.has(url));
 
   const primaryPhoto =
-    resolveImageUrl(lpj.receipt_image_url || lpj.proof_image_url || lpj.photo_url || lpj.photoUrl) ||
     documentationPhotos[0] ||
+    resolveImageUrl(lpj.receipt_image_url || lpj.proof_image_url || lpj.photo_url || lpj.photoUrl) ||
     receiptPhotos[0] ||
     undefined;
 

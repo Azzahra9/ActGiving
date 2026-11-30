@@ -71,12 +71,15 @@ class LpjReport extends Model
         $array = parent::toArray();
 
         $activity = is_array($array['activity_photos'] ?? null) ? $array['activity_photos'] : [];
-        if (! array_key_exists('documentation_photos', $array) || is_null($array['documentation_photos'])) {
-            $array['documentation_photos'] = $activity;
-        }
-        if (! array_key_exists('receipt_photos', $array) || is_null($array['receipt_photos'])) {
-            $array['receipt_photos'] = [];
-        }
+        $receipts = is_array($array['receipt_photos'] ?? null)
+            ? array_values(array_unique(array_filter($array['receipt_photos'])))
+            : [];
+        $docs = is_array($array['documentation_photos'] ?? null)
+            ? $array['documentation_photos']
+            : $activity;
+
+        $array['receipt_photos'] = $receipts;
+        $array['documentation_photos'] = array_values(array_diff(array_unique(array_filter($docs)), $receipts));
         if (! array_key_exists('rejection_reason', $array)) {
             $array['rejection_reason'] = null;
         }
