@@ -406,6 +406,26 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
     }
   };
 
+  const requestRejectVolunteer = (vol: any) => {
+    const volName = vol?.user?.name || vol?.name || 'Relawan ini';
+    const volCampaign = vol?.campaignTitle || vol?.campaign?.title || 'kampanye ini';
+    const isAccepted = vol?.status === 'accepted';
+
+    setConfirmDialog({
+      title: isAccepted ? 'Keluarkan & Tolak Relawan?' : 'Tolak Pendaftar Relawan?',
+      description: (
+        <span>
+          Apakah Anda yakin ingin {isAccepted ? 'mengeluarkan dan menolak' : 'menolak'} <strong>{volName}</strong> dari misi <strong>&quot;{volCampaign}&quot;</strong>? Keputusan ini bersifat final dan jadwal relawan akan terbuka kembali untuk misi lain.
+        </span>
+      ),
+      confirmText: isAccepted ? 'Ya, Keluarkan Relawan' : 'Ya, Tolak Relawan',
+      variant: 'danger',
+      onConfirm: async () => {
+        await handleUpdateVolunteerStatus(vol.id, 'rejected');
+      },
+    });
+  };
+
   const currentUserName = currentUser?.name?.toLowerCase() || '';
 
   // Filter campaigns belonging to this initiator
@@ -2170,75 +2190,70 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
                           {/* Tindakan Dinamis Berdasarkan Status */}
                           <td className="p-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                              {/* Chat WA (Selalu tampil jika nomor WA tersedia) */}
-                              {waPhone ? (
-                                <a
-                                  href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
-                                    `Halo ${volName}, terima kasih telah mendaftar sebagai relawan pada kampanye "${volCampaign}". Kami panitia pelaksana ingin melakukan koordinasi jadwal dan briefing teknis lapangan.`
-                                  )}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] transition-colors shadow-2xs"
-                                  title="Hubungi Relawan via WhatsApp"
-                                >
-                                  <MessageSquare className="w-3 h-3" />
-                                  <span>Chat WA</span>
-                                </a>
-                              ) : null}
+                            <div className="flex flex-col items-end gap-1">
+                              <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                {/* Chat WA (Selalu tampil jika nomor WA tersedia) */}
+                                {waPhone ? (
+                                  <a
+                                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
+                                      `Halo ${volName}, terima kasih telah mendaftar sebagai relawan pada kampanye "${volCampaign}". Kami panitia pelaksana ingin melakukan koordinasi jadwal dan briefing teknis lapangan.`
+                                    )}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 h-8 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition-colors shadow-2xs"
+                                    title="Hubungi Relawan via WhatsApp"
+                                  >
+                                    <MessageSquare className="w-3 h-3" />
+                                    <span>Chat WA</span>
+                                  </a>
+                                ) : null}
 
-                              {/* Kondisi 1: Status PENDING (Tampilkan Setujui Hijau & Tolak Merah) */}
-                              {(!vol.status || vol.status === 'pending') && (
-                                <>
+                                {/* Kondisi 1: Status PENDING (Ikon Centang Hijau & Silang Merah) */}
+                                {(!vol.status || vol.status === 'pending') && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={updatingVolId === vol.id}
+                                      onClick={() => handleUpdateVolunteerStatus(vol.id, 'accepted')}
+                                      className="w-8 h-8 p-1.5 rounded-lg inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                                      title="Setujui Relawan"
+                                      aria-label="Setujui Relawan"
+                                    >
+                                      <Check className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={updatingVolId === vol.id}
+                                      onClick={() => requestRejectVolunteer(vol)}
+                                      className="w-8 h-8 p-1.5 rounded-lg inline-flex items-center justify-center border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                                      title="Tolak Relawan"
+                                      aria-label="Tolak Relawan"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
+
+                                {/* Kondisi 2: Status ACCEPTED (Tampilkan Keluarkan / Tolak) */}
+                                {vol.status === 'accepted' && (
                                   <button
                                     type="button"
                                     disabled={updatingVolId === vol.id}
-                                    onClick={() => handleUpdateVolunteerStatus(vol.id, 'accepted')}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
-                                    title="Setujui Relawan untuk Bertugas"
+                                    onClick={() => requestRejectVolunteer(vol)}
+                                    className="inline-flex items-center gap-1 h-8 px-2.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 rounded-lg font-semibold text-[11px] border border-slate-200 hover:border-rose-300 transition-colors cursor-pointer disabled:opacity-50"
+                                    title="Batalkan penerimaan relawan dan pulihkan kuota"
                                   >
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    <span>Setujui</span>
+                                    <UserX className="w-3 h-3 text-rose-500" />
+                                    <span>Keluarkan / Tolak</span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    disabled={updatingVolId === vol.id}
-                                    onClick={() => handleUpdateVolunteerStatus(vol.id, 'rejected')}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 rounded-xl font-bold text-[11px] border border-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-                                    title="Tolak Lamaran Relawan"
-                                  >
-                                    <XCircle className="w-3 h-3" />
-                                    <span>Tolak</span>
-                                  </button>
-                                </>
-                              )}
+                                )}
+                              </div>
 
-                              {/* Kondisi 2: Status ACCEPTED (Tampilkan Keluarkan / Tolak) */}
-                              {vol.status === 'accepted' && (
-                                <button
-                                  type="button"
-                                  disabled={updatingVolId === vol.id}
-                                  onClick={() => handleUpdateVolunteerStatus(vol.id, 'rejected')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 rounded-xl font-semibold text-[11px] border border-slate-200 hover:border-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-                                  title="Batalkan penerimaan relawan dan pulihkan kuota"
-                                >
-                                  <UserX className="w-3 h-3 text-rose-500" />
-                                  <span>Keluarkan / Tolak</span>
-                                </button>
-                              )}
-
-                              {/* Kondisi 3: Status REJECTED (Tampilkan Pulihkan / Setujui) */}
+                              {/* Kondisi 3: Status REJECTED (Keputusan final, tanpa tombol Pulihkan / Setujui) */}
                               {vol.status === 'rejected' && (
-                                <button
-                                  type="button"
-                                  disabled={updatingVolId === vol.id}
-                                  onClick={() => handleUpdateVolunteerStatus(vol.id, 'accepted')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-[11px] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
-                                  title="Pulihkan lamaran dan setujui relawan"
-                                >
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  <span>Pulihkan / Setujui</span>
-                                </button>
+                                <span className="text-[10px] font-medium text-slate-400">
+                                  Keputusan final
+                                </span>
                               )}
                             </div>
                           </td>
@@ -2563,19 +2578,21 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                         type="button"
                         disabled={updatingVolId === selectedVolunteerModal.id}
                         onClick={() => handleUpdateVolunteerStatus(selectedVolunteerModal.id, 'accepted')}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                        className="w-8 h-8 p-1.5 rounded-lg inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                        title="Setujui Relawan"
+                        aria-label="Setujui Relawan"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Setujui</span>
+                        <Check className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
                         disabled={updatingVolId === selectedVolunteerModal.id}
-                        onClick={() => handleUpdateVolunteerStatus(selectedVolunteerModal.id, 'rejected')}
-                        className="px-4 py-2 bg-white hover:bg-rose-50 text-rose-600 border border-rose-300 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        onClick={() => requestRejectVolunteer(selectedVolunteerModal)}
+                        className="w-8 h-8 p-1.5 rounded-lg inline-flex items-center justify-center border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Tolak Relawan"
+                        aria-label="Tolak Relawan"
                       >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Tolak</span>
+                        <X className="w-4 h-4" />
                       </button>
                     </>
                   )}
@@ -2584,7 +2601,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                     <button
                       type="button"
                       disabled={updatingVolId === selectedVolunteerModal.id}
-                      onClick={() => handleUpdateVolunteerStatus(selectedVolunteerModal.id, 'rejected')}
+                      onClick={() => requestRejectVolunteer(selectedVolunteerModal)}
                       className="px-4 py-2 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <UserX className="w-3.5 h-3.5 text-rose-500" />
@@ -2593,15 +2610,9 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                   )}
 
                   {selectedVolunteerModal.status === 'rejected' && (
-                    <button
-                      type="button"
-                      disabled={updatingVolId === selectedVolunteerModal.id}
-                      onClick={() => handleUpdateVolunteerStatus(selectedVolunteerModal.id, 'accepted')}
-                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Pulihkan / Setujui</span>
-                    </button>
+                    <span className="text-[11px] font-medium text-slate-400 mr-1">
+                      Keputusan final
+                    </span>
                   )}
 
                   <button
