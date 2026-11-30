@@ -221,7 +221,7 @@ class CampaignController extends Controller
      *
      * @unauthenticated
      */
-    public function show($id): JsonResponse
+    public function show(Request $request, $id): JsonResponse
     {
         $campaign = Campaign::with([
             'category:id,category_name',
@@ -242,6 +242,19 @@ class CampaignController extends Controller
         ])
         ->findOrFail($id);
 
+        $authUser = $request->user('sanctum');
+        $isOwnerOrAdmin = $authUser && (
+            (int) $authUser->id === (int) $campaign->user_id ||
+            strtolower((string) ($authUser->role ?? '')) === 'admin'
+        );
+
+        if (! $isOwnerOrAdmin && ! in_array($campaign->status, ['active', 'closed', 'completed'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye belum disetujui untuk tayang ke publik.',
+            ], 404);
+        }
+
         return response()->json([
             'success' => true,
             'data' => $campaign,
@@ -251,14 +264,21 @@ class CampaignController extends Controller
     /**
      * Buat Kampanye Baru (Inisiator)
      *
-     * Inisiator: Membuat pengajuan kampanye baru (status awal: 'pending').
+     * Inisiator: Membuat pengajuan kampanye baru (status awal: 'pending' atau 'draft').
      */
     public function store(Request $request): JsonResponse
     {
-        $requestedStatus = $request->input('status');
-        $targetStatus = in_array($requestedStatus, ['draft', 'pending', 'active'], true)
-            ? $requestedStatus
-            : 'pending';
+        $isAdmin = strtolower((string) ($request->user()?->role ?? 'user')) === 'admin';
+        $requestedStatus = strtolower((string) $request->input('status', 'pending'));
+
+        if ($requestedStatus === 'draft') {
+            $targetStatus = 'draft';
+        } elseif ($isAdmin && $requestedStatus === 'active') {
+            $targetStatus = 'active';
+        } else {
+            // Non-admin (inisiator) tidak pernah diizinkan langsung membuat kampanye 'active'
+            $targetStatus = 'pending';
+        }
         $isDraft = $targetStatus === 'draft';
 
         // Resolusi Kategori Otomatis: jika user mengetik nama kategori baru atau mengirim category_name
@@ -322,7 +342,7 @@ class CampaignController extends Controller
                 'target_volunteers' => 'required_if:campaign_mode,volunteer_only,both|integer|min:0',
                 'location' => 'required|string|max:255',
                 'activity_date' => 'nullable|date',
-                'donation_deadline' => ($involvesFunds && $targetStatus === 'active')
+                'donation_deadline' => $involvesFunds
                     ? 'required|date|after_or_equal:today'
                     : 'nullable|date',
                 'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
@@ -419,7 +439,7 @@ class CampaignController extends Controller
             ? 'Draft kampanye berhasil disimpan.'
             : ($targetStatus === 'active'
                 ? 'Kampanye berhasil diterbitkan.'
-                : 'Pengajuan kampanye berhasil disimpan dan menunggu moderasi Admin.');
+                : 'Pengajuan kampanye berhasil dikirim! Status saat ini: Menunggu Persetujuan Admin sebelum tayang ke publik.');
 
         return response()->json([
             'success' => true,
@@ -463,7 +483,10 @@ class CampaignController extends Controller
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
-        $requestedStatus = $request->input('status');
+        $isAdmin = strtolower((string) ($request->user()?->role ?? 'user')) === 'admin';
+        $requestedStatus = $request->filled('status')
+            ? strtolower((string) $request->input('status'))
+            : null;
         if ($campaign->status === 'suspended' && in_array($requestedStatus, ['active', 'pending'], true)) {
             return response()->json([
                 'success' => false,
@@ -471,11 +494,24 @@ class CampaignController extends Controller
             ], 422);
         }
 
-        $nextStatus = in_array($requestedStatus, ['draft', 'pending', 'active'], true)
-            ? $requestedStatus
-            : $campaign->status;
+        if ($isAdmin && in_array($requestedStatus, ['draft', 'pending', 'active'], true)) {
+            $nextStatus = $requestedStatus;
+        } elseif (in_array($campaign->status, ['draft', 'pending', 'rejected'], true)) {
+            if ($requestedStatus === 'draft') {
+                $nextStatus = 'draft';
+            } elseif (in_array($requestedStatus, ['pending', 'active'], true)) {
+                // Non-admin (inisiator) tidak bisa langsung menetapkan status 'active' — wajib 'pending'
+                $nextStatus = 'pending';
+            } else {
+                $nextStatus = $campaign->status;
+            }
+        } else {
+            $nextStatus = $campaign->status;
+        }
+
         $isDraft = $nextStatus === 'draft';
-        $isPublishing = in_array($nextStatus, ['active', 'pending'], true) && $campaign->status === 'draft';
+        $isPublishing = in_array($nextStatus, ['active', 'pending'], true)
+            && in_array($campaign->status, ['draft', 'rejected'], true);
 
         // Resolusi Kategori Otomatis jika memperbarui kategori
         if ($request->filled('category_name') && ! $request->filled('category_id')) {
@@ -532,7 +568,7 @@ class CampaignController extends Controller
             'first_mission_description' => 'nullable|string|max:3000',
         ];
 
-        $needsFirstMissionOnPublish = ($nextStatus === 'active' || $isPublishing)
+        $needsFirstMissionOnPublish = in_array($nextStatus, ['active', 'pending'], true)
             && $involvesVolunteers
             && (! $hasExistingCompleteSchedule || $hasAnyFirstMissionInput);
 
@@ -567,21 +603,21 @@ class CampaignController extends Controller
             'donation_deadline.date' => 'Format batas akhir donasi tidak valid.',
         ]);
 
-        // Saat menerbitkan draft menjadi active/pending, pastikan field wajib kampanye sudah terisi (baik dari request atau data tersimpan)
-        if ($nextStatus === 'active' || $isPublishing) {
+        // Saat mengajukan/menerbitkan draft/rejected menjadi pending/active, pastikan field wajib kampanye sudah terisi
+        if (in_array($nextStatus, ['active', 'pending'], true) || $isPublishing) {
             $mergedDescription = array_key_exists('description', $validated) ? $validated['description'] : $campaign->description;
             $mergedLocation = array_key_exists('location', $validated) ? $validated['location'] : $campaign->location;
             $mergedDeadline = array_key_exists('donation_deadline', $validated) ? $validated['donation_deadline'] : $campaign->donation_deadline;
             $publishErrors = [];
 
             if (blank($mergedDescription)) {
-                $publishErrors['description'] = ['Deskripsi urgensi lapangan kampanye wajib diisi sebelum diterbitkan.'];
+                $publishErrors['description'] = ['Deskripsi urgensi lapangan kampanye wajib diisi sebelum diajukan.'];
             }
             if (blank($mergedLocation)) {
-                $publishErrors['location'] = ['Kota/lokasi kegiatan wajib diisi sebelum diterbitkan.'];
+                $publishErrors['location'] = ['Kota/lokasi kegiatan wajib diisi sebelum diajukan.'];
             }
-            if ($nextStatus === 'active' && $involvesFunds && blank($mergedDeadline)) {
-                $publishErrors['donation_deadline'] = ['Batas akhir donasi wajib diisi sebelum kampanye berbasis dana diterbitkan.'];
+            if ($involvesFunds && blank($mergedDeadline)) {
+                $publishErrors['donation_deadline'] = ['Batas akhir donasi wajib diisi sebelum kampanye berbasis dana diajukan.'];
             }
 
             if (! empty($publishErrors)) {
@@ -633,6 +669,9 @@ class CampaignController extends Controller
                 $updateData['target_volunteers'] = 0;
             }
             $updateData['status'] = $nextStatus;
+            if ($nextStatus === 'pending' && $campaign->status === 'rejected') {
+                $updateData['rejection_reason'] = null;
+            }
 
             $campaign->update($updateData);
 
@@ -692,7 +731,11 @@ class CampaignController extends Controller
             'success' => true,
             'message' => $nextStatus === 'draft'
                 ? 'Draft kampanye berhasil diperbarui.'
-                : ($isPublishing ? 'Kampanye berhasil diterbitkan.' : 'Data kampanye berhasil diperbarui'),
+                : ($isPublishing
+                    ? ($nextStatus === 'active'
+                        ? 'Kampanye berhasil diterbitkan.'
+                        : 'Pengajuan kampanye berhasil dikirim! Status saat ini: Menunggu Persetujuan Admin sebelum tayang ke publik.')
+                    : 'Data kampanye berhasil diperbarui'),
             'data' => $campaign->load(['category', 'schedules' => fn ($q) => $q->orderBy('id', 'asc')]),
         ]);
     }

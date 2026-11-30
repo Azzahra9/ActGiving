@@ -85,6 +85,7 @@ class CampaignFirstMissionTest extends TestCase
                 'target_amount' => 5000000,
                 'target_volunteers' => 30,
                 'location' => 'Bogor',
+                'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
                 'first_mission_title' => 'Pembersihan Sektor Hilir',
                 'first_mission_date' => '2026-12-22',
                 'first_mission_start_time' => '07:30',
@@ -94,6 +95,7 @@ class CampaignFirstMissionTest extends TestCase
 
         $response->assertStatus(201)
             ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'pending')
             ->assertJsonCount(1, 'data.schedules')
             ->assertJsonPath('data.schedules.0.title', 'Pembersihan Sektor Hilir')
             ->assertJsonPath('data.schedules.0.start_time', '07:30')
@@ -124,10 +126,12 @@ class CampaignFirstMissionTest extends TestCase
                 'campaign_mode' => 'fund_only',
                 'target_amount' => 25000000,
                 'location' => 'Yogyakarta',
+                'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
             ]);
 
         $response->assertStatus(201)
             ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'pending')
             ->assertJsonCount(0, 'data.schedules');
 
         $this->assertEquals(1, Campaign::count());

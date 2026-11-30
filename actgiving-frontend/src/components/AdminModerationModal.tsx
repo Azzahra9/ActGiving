@@ -26,8 +26,8 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
 
   if (!isOpen) return null;
 
-  const pendingCampaigns = campaigns.filter((c) => c.status === 'pending_approval');
-  const activeCampaigns = campaigns.filter((c) => c.status !== 'pending_approval' && c.status !== 'rejected');
+  const pendingCampaigns = campaigns.filter((c) => c.status === 'pending_approval' || c.status === 'pending');
+  const activeCampaigns = campaigns.filter((c) => c.status !== 'pending_approval' && c.status !== 'pending' && c.status !== 'rejected' && c.status !== 'draft');
 
   const handleApprove = (camp: Campaign) => {
     onApproveCampaign(camp.id);

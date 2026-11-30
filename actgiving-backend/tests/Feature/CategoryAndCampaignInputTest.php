@@ -81,6 +81,7 @@ class CategoryAndCampaignInputTest extends TestCase
             'target_volunteers' => 10,
             'location' => 'Bandung, Jawa Barat',
             'activity_date' => '2026-12-01',
+            'donation_deadline' => now('Asia/Jakarta')->addDays(20)->format('Y-m-d'),
             'first_mission_title' => 'Briefing & Registrasi Pasien',
             'first_mission_date' => '2026-12-01',
             'first_mission_start_time' => '08:00',

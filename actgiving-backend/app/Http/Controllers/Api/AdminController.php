@@ -52,6 +52,8 @@ class AdminController extends Controller
 
         $validated = $request->validate([
             'status' => 'required|in:active,rejected,closed,completed,suspended',
+            'rejection_reason' => 'nullable|string|max:1000',
+            'admin_notes' => 'nullable|string|max:1000',
         ]);
 
         if ($validated['status'] === 'completed') {
@@ -65,6 +67,12 @@ class AdminController extends Controller
         }
 
         $campaign->status = $validated['status'];
+        if ($validated['status'] === 'rejected') {
+            $reason = trim((string) ($validated['rejection_reason'] ?? $validated['admin_notes'] ?? ''));
+            $campaign->rejection_reason = $reason !== '' ? $reason : null;
+        } elseif ($validated['status'] === 'active') {
+            $campaign->rejection_reason = null;
+        }
         $campaign->save();
 
         return response()->json([

@@ -52,7 +52,14 @@ class DisbursementController extends Controller
         if ($campaign->status === 'draft') {
             return response()->json([
                 'success' => false,
-                'message' => 'Kampanye masih berstatus draft. Terbitkan kampanye terlebih dahulu sebelum mengajukan pencairan dana.',
+                'message' => 'Kampanye masih berstatus draft. Ajukan dan tunggu persetujuan Admin sebelum mengajukan pencairan dana.',
+            ], 422);
+        }
+
+        if (in_array($campaign->status, ['pending', 'rejected'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kampanye belum disetujui Admin. Pencairan dana hanya dapat diajukan setelah kampanye berstatus aktif.',
             ], 422);
         }
 

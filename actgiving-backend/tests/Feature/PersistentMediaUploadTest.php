@@ -40,6 +40,7 @@ class PersistentMediaUploadTest extends TestCase
             'target_amount' => 10000000,
             'target_volunteers' => 5,
             'location' => 'Bandung',
+            'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
             'image' => $image,
             'first_mission_title' => 'Distribusi Perlengkapan Sekolah',
             'first_mission_date' => '2026-12-15',
@@ -88,6 +89,7 @@ class PersistentMediaUploadTest extends TestCase
             'campaign_mode' => 'fund_only',
             'target_amount' => 5000000,
             'location' => 'Jakarta',
+            'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
             'image_url' => 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=800&q=80',
         ]);
 
@@ -120,6 +122,7 @@ class PersistentMediaUploadTest extends TestCase
             'campaign_mode' => 'fund_only',
             'target_amount' => 1000000,
             'location' => 'Surabaya',
+            'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
             'image' => $image,
         ], ['Accept' => 'application/json']);
 

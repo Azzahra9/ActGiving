@@ -28,6 +28,7 @@ interface CreateCampaignModalProps {
   onClose: () => void;
   onAddCampaign: (newCampaign: Campaign) => void;
   onUpdateCampaign?: (updatedCampaign: Campaign) => void;
+  onCampaignSuccess?: (message: string) => void;
   campaignToEdit?: Campaign | null;
   currentUser?: UserProfile;
   onSwitchToInisiator?: () => void;
@@ -79,6 +80,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
   onClose,
   onAddCampaign,
   onUpdateCampaign,
+  onCampaignSuccess,
   campaignToEdit,
   currentUser,
   onSwitchToInisiator
@@ -220,7 +222,10 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
     campaignToEdit?.schedules && campaignToEdit.schedules.length > 0
   );
   const showFirstMissionBlock =
-    isVolunteerMode && (!campaignToEdit || campaignToEdit.status === 'draft');
+    isVolunteerMode &&
+    (!campaignToEdit ||
+      campaignToEdit.status === 'draft' ||
+      (campaignToEdit.status === 'rejected' && !hasExistingSchedules));
 
   const showValidationError = (msg: string) => {
     setErrorMessage(msg);
@@ -349,7 +354,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSave = async (targetStatus: 'draft' | 'active') => {
+  const handleSave = async (targetStatus: 'draft' | 'pending' | 'active') => {
     if (isSubmitting) return; // Strict Anti Double-Submit
     const isDraftSave = targetStatus === 'draft';
 
@@ -553,6 +558,12 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         if (response.data?.data) {
           const updatedCampaign = mapBackendCampaignToFrontend(response.data.data);
           onUpdateCampaign?.(updatedCampaign);
+          const successMsg = isDraftSave
+            ? 'Draft kampanye berhasil diperbarui.'
+            : targetStatus === 'pending'
+            ? 'Pengajuan kampanye berhasil dikirim! Status saat ini: Menunggu Persetujuan Admin sebelum tayang ke publik.'
+            : 'Perubahan data kampanye berhasil disimpan.';
+          onCampaignSuccess?.(successMsg);
           handleResetAndClose();
         } else {
           throw new Error('Gagal memperbarui kampanye pada server.');
@@ -582,6 +593,10 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             createdCampaign.imageUrl = imagePreview;
           }
           onAddCampaign(createdCampaign);
+          const successMsg = isDraftSave
+            ? 'Draft kampanye berhasil disimpan.'
+            : 'Pengajuan kampanye berhasil dikirim! Status saat ini: Menunggu Persetujuan Admin sebelum tayang ke publik.';
+          onCampaignSuccess?.(successMsg);
           handleResetAndClose();
         } else {
           throw new Error('Gagal menyimpan kampanye baru pada server backend.');
@@ -611,7 +626,8 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    handleSave('active');
+    const isEditingActiveCampaign = Boolean(campaignToEdit && campaignToEdit.status === 'active');
+    handleSave(isEditingActiveCampaign ? 'active' : 'pending');
   };
 
   return (
@@ -1196,13 +1212,17 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                   {savingAction === 'publish' ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Menerbitkan...</span>
+                      <span>
+                        {campaignToEdit && campaignToEdit.status === 'active'
+                          ? 'Menyimpan...'
+                          : 'Mengirim Pengajuan...'}
+                      </span>
                     </>
                   ) : (
                     <span>
-                      {campaignToEdit && campaignToEdit.status !== 'draft'
+                      {campaignToEdit && campaignToEdit.status === 'active'
                         ? 'Simpan Perubahan'
-                        : 'Simpan & Terbitkan'}
+                        : 'Ajukan Verifikasi Admin'}
                     </span>
                   )}
                 </button>

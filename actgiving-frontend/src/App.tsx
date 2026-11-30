@@ -179,6 +179,7 @@ export default function App() {
   const [detailCampaign, setDetailCampaign] = useState<Campaign | null>(null);
   const [reportCampaign, setReportCampaign] = useState<Campaign | null>(null);
   const [reportSuccessToast, setReportSuccessToast] = useState<string | null>(null);
+  const [campaignSuccessToast, setCampaignSuccessToast] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [campaignToEdit, setCampaignToEdit] = useState<Campaign | null>(null);
 
@@ -187,6 +188,13 @@ export default function App() {
     setTimeout(() => {
       setReportSuccessToast((prev) => (prev === message ? null : prev));
     }, 6000);
+  }, []);
+
+  const handleCampaignSuccess = useCallback((message: string) => {
+    setCampaignSuccessToast(message);
+    setTimeout(() => {
+      setCampaignSuccessToast((prev) => (prev === message ? null : prev));
+    }, 8000);
   }, []);
 
   const handleOpenCreateCampaign = () => {
@@ -210,9 +218,7 @@ export default function App() {
         ? prev.map((c) => (c.id === cleanUpdated.id ? cleanUpdated : c))
         : [cleanUpdated, ...prev];
     });
-    if (cleanUpdated.status === 'active') {
-      fetchCampaigns();
-    }
+    fetchCampaigns();
   };
 
   const handleDeleteCampaign = (campaignId: string) => {
@@ -811,6 +817,7 @@ export default function App() {
         }}
         onAddCampaign={handleAddCampaign}
         onUpdateCampaign={handleUpdateCampaign}
+        onCampaignSuccess={handleCampaignSuccess}
         campaignToEdit={campaignToEdit}
         currentUser={currentUser}
         onSwitchToInisiator={() => setIsAuthOpen(true)}
@@ -941,6 +948,27 @@ export default function App() {
         currentUser={currentUser}
         onReportSuccess={handleReportSuccess}
       />
+
+      {/* Global Toast Sukses Pengajuan Kampanye Inisiator */}
+      {campaignSuccessToast && (
+        <div
+          role="status"
+          className="fixed top-20 right-4 z-[70] max-w-md bg-[#0B1E45] text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-amber-400/70 flex items-start gap-3 animate-in fade-in slide-in-from-top-2"
+        >
+          <ShieldCheck className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+          <div className="text-xs font-medium leading-relaxed flex-1">
+            {campaignSuccessToast}
+          </div>
+          <button
+            type="button"
+            onClick={() => setCampaignSuccessToast(null)}
+            aria-label="Tutup Notifikasi"
+            className="p-1 text-amber-300 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Global Toast Sukses Pendaftaran Relawan */}
       {volunteerSuccessToast && (

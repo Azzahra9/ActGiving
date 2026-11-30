@@ -76,7 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapseDesktop
 }) => {
   // Calculate dynamic badge counts from campaigns list
-  const pendingCampaignsCount = campaigns.filter(c => c.status === 'pending_approval').length;
+  const pendingCampaignsCount = campaigns.filter(c => c.status === 'pending_approval' || c.status === 'pending').length;
   // Kampanye milik pengguna: dicocokkan lewat ID pemilik (user_id), bukan lewat kecocokan nama
   const ownedCampaigns = campaigns.filter(
     c => Boolean(currentUser.managedCampaignIds?.includes(c.id)) ||
@@ -92,8 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       (c) =>
         (c.mode === 'relawan' || c.mode === 'keduanya') &&
         !currentUser.joinedCampaignIds?.includes(c.id) &&
-        c.status !== 'pending_approval' &&
-        c.status !== 'rejected'
+        c.status === 'active'
     ).length;
   const contributionHoursCount = volunteerStats?.contributionHours ?? 0;
   const certificatesCount = volunteerStats?.certificatesCount ?? 0;

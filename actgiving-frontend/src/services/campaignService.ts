@@ -203,6 +203,7 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
       : item.status === 'closed'
       ? 'closed'
       : 'pending_approval',
+    rejectionReason: item.rejection_reason ?? item.admin_notes ?? null,
     targetFunds: targetFunds,
     collectedFunds: collectedFunds,
     deadlineDays: item.deadline_days || 14,
@@ -313,7 +314,15 @@ export const getDonationDeadlineSummary = (camp: Campaign): DonationDeadlineSumm
       : Math.max(0, collected - disbursedAmount);
 
   let statusLabel = 'Donasi Dibuka';
-  if (status === 'closed' || status === 'completed') {
+  if (status === 'draft') {
+    statusLabel = 'Draft (Belum Diajukan)';
+  } else if (status === 'pending' || status === 'pending_approval') {
+    statusLabel = 'Belum Tayang (Menunggu Admin)';
+  } else if (status === 'rejected') {
+    statusLabel = 'Ditolak Admin';
+  } else if (status === 'suspended') {
+    statusLabel = 'Dibekukan Admin';
+  } else if (status === 'closed' || status === 'completed') {
     statusLabel = 'Kampanye Selesai';
   } else if (isClosedManually) {
     statusLabel = 'Donasi Ditutup';
@@ -360,6 +369,28 @@ export const evaluateCampaignLpjStatus = (camp: Campaign): CampaignLpjEvaluation
       canUpload: false,
       lpjRequired: false,
       lockReason: 'Kampanye masih berstatus draft.',
+      lpjCount,
+      disbursementLockedByLpj: false,
+    };
+  }
+
+  if (camp.status === 'pending' || camp.status === 'pending_approval') {
+    return {
+      state: 'locked',
+      canUpload: false,
+      lpjRequired: false,
+      lockReason: 'Menunggu persetujuan Admin sebelum kampanye tayang ke publik.',
+      lpjCount,
+      disbursementLockedByLpj: false,
+    };
+  }
+
+  if (camp.status === 'rejected') {
+    return {
+      state: 'locked',
+      canUpload: false,
+      lpjRequired: false,
+      lockReason: 'Kampanye berstatus ditolak Admin.',
       lpjCount,
       disbursementLockedByLpj: false,
     };

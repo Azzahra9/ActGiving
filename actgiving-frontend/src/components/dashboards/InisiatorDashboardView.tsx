@@ -403,9 +403,9 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
   const totalTargetRelawan = myCampaigns.reduce((acc, c) => acc + (c?.targetVolunteers || 0), 0);
   const totalLpjCount = myCampaigns.reduce((acc, c) => acc + (Array.isArray(c?.lpjReports) ? c.lpjReports.length : 0), 0);
 
-  // Ambil daftar kampanye non-draft yang dapat dikelola pada tab Unggah LPJ
+  // Ambil daftar kampanye yang telah disetujui/tayang agar dapat dikelola pada tab Unggah LPJ
   const publishableCampaigns = React.useMemo(
-    () => myCampaigns.filter((c) => c.status !== 'draft'),
+    () => myCampaigns.filter((c) => c.status === 'active' || c.status === 'closed' || c.status === 'completed'),
     [myCampaigns]
   );
 
@@ -1083,10 +1083,14 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {myCampaigns.map((camp) => {
+                const isDraft = camp.status === 'draft';
+                const isPendingApproval = camp.status === 'pending' || camp.status === 'pending_approval';
+                const isRejected = camp.status === 'rejected';
+                const isActive = camp.status === 'active';
                 const canRequestDisbursement =
                   camp.user_id != null &&
                   String(camp.user_id) === String(currentUser.id) &&
-                  camp.status !== 'draft';
+                  isActive;
                 const lpjEval = evaluateCampaignLpjStatus(camp);
                 const donationSummary = getDonationDeadlineSummary(camp);
                 const percentDana = camp.targetFunds
@@ -1099,8 +1103,46 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                 return (
                   <div
                     key={camp.id}
-                    className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden hover:border-blue-300 transition-all flex flex-col"
+                    className={`bg-white rounded-3xl border shadow-xs overflow-hidden transition-all flex flex-col ${
+                      isPendingApproval
+                        ? 'border-amber-300/90 hover:border-amber-400'
+                        : isRejected
+                        ? 'border-rose-300 hover:border-rose-400'
+                        : 'border-slate-200 hover:border-blue-300'
+                    }`}
                   >
+                    {/* Banner Status Verifikasi di Bagian Atas Kartu */}
+                    {isPendingApproval && (
+                      <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-start gap-2.5 text-xs text-amber-950">
+                        <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="leading-relaxed">
+                          <span className="font-bold">Menunggu Persetujuan Admin:</span>{' '}
+                          Kampanye ini sedang ditinjau oleh Admin dan <strong>belum tayang di halaman publik</strong>. Kontrol donasi &amp; pencairan dana aktif setelah disetujui.
+                        </div>
+                      </div>
+                    )}
+
+                    {isRejected && (
+                      <div className="bg-rose-50 border-b border-rose-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-950">
+                        <div className="flex items-start gap-2 flex-1 min-w-[200px]">
+                          <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <div className="leading-relaxed">
+                            <span className="font-bold">Pengajuan Ditolak Admin:</span>{' '}
+                            {camp.rejectionReason
+                              ? camp.rejectionReason
+                              : 'Silakan perbaiki detail kampanye Anda lalu ajukan ulang verifikasi Admin.'}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onEditCampaign?.(camp)}
+                          className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-[11px] transition-colors cursor-pointer shrink-0"
+                        >
+                          Edit &amp; Ajukan Ulang
+                        </button>
+                      </div>
+                    )}
+
                     <div className="flex flex-col sm:flex-row">
                       <div className="sm:w-48 h-40 sm:h-auto relative shrink-0 bg-slate-100 border-b sm:border-b-0 sm:border-r border-slate-200/70">
                         {resolveImageUrl(camp.imageUrl) && !failedImgMap[`camp-${camp.id}`] && (
@@ -1126,33 +1168,38 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                               Mode: {camp.mode.toUpperCase()}
                             </span>
                             <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                              {lpjEval.state === 'required' && (
+                              {isActive && lpjEval.state === 'required' && (
                                 <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded border border-amber-300 flex items-center gap-1 shadow-2xs">
                                   <AlertCircle className="w-3 h-3 text-amber-600" />
                                   <span>Wajib LPJ</span>
                                 </span>
                               )}
-                              {camp.status === 'draft' ? (
-                                <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300 flex items-center gap-1">
+                              {isDraft ? (
+                                <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-300 flex items-center gap-1">
                                   <FileText className="w-3 h-3 text-slate-500" />
                                   Draft
                                 </span>
                               ) : camp.status === 'closed' || camp.status === 'completed' ? (
-                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1 shadow-2xs">
+                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1 shadow-2xs">
                                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                   Selesai (Ditutup)
                                 </span>
-                              ) : camp.status === 'rejected' ? (
-                                <span className="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                                  Ditolak
+                              ) : camp.status === 'suspended' ? (
+                                <span className="text-[10px] font-bold text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-1">
+                                  <XCircle className="w-3 h-3 text-rose-600" />
+                                  Dibekukan Admin
                                 </span>
-                              ) : camp.status === 'pending' || camp.status === 'pending_approval' ? (
-                                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                  Menunggu Moderasi
+                              ) : isRejected ? (
+                                <span className="text-[10px] font-bold text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300">
+                                  ✕ Ditolak Admin
+                                </span>
+                              ) : isPendingApproval ? (
+                                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                                  ⏳ Menunggu Persetujuan Admin
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                                  Aktif Disetujui
+                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
+                                  ✓ Aktif • Disetujui Admin
                                 </span>
                               )}
                             </div>
@@ -1191,7 +1238,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                   style={{ width: `${percentDana}%` }}
                                 ></div>
                               </div>
-                              {camp.status !== 'draft' && (
+                              {!isDraft && !isPendingApproval && !isRejected && (
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] pt-0.5">
                                   <span className={`font-bold px-2 py-0.5 rounded border ${
                                     donationSummary.isClosedManually
@@ -1254,13 +1301,17 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                     <div className="bg-slate-50 p-3 border-t border-slate-200 flex flex-col gap-2 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[11px] text-slate-500 font-medium">
-                          {camp.status === 'draft'
-                            ? 'Draft (Belum Diterbitkan)'
+                          {isDraft
+                            ? 'Draft (Belum Diajukan)'
+                            : isPendingApproval
+                            ? 'Menunggu Persetujuan Admin (Belum Tayang)'
+                            : isRejected
+                            ? 'Ditolak Admin — Perlu Revisi & Pengajuan Ulang'
                             : `${camp.lpjReports?.length || 0} Bukti LPJ Terbit`}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {/* Tombol Ajukan Pencairan Dana (DIS-01) */}
+                          {/* Tombol Ajukan Pencairan Dana (DIS-01) — hanya aktif jika kampanye sudah disetujui Admin */}
                           {(camp.mode === 'dana' || camp.mode === 'keduanya') && canRequestDisbursement && (
                             <button
                               type="button"
@@ -1297,19 +1348,31 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             <span>Kelola Jadwal/Misi</span>
                           </button>
 
-                          {/* Tombol Edit / Terbitkan Kampanye */}
+                          {/* Tombol Edit / Ajukan Verifikasi Kampanye */}
                           <button
                             type="button"
                             onClick={() => onEditCampaign?.(camp)}
                             className={`px-2.5 py-1.5 border font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shadow-2xs ${
-                              camp.status === 'draft'
+                              isDraft || isRejected
                                 ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
                                 : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
                             }`}
-                            title={camp.status === 'draft' ? 'Edit atau Terbitkan Draft Kampanye' : 'Edit Data Kampanye'}
+                            title={
+                              isDraft
+                                ? 'Edit atau Ajukan Verifikasi Draft Kampanye'
+                                : isRejected
+                                ? 'Edit dan Ajukan Ulang Verifikasi Admin'
+                                : 'Edit Data Kampanye'
+                            }
                           >
-                            <Pencil className={`w-3.5 h-3.5 ${camp.status === 'draft' ? 'text-white' : 'text-amber-600'}`} />
-                            <span>{camp.status === 'draft' ? 'Edit / Terbitkan' : 'Edit'}</span>
+                            <Pencil className={`w-3.5 h-3.5 ${isDraft || isRejected ? 'text-white' : 'text-amber-600'}`} />
+                            <span>
+                              {isDraft
+                                ? 'Edit / Ajukan'
+                                : isRejected
+                                ? 'Edit & Ajukan Ulang'
+                                : 'Edit'}
+                            </span>
                           </button>
 
                           {/* Tombol Hapus Kampanye */}
@@ -1323,8 +1386,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             <span>Hapus</span>
                           </button>
 
-                          {/* Tombol Tutup Donasi Lebih Awal & Perpanjang Tenggat */}
-                          {camp.status === 'active' && (camp.mode === 'dana' || camp.mode === 'keduanya') && (
+                          {/* Tombol Tutup Donasi Lebih Awal & Perpanjang Tenggat (hanya saat status === 'active') */}
+                          {isActive && (camp.mode === 'dana' || camp.mode === 'keduanya') && (
                             <>
                               {donationSummary.isOpen && (
                                 <button
@@ -1352,8 +1415,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             </>
                           )}
 
-                          {/* Tombol Tandai Kampanye Selesai (Completed) */}
-                          {camp.status === 'active' && camp.canMarkCompleted && (
+                          {/* Tombol Tandai Kampanye Selesai (Completed) — hanya saat status === 'active' */}
+                          {isActive && camp.canMarkCompleted && (
                             <button
                               type="button"
                               disabled={completingCampId === camp.id}
@@ -1366,8 +1429,8 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                             </button>
                           )}
 
-                          {/* Kontrol LPJ (disembunyikan sepenuhnya untuk kampanye draft) */}
-                          {camp.status !== 'draft' && (
+                          {/* Kontrol LPJ (hanya tampil setelah kampanye disetujui Admin) */}
+                          {!isDraft && !isPendingApproval && !isRejected && (
                             <>
                               {lpjEval.state === 'done' && (
                                 <button
@@ -1420,7 +1483,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                       </div>
 
                       {/* Micro-copy alasan kunci LPJ atau Pencairan Dana */}
-                      {camp.status !== 'draft' && (lpjEval.state === 'locked' || lpjEval.disbursementLockedByLpj) && (
+                      {!isDraft && !isPendingApproval && !isRejected && (lpjEval.state === 'locked' || lpjEval.disbursementLockedByLpj) && (
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px]">
                           {lpjEval.state === 'locked' && (
                             <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
@@ -1525,7 +1588,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
 
                   {publishableCampaigns.length === 0 ? (
                     <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
-                      Belum ada kampanye terbit yang dapat dilaporkan. Kampanye berstatus draft harus diterbitkan terlebih dahulu.
+                      Belum ada kampanye yang disetujui Admin untuk dilaporkan LPJ-nya. Kampanye berstatus draft atau menunggu persetujuan Admin harus disetujui terlebih dahulu.
                     </div>
                   ) : (
                     <select

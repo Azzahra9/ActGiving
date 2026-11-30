@@ -147,7 +147,7 @@ class CampaignDraftTest extends TestCase
                 'first_mission_description',
             ]);
 
-        // Terbitkan dengan misi pertama dan batas akhir donasi lengkap -> 200 & status active & muncul di katalog publik
+        // Terbitkan dengan misi pertama dan batas akhir donasi lengkap -> 200 & dipaksa status 'pending' menunggu Admin
         $publishRes = $this->actingAs($initiator, 'sanctum')
             ->putJson("/api/campaigns/{$draftId}", [
                 'status' => 'active',
@@ -161,19 +161,34 @@ class CampaignDraftTest extends TestCase
                 'first_mission_description' => 'Mendirikan tenda belajar dan menyusun meja lipat.',
             ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.status', 'pending')
             ->assertJsonCount(1, 'data.schedules');
 
         $this->assertEquals(1, CampaignSchedule::where('campaign_id', $draftId)->count());
-        $this->assertEquals('active', $publishRes->json('data.status'));
+        $this->assertEquals('pending', $publishRes->json('data.status'));
 
-        // Sekarang muncul di list publik
+        // Selama berstatus pending, kampanye BELUM muncul di katalog publik maupun detail publik bagi non-pemilik
+        $this->getJson('/api/campaigns')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.data');
+        $stranger = User::factory()->create();
+        $this->actingAs($stranger, 'sanctum')
+            ->getJson("/api/campaigns/{$draftId}")
+            ->assertStatus(404);
+
+        // Admin menyetujui kampanye -> status menjadi 'active' & muncul di list publik
+        $admin = User::factory()->create(['role' => 'admin', 'is_verified' => true]);
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/admin/campaigns/{$draftId}/status", ['status' => 'active'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active');
+
         $this->getJson('/api/campaigns')
             ->assertOk()
             ->assertJsonCount(1, 'data.data')
             ->assertJsonPath('data.data.0.id', $draftId);
 
-        // Terbitkan draft yang SUDAH punya schedule di DB tanpa mengirim ulang first_mission_* -> berhasil
+        // Terbitkan draft yang SUDAH punya schedule di DB tanpa mengirim ulang first_mission_* -> berhasil & masuk pending
         $draftWithSched = Campaign::create([
             'user_id' => $initiator->id,
             'category_id' => $category->id,
@@ -198,7 +213,7 @@ class CampaignDraftTest extends TestCase
                 'status' => 'active',
             ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'active');
+            ->assertJsonPath('data.status', 'pending');
     }
 
     public function test_draft_first_mission_is_returned_in_my_campaigns_and_upserted_without_duplicates(): void
@@ -283,7 +298,7 @@ class CampaignDraftTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['first_mission_description']);
 
-        // Menerbitkan draft dengan data lengkap -> 200 & tetap 1 schedule terupdate
+        // Menerbitkan draft dengan data lengkap -> 200, status pending, & tetap 1 schedule terupdate
         $this->actingAs($initiator, 'sanctum')
             ->putJson("/api/campaigns/{$draftId}", [
                 'status' => 'active',
@@ -299,10 +314,53 @@ class CampaignDraftTest extends TestCase
                 'first_mission_description' => 'SOP final lengkap saat terbit.',
             ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.status', 'pending')
             ->assertJsonCount(1, 'data.schedules')
             ->assertJsonPath('data.schedules.0.title', 'Distribusi Malam Final Terbit');
 
         $this->assertEquals(1, CampaignSchedule::where('campaign_id', $draftId)->count());
+    }
+
+    public function test_admin_can_reject_with_reason_and_initiator_can_resubmit_to_pending(): void
+    {
+        $initiator = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin', 'is_verified' => true]);
+        $category = Category::create(['category_name' => 'Sosial']);
+
+        $createRes = $this->actingAs($initiator, 'sanctum')->postJson('/api/campaigns', [
+            'category_id' => $category->id,
+            'title' => 'Aksi Bantuan Warga',
+            'description' => 'Deskripsi awal pengajuan.',
+            'campaign_mode' => 'fund_only',
+            'target_amount' => 5000000,
+            'location' => 'Depok',
+            'donation_deadline' => now('Asia/Jakarta')->addDays(14)->format('Y-m-d'),
+            'status' => 'active',
+        ])->assertStatus(201)->assertJsonPath('data.status', 'pending');
+
+        $campaignId = $createRes->json('data.id');
+
+        // Admin menolak dengan catatan penolakan
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/admin/campaigns/{$campaignId}/status", [
+                'status' => 'rejected',
+                'rejection_reason' => 'Mohon lampirkan rincian anggaran lebih spesifik.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected')
+            ->assertJsonPath('data.rejection_reason', 'Mohon lampirkan rincian anggaran lebih spesifik.');
+
+        // Tidak tayang di publik
+        $this->getJson('/api/campaigns')->assertOk()->assertJsonCount(0, 'data.data');
+
+        // Inisiator mengajukan ulang setelah revisi -> status menjadi pending & rejection_reason dibersihkan
+        $this->actingAs($initiator, 'sanctum')
+            ->putJson("/api/campaigns/{$campaignId}", [
+                'status' => 'pending',
+                'description' => 'Deskripsi revisi beserta rincian paket sembako Rp100rb x 50 KK.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.rejection_reason', null);
     }
 }

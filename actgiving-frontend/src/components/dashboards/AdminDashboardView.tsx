@@ -102,6 +102,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [suspendTargetCampaign, setSuspendTargetCampaign] = useState<Campaign | null>(null);
   const [suspendReason, setSuspendReason] = useState<string>('Pelanggaran ketentuan & integritas platform');
   const [isSubmittingSuspend, setIsSubmittingSuspend] = useState<boolean>(false);
+  const [rejectTargetCampaign, setRejectTargetCampaign] = useState<Campaign | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('');
+  const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
   const [monitoredFilter, setMonitoredFilter] = useState<'all' | 'active' | 'suspended'>('all');
   const [monitoredSearch, setMonitoredSearch] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -504,8 +507,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   const displayCampaigns = adminCampaigns.length > 0 ? adminCampaigns : campaigns;
   const pendingCampaigns = displayCampaigns.filter((c) => c.status === 'pending_approval' || c.status === 'pending');
-  const activeCampaigns = displayCampaigns.filter((c) => c.status !== 'pending_approval' && c.status !== 'pending' && c.status !== 'rejected');
-  const rejectedCampaigns = campaigns.filter((c) => c.status === 'rejected');
+  const activeCampaigns = displayCampaigns.filter(
+    (c) =>
+      c.status !== 'pending_approval' &&
+      c.status !== 'pending' &&
+      c.status !== 'rejected' &&
+      c.status !== 'draft'
+  );
+  const rejectedCampaigns = displayCampaigns.filter((c) => c.status === 'rejected');
   const runningActiveCampaigns = activeCampaigns.filter((c) => c.status !== 'suspended');
   const suspendedCampaigns = activeCampaigns.filter((c) => c.status === 'suspended');
 
@@ -720,28 +729,47 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const handleApprove = async (camp: Campaign) => {
     try {
       await api.patch(`/admin/campaigns/${camp.id}/status`, { status: 'active' });
+      onApproveCampaign(camp.id);
+      showToast(`Kampanye "${camp.title}" berhasil disetujui & langsung tayang di katalog publik!`);
+      await fetchAdminCampaigns();
+      onRefreshCampaigns?.();
+      if (selectedCampaign?.id === camp.id) {
+        setSelectedCampaign(null);
+      }
     } catch (err: any) {
-      console.warn('API error saat approve kampanye:', err);
-    }
-    onApproveCampaign(camp.id);
-    showToast(`Kampanye "${camp.title}" berhasil disetujui & langsung tayang di katalog publik!`);
-    await fetchAdminCampaigns();
-    if (selectedCampaign?.id === camp.id) {
-      setSelectedCampaign(null);
+      console.error('API error saat approve kampanye:', err);
+      showToast(err?.response?.data?.message || 'Gagal menyetujui kampanye pada server.');
     }
   };
 
-  const handleReject = async (camp: Campaign) => {
+  const handleOpenRejectModal = (camp: Campaign) => {
+    setRejectTargetCampaign(camp);
+    setRejectReason('');
+  };
+
+  const handleReject = async () => {
+    if (!rejectTargetCampaign) return;
+    setIsSubmittingReject(true);
+    const trimmedReason = rejectReason.trim();
     try {
-      await api.patch(`/admin/campaigns/${camp.id}/status`, { status: 'rejected' });
+      await api.patch(`/admin/campaigns/${rejectTargetCampaign.id}/status`, {
+        status: 'rejected',
+        rejection_reason: trimmedReason || undefined,
+      });
+      onRejectCampaign(rejectTargetCampaign.id);
+      showToast(`Kampanye "${rejectTargetCampaign.title}" telah ditolak.`);
+      if (selectedCampaign?.id === rejectTargetCampaign.id) {
+        setSelectedCampaign(null);
+      }
+      setRejectTargetCampaign(null);
+      setRejectReason('');
+      await fetchAdminCampaigns();
+      onRefreshCampaigns?.();
     } catch (err: any) {
-      console.warn('API error saat reject kampanye:', err);
-    }
-    onRejectCampaign(camp.id);
-    showToast(`Kampanye "${camp.title}" telah ditolak dengan catatan verifikasi.`);
-    await fetchAdminCampaigns();
-    if (selectedCampaign?.id === camp.id) {
-      setSelectedCampaign(null);
+      console.error('API error saat reject kampanye:', err);
+      showToast(err?.response?.data?.message || 'Gagal menolak kampanye pada server.');
+    } finally {
+      setIsSubmittingReject(false);
     }
   };
 
@@ -1198,8 +1226,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       </button>
 
                       <button
-                        onClick={() => handleReject(camp)}
-                        className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-red-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        onClick={() => handleOpenRejectModal(camp)}
+                        className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-red-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <XCircle className="w-4 h-4 text-slate-500 hover:text-red-600" />
                         <span>Tolak</span>
@@ -1207,10 +1235,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                       <button
                         onClick={() => handleApprove(camp)}
-                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                       >
                         <Check className="w-4 h-4" />
-                        <span>Setujui & Publikasikan</span>
+                        <span>Setujui &amp; Tayangkan</span>
                       </button>
                     </div>
                   </div>
@@ -2790,16 +2818,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 Tutup
               </button>
               <button
-                onClick={() => handleReject(selectedCampaign)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-red-700 rounded-xl text-xs font-bold transition-colors"
+                onClick={() => handleOpenRejectModal(selectedCampaign)}
+                className="px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-red-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 Tolak Proposal
               </button>
               <button
                 onClick={() => handleApprove(selectedCampaign)}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
-                Setujui & Publikasikan
+                Setujui &amp; Tayangkan
               </button>
             </div>
           </div>
@@ -3058,6 +3086,77 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Dialog Konfirmasi Penolakan Kampanye (Reject + Alasan) */}
+      {rejectTargetCampaign && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-200 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                <XCircle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">
+                  Tolak Pengajuan Kampanye?
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Inisiator dapat melihat catatan ini untuk memperbaiki pengajuan kampanyenya.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-xs text-rose-950">
+              <span className="font-bold block line-clamp-2">{rejectTargetCampaign.title}</span>
+              <span className="text-[11px] text-rose-700">Inisiator: {rejectTargetCampaign.initiatorName}</span>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <label className="font-bold text-slate-700 block">
+                Catatan / Alasan Penolakan (Ditampilkan ke Inisiator):
+              </label>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Contoh: Mohon lengkapi rincian anggaran, dokumen pendukung, atau deskripsi lokasi posko..."
+                rows={3}
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={isSubmittingReject}
+                onClick={() => {
+                  setRejectTargetCampaign(null);
+                  setRejectReason('');
+                }}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingReject}
+                onClick={handleReject}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmittingReject ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Menolak...</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Tolak Kampanye</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>

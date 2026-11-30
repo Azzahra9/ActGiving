@@ -30,6 +30,7 @@ class Campaign extends Model
         'deadline_extension_count',
         'deadline_extension_logs',
         'status',
+        'rejection_reason',
         'campaign_mode',
         'image_url',
     ];
@@ -159,7 +160,15 @@ class Campaign extends Model
             return [
                 'can_upload_lpj' => false,
                 'lpj_required' => false,
-                'lpj_lock_reason' => 'Kampanye masih berstatus draft. Terbitkan kampanye terlebih dahulu sebelum mengunggah LPJ.',
+                'lpj_lock_reason' => 'Kampanye masih berstatus draft. Ajukan & tunggu persetujuan Admin sebelum mengunggah LPJ.',
+            ];
+        }
+
+        if ($status === 'pending') {
+            return [
+                'can_upload_lpj' => false,
+                'lpj_required' => false,
+                'lpj_lock_reason' => 'Kampanye masih menunggu persetujuan Admin dan belum tayang ke publik.',
             ];
         }
 

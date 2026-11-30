@@ -41,7 +41,7 @@ class DonationDeadlineAndLifecycleTest extends TestCase
             ])
             ->assertStatus(201);
 
-        // Terbit langsung (active) wajib donation_deadline
+        // Ajukan tanpa deadline (meskipun mengirim status active) wajib 422
         $this->actingAs($initiator, 'sanctum')
             ->postJson('/api/campaigns', [
                 'category_id' => $category->id,
@@ -54,6 +54,32 @@ class DonationDeadlineAndLifecycleTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['donation_deadline']);
+
+        // Ajukan lengkap oleh inisiator -> dipaksa status pending dan baru aktif setelah disetujui Admin
+        $admin = $this->createUser('deadline_admin@actgiving.com', 'admin');
+        $pendingRes = $this->actingAs($initiator, 'sanctum')
+            ->postJson('/api/campaigns', [
+                'category_id' => $category->id,
+                'title' => 'Pengajuan Lengkap Inisiator',
+                'description' => 'Deskripsi lengkap aksi donasi',
+                'location' => 'Jakarta',
+                'campaign_mode' => 'fund_only',
+                'target_amount' => 5000000,
+                'donation_deadline' => now('Asia/Jakarta')->addDays(10)->format('Y-m-d'),
+                'status' => 'active',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.status', 'pending');
+
+        $campId = $pendingRes->json('data.id');
+        $this->actingAs($initiator, 'sanctum')
+            ->postJson("/api/campaigns/{$campId}/close-donation")
+            ->assertStatus(422);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/admin/campaigns/{$campId}/status", ['status' => 'active'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'active');
     }
 
     public function test_donations_exceeding_target_remain_open_until_deadline_or_manual_close(): void
