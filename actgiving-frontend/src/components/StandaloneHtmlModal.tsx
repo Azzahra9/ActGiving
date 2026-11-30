@@ -195,6 +195,7 @@ export const StandaloneHtmlModal: React.FC<StandaloneHtmlModalProps> = ({
   const [designMode, setDesignMode] = useState<DesignMode>(initialMode);
   const [activeTab, setActiveTab] = useState<RoleTab>('donatur');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyWarning, setCopyWarning] = useState<string | null>(null);
   const [htmlCode, setHtmlCode] = useState<string>('');
   const [loadingCode, setLoadingCode] = useState<boolean>(false);
 
@@ -250,7 +251,8 @@ export const StandaloneHtmlModal: React.FC<StandaloneHtmlModalProps> = ({
       setCopiedKey(copyKey);
       setTimeout(() => setCopiedKey(null), 3000);
     } catch {
-      alert('Gagal menyalin otomatis. Anda dapat menekan tombol Unduh atau membuka tab baru.');
+      setCopyWarning('Gagal menyalin otomatis. Anda dapat menekan tombol Unduh atau membuka tab baru.');
+      setTimeout(() => setCopyWarning(null), 4000);
     }
   };
 
@@ -268,6 +270,11 @@ export const StandaloneHtmlModal: React.FC<StandaloneHtmlModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden relative flex flex-col max-h-[92vh]">
+        {copyWarning && (
+          <div className="px-6 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900 font-semibold">
+            {copyWarning}
+          </div>
+        )}
         
         {/* Header Modal */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">

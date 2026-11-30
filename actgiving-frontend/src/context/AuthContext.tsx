@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import api, { getCsrfCookie, getAuthToken, setAuthToken, removeAuthToken } from '../lib/axios';
 import authService, { UpdateProfilePayload } from '../services/authService';
 import { UserProfile, UserRole, DEFAULT_GUEST_USER } from '../types';
+import { clearNavStorage, getLastWorkspaceForUser } from '../utils/navigationPersistence';
 
 export interface LoginCredentials {
   email: string;
@@ -46,7 +47,12 @@ export const mapBackendUserToProfile = (
   if (backendUser.role === 'admin') {
     assignedRole = 'admin';
   } else {
-    assignedRole = rolePreference || storedPreference || 'inisiator';
+    const lastWorkspace = getLastWorkspaceForUser(backendUser.id);
+    const savedUserRole =
+      lastWorkspace && (lastWorkspace.role === 'inisiator' || lastWorkspace.role === 'relawan')
+        ? lastWorkspace.role
+        : null;
+    assignedRole = rolePreference || savedUserRole || storedPreference || 'inisiator';
   }
 
   return {
@@ -208,6 +214,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } finally {
       removeAuthToken();
       localStorage.removeItem('actgiving_preferred_role');
+      clearNavStorage();
       setTokenState(null);
       setUser(DEFAULT_GUEST_USER);
       setIsLoading(false);

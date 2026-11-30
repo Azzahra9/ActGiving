@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './context/AuthContext';
 import api from './lib/axios';
 import campaignService, { isDummyImageUrl, mapBackendCampaignToFrontend } from './services/campaignService';
@@ -32,10 +32,24 @@ import { Footer } from './components/Footer';
 import { CampaignDetailModal } from './components/CampaignDetailModal';
 import { ReportCampaignModal } from './components/ReportCampaignModal';
 import { formatRupiah } from './utils/format';
+import {
+  AdminTab,
+  InisiatorTab,
+  RelawanTab,
+  WorkspaceRole,
+  activeViewToWorkspaceRole,
+  getLastWorkspaceForUser,
+  normalizeTabForRole,
+  readStoredNavState,
+  readUrlNavigationState,
+  saveLastWorkspaceForUser,
+  workspaceRoleToActiveView,
+  writeNavStateToUrlAndStorage,
+} from './utils/navigationPersistence';
 import { HeartHandshake, ShieldCheck, CheckCircle2, ArrowUpRight, LayoutDashboard, X } from 'lucide-react';
 
 export default function App() {
-  const { user: authUser, setUser: setAuthUser } = useAuth();
+  const { user: authUser, setUser: setAuthUser, isLoading: isAuthLoading } = useAuth();
   
   // Current Active Actor Session (SRS Dual-Role & Multi-Actor Architecture)
   const [currentUser, setCurrentUser] = useState<UserProfile>(authUser || DEFAULT_GUEST_USER);
@@ -49,15 +63,37 @@ export default function App() {
   
   // Dedicated Role-Based Dashboard View Mode
   const [activeView, setActiveView] = useState<ActiveView>('public');
+  const hasHydratedNavRef = useRef(false);
 
   // Responsive Sidebar States
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isCollapsedDesktop, setIsCollapsedDesktop] = useState(false);
 
   // Active sub-tab states for each role (controlled via Role-Specific Sidebar)
-  const [relawanTab, setRelawanTab] = useState<'jadwal' | 'riwayat' | 'cari' | 'profil'>('jadwal');
-  const [inisiatorTab, setInisiatorTab] = useState<'kampanye' | 'lpj' | 'relawan' | 'panduan'>('kampanye');
-  const [adminTab, setAdminTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions'>('moderasi');
+  const [relawanTab, setRelawanTab] = useState<RelawanTab>('jadwal');
+  const [inisiatorTab, setInisiatorTab] = useState<InisiatorTab>('kampanye');
+  const [adminTab, setAdminTab] = useState<AdminTab>('moderasi');
+
+  const applyTabForRole = useCallback((role: WorkspaceRole, tab?: string | null) => {
+    const cleanTab = normalizeTabForRole(role, tab);
+    if (role === 'inisiator') {
+      setInisiatorTab(cleanTab as InisiatorTab);
+    } else if (role === 'relawan') {
+      setRelawanTab(cleanTab as RelawanTab);
+    } else {
+      setAdminTab(cleanTab as AdminTab);
+    }
+  }, []);
+
+  const getCurrentTabForView = useCallback(
+    (view: ActiveView): string | undefined => {
+      if (view === 'inisiator_dashboard') return inisiatorTab;
+      if (view === 'relawan_dashboard') return relawanTab;
+      if (view === 'admin_dashboard') return adminTab;
+      return undefined;
+    },
+    [inisiatorTab, relawanTab, adminTab]
+  );
   const [volunteerStats, setVolunteerStats] = useState<VolunteerStats>(DEFAULT_VOLUNTEER_STATS);
   const [volunteerStatusMap, setVolunteerStatusMap] = useState<Record<string, VolunteerRegistrationStatus>>({});
   const [volunteerRegistrations, setVolunteerRegistrations] = useState<VolunteerRegistrationEntry[]>([]);
@@ -259,16 +295,87 @@ export default function App() {
       });
       setIsResetPasswordOpen(true);
     }
-
-    const viewParam = urlParams.get('view');
-    if (viewParam === 'admin' || viewParam === 'admin_dashboard') {
-      setActiveView('admin_dashboard');
-    } else if (viewParam === 'inisiator' || viewParam === 'inisiator_dashboard') {
-      setActiveView('inisiator_dashboard');
-    } else if (viewParam === 'relawan' || viewParam === 'relawan_dashboard') {
-      setActiveView('relawan_dashboard');
-    }
   }, []);
+
+  // Hydrate posisi halaman, role, & tab aktif setelah autentikasi selesai dimuat (tahan refresh F5)
+  useEffect(() => {
+    if (isAuthLoading || hasHydratedNavRef.current) return;
+
+    const effectiveUser = authUser || currentUser;
+    if (!effectiveUser || effectiveUser.role === 'guest') {
+      setActiveView('public');
+      hasHydratedNavRef.current = true;
+      return;
+    }
+
+    const urlNav = readUrlNavigationState();
+    const storedNav = readStoredNavState();
+    const targetNav = urlNav ?? storedNav;
+    const savedWorkspace = getLastWorkspaceForUser(effectiveUser.id);
+    const defaultRole: WorkspaceRole =
+      effectiveUser.role === 'admin'
+        ? 'admin'
+        : effectiveUser.role === 'relawan'
+          ? 'relawan'
+          : 'inisiator';
+
+    if (savedWorkspace && (savedWorkspace.role !== 'admin' || effectiveUser.role === 'admin')) {
+      applyTabForRole(savedWorkspace.role, savedWorkspace.tab);
+    }
+
+    if (targetNav?.view === 'public') {
+      setActiveView('public');
+    } else if (targetNav?.view === 'workspace' && targetNav.role) {
+      let targetRole = targetNav.role;
+      if (targetRole === 'admin' && effectiveUser.role !== 'admin') {
+        targetRole = savedWorkspace && savedWorkspace.role !== 'admin' ? savedWorkspace.role : defaultRole;
+      }
+
+      if (effectiveUser.role !== 'admin' && effectiveUser.role !== targetRole) {
+        const syncedUser: UserProfile = { ...effectiveUser, role: targetRole };
+        setCurrentUser(syncedUser);
+        setAuthUser(syncedUser);
+      }
+
+      applyTabForRole(targetRole, targetNav.tab ?? (savedWorkspace?.role === targetRole ? savedWorkspace.tab : undefined));
+      setActiveView(workspaceRoleToActiveView(targetRole));
+    } else {
+      setActiveView('public');
+    }
+
+    hasHydratedNavRef.current = true;
+  }, [isAuthLoading, authUser, currentUser, applyTabForRole, setAuthUser]);
+
+  // Sinkronkan activeView, role, dan tab aktif ke URL query params & localStorage
+  useEffect(() => {
+    if (isAuthLoading || !hasHydratedNavRef.current) return;
+
+    if (currentUser.role === 'guest') {
+      if (activeView !== 'public') {
+        setActiveView('public');
+        return;
+      }
+      writeNavStateToUrlAndStorage('public');
+      return;
+    }
+
+    const currentTab = getCurrentTabForView(activeView);
+    writeNavStateToUrlAndStorage(activeView, currentTab);
+
+    const workspaceRole = activeViewToWorkspaceRole(activeView);
+    if (workspaceRole) {
+      saveLastWorkspaceForUser(currentUser.id, workspaceRole, currentTab || '');
+    }
+  }, [
+    isAuthLoading,
+    activeView,
+    inisiatorTab,
+    relawanTab,
+    adminTab,
+    currentUser.id,
+    currentUser.role,
+    getCurrentTabForView,
+  ]);
   const [isSourceOpen, setIsSourceOpen] = useState(false);
   const [sourceModalMode, setSourceModalMode] = useState<'hifi' | 'wireframe'>('hifi');
 
@@ -283,20 +390,59 @@ export default function App() {
   const [isRelawanOpen, setIsRelawanOpen] = useState(false);
   const [isInisiatorOpen, setIsInisiatorOpen] = useState(false);
 
-  // Actor Switching with Automatic Dashboard Transition
+  // Actor Switching with Automatic Dashboard Transition & Last Workspace Tab Restoration
   const handleSelectUser = (user: UserProfile) => {
     setCurrentUser(user);
     setAuthUser(user);
-    if (user.role === 'relawan') {
-      setActiveView('relawan_dashboard');
-    } else if (user.role === 'inisiator') {
-      setActiveView('inisiator_dashboard');
-    } else if (user.role === 'admin') {
-      setActiveView('admin_dashboard');
-    } else {
+    if (user.role === 'guest') {
       setActiveView('public');
+      return;
     }
+
+    const targetRole: WorkspaceRole =
+      user.role === 'admin' ? 'admin' : user.role === 'relawan' ? 'relawan' : 'inisiator';
+    const savedWorkspace = getLastWorkspaceForUser(user.id);
+    const restoredTab =
+      savedWorkspace && savedWorkspace.role === targetRole
+        ? savedWorkspace.tab
+        : targetRole === 'inisiator'
+          ? inisiatorTab
+          : targetRole === 'relawan'
+            ? relawanTab
+            : adminTab;
+
+    applyTabForRole(targetRole, restoredTab);
+    setActiveView(workspaceRoleToActiveView(targetRole));
+    saveLastWorkspaceForUser(user.id, targetRole, restoredTab);
   };
+
+  // Kembalikan pengguna dari Katalog Publik ke Workspace & Tab terakhirnya (tanpa mengubah role Inisiator ke Relawan)
+  const handleReturnToWorkspace = useCallback(() => {
+    if (currentUser.role === 'guest') {
+      setIsAuthOpen(true);
+      return;
+    }
+
+    const fallbackRole: WorkspaceRole =
+      currentUser.role === 'admin' ? 'admin' : currentUser.role === 'relawan' ? 'relawan' : 'inisiator';
+    const savedWorkspace = getLastWorkspaceForUser(currentUser.id);
+    let targetRole: WorkspaceRole = savedWorkspace?.role ?? fallbackRole;
+
+    if (targetRole === 'admin' && currentUser.role !== 'admin') {
+      targetRole = fallbackRole;
+    }
+
+    if (currentUser.role !== targetRole && currentUser.role !== 'admin') {
+      const updatedUser: UserProfile = { ...currentUser, role: targetRole };
+      setCurrentUser(updatedUser);
+      setAuthUser(updatedUser);
+    }
+
+    if (savedWorkspace && savedWorkspace.role === targetRole) {
+      applyTabForRole(targetRole, savedWorkspace.tab);
+    }
+    setActiveView(workspaceRoleToActiveView(targetRole));
+  }, [currentUser, setAuthUser, applyTabForRole]);
 
   // Filter calculation (Catalog strictly displays approved 'active' campaigns only)
   const filteredCampaigns = useMemo(() => {
@@ -557,6 +703,7 @@ export default function App() {
           onOpenAdminPanel={() => setActiveView('admin_dashboard')}
           onOpenRelawanActivity={() => setActiveView('relawan_dashboard')}
           onOpenInisiatorDashboard={() => setActiveView('inisiator_dashboard')}
+          onReturnToWorkspace={handleReturnToWorkspace}
           onExploreCatalog={() => {
             setActiveView('public');
             setIsCatalogExpanded(true);
@@ -640,15 +787,11 @@ export default function App() {
                     </div>
 
                     <button
-                      onClick={() => {
-                        if (currentUser.role === 'relawan') setActiveView('relawan_dashboard');
-                        else if (currentUser.role === 'inisiator') setActiveView('inisiator_dashboard');
-                        else if (currentUser.role === 'admin') setActiveView('admin_dashboard');
-                      }}
+                      onClick={handleReturnToWorkspace}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-colors shadow-xs"
                     >
                       <LayoutDashboard className="w-3.5 h-3.5" />
-                      <span>Buka Dashboard Khusus {currentUser.role.toUpperCase()} ➔</span>
+                      <span>Kembali ke Workspace {currentUser.role.toUpperCase()} ➔</span>
                     </button>
                   </div>
                 </div>

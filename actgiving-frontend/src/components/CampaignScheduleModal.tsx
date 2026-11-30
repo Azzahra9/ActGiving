@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Campaign, CampaignSchedule } from '../types';
 import campaignService from '../services/campaignService';
+import { ConfirmModal } from './ConfirmModal';
 
 interface CampaignScheduleModalProps {
   campaign: Campaign | null;
@@ -31,6 +32,9 @@ export const CampaignScheduleModal: React.FC<CampaignScheduleModalProps> = ({
   const [endTime, setEndTime] = useState('16:00');
   const [descriptionTasks, setDescriptionTasks] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string | number; title: string } | null>(null);
+  const [isDeletingSchedule, setIsDeletingSchedule] = useState(false);
 
   const showFeedback = (text: string, type: 'success' | 'error' = 'success') => {
     setFeedbackMsg({ text, type });
@@ -120,23 +124,28 @@ export const CampaignScheduleModal: React.FC<CampaignScheduleModalProps> = ({
     }
   };
 
-  const handleDelete = async (scheduleId: string | number, schedTitle: string) => {
+  const handleDelete = (scheduleId: string | number, schedTitle: string) => {
     if (!campaign) return;
-    if (!window.confirm(`Hapus jadwal kegiatan "${schedTitle}"? Tindakan ini tidak dapat dibatalkan.`)) {
-      return;
-    }
+    setDeleteTarget({ id: scheduleId, title: schedTitle });
+  };
 
+  const confirmDeleteSchedule = async () => {
+    if (!campaign || !deleteTarget) return;
+    setIsDeletingSchedule(true);
     try {
-      await campaignService.deleteCampaignSchedule(campaign.id, scheduleId);
+      await campaignService.deleteCampaignSchedule(campaign.id, deleteTarget.id);
       showFeedback('Jadwal kegiatan berhasil dihapus.', 'success');
-      if (editingScheduleId === scheduleId) {
+      if (editingScheduleId === deleteTarget.id) {
         resetForm();
       }
+      setDeleteTarget(null);
       await fetchSchedules();
       onSchedulesUpdated?.();
     } catch (err: any) {
       const errMsg = err?.response?.data?.message || 'Gagal menghapus jadwal kegiatan.';
       showFeedback(errMsg, 'error');
+    } finally {
+      setIsDeletingSchedule(false);
     }
   };
 
@@ -463,6 +472,21 @@ export const CampaignScheduleModal: React.FC<CampaignScheduleModalProps> = ({
         </div>
 
       </div>
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteSchedule}
+        title="Hapus Jadwal Kegiatan?"
+        description={
+          deleteTarget
+            ? `Hapus jadwal kegiatan "${deleteTarget.title}"? Tindakan ini tidak dapat dibatalkan.`
+            : ''
+        }
+        confirmText="Ya, Hapus Jadwal"
+        variant="danger"
+        isLoading={isDeletingSchedule}
+      />
     </div>
   );
 };

@@ -28,6 +28,7 @@ interface HeaderProps {
   onOpenAdminPanel?: () => void;
   onOpenRelawanActivity?: () => void;
   onOpenInisiatorDashboard?: () => void;
+  onReturnToWorkspace?: () => void;
   onExploreCatalog?: () => void;
   onOpenLiveTransparency?: () => void;
   onSelectUser: (user: UserProfile) => void;
@@ -41,6 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeView,
   onNavigateView,
   onOpenAuth,
+  onReturnToWorkspace,
   onExploreCatalog,
   onOpenLiveTransparency,
   onSelectUser,
@@ -316,6 +318,27 @@ export const Header: React.FC<HeaderProps> = ({
                     <div className="space-y-1 text-xs">
                       {effectiveUser.role !== 'admin' && effectiveUser.role !== 'guest' && (
                         <>
+                          {isPublicView && onReturnToWorkspace && (
+                            <button
+                              onClick={() => {
+                                setUserDropdownOpen(false);
+                                onReturnToWorkspace();
+                              }}
+                              className="w-full text-left px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl flex items-center justify-between font-bold cursor-pointer mb-1"
+                            >
+                              <span className="flex items-center gap-2">
+                                {effectiveUser.role === 'inisiator' ? (
+                                  <Building2 className="w-4 h-4 text-white" />
+                                ) : (
+                                  <Award className="w-4 h-4 text-white" />
+                                )}
+                                <span>
+                                  Kembali ke Workspace {effectiveUser.role === 'inisiator' ? 'Inisiator' : 'Relawan'}
+                                </span>
+                              </span>
+                            </button>
+                          )}
+
                           <button
                             onClick={() => {
                               setUserDropdownOpen(false);
