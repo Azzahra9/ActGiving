@@ -1996,7 +1996,7 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                                 </td>
 
                                 <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                                  <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                  <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                                     <button
                                       type="button"
                                       onClick={() => openLpjFormalDetail(c, lpj)}
@@ -2038,24 +2038,14 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                               {isRejectedLpj && (
                                 <tr className="bg-rose-50/70">
                                   <td colSpan={6} className="px-4 py-3">
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-rose-900">
-                                      <div className="flex items-start gap-2">
-                                        <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                                        <div>
-                                          <strong className="text-rose-800">Alasan Penolakan dari Admin: </strong>
-                                          <span>
-                                            {rejectionText || 'Mohon lengkapi dokumentasi dan rincian laporan sebelum mengajukan ulang.'}
-                                          </span>
-                                        </div>
+                                    <div className="flex items-start gap-2 text-xs text-rose-900">
+                                      <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                      <div>
+                                        <strong className="text-rose-800">Alasan Penolakan dari Admin: </strong>
+                                        <span>
+                                          {rejectionText || 'Mohon lengkapi dokumentasi dan rincian laporan sebelum mengajukan ulang.'}
+                                        </span>
                                       </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleStartEditLpj(c.id, lpj)}
-                                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-auto"
-                                      >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                        <span>Perbaiki LPJ</span>
-                                      </button>
                                     </div>
                                   </td>
                                 </tr>
