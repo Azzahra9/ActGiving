@@ -181,11 +181,7 @@ export const computeVolunteerDashboardData = ({
   const availableVolunteerCampaigns = campaigns.filter(
     (c) =>
       (c.mode === 'relawan' || c.mode === 'keduanya') &&
-      c.status !== 'pending_approval' &&
-      c.status !== 'pending' &&
-      c.status !== 'draft' &&
-      c.status !== 'suspended' &&
-      c.status !== 'rejected'
+      c.status === 'active'
   );
 
   // Jadwal misi aktif yang sudah disetujui (sedang berlangsung / Hari-H maupun akan datang / menunggu Hari-H)

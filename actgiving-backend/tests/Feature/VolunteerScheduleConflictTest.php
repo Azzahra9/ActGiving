@@ -270,4 +270,63 @@ class VolunteerScheduleConflictTest extends TestCase
             ->patchJson("/api/volunteer-registrations/{$regNewId}/status", ['status' => 'accepted'])
             ->assertStatus(422);
     }
+
+    public function test_volunteer_can_cancel_pending_registration_and_choose_conflicting_mission(): void
+    {
+        $initiator = User::factory()->create();
+        $volunteer = User::factory()->create();
+        $category = Category::create(['category_name' => 'Lingkungan']);
+
+        $camp1 = $this->createVolunteerCampaign(
+            $initiator,
+            $category,
+            'Aksi Bersih Sungai',
+            'Pembersihan Hulu',
+            '2026-12-30',
+            '08:00',
+            '11:00'
+        );
+
+        $camp2 = $this->createVolunteerCampaign(
+            $initiator,
+            $category,
+            'Aksi Tanam Pohon',
+            'Penanaman Bibit',
+            '2026-12-30',
+            '09:00',
+            '12:00'
+        );
+
+        // 1. Relawan mendaftar Misi 1 (pending) -> Misi 2 bentrok (422)
+        $reg1 = $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$camp1->id}/volunteer-register", ['skills' => 'Logistik']);
+        $reg1->assertStatus(201);
+        $reg1Id = $reg1->json('data.id');
+
+        $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$camp2->id}/volunteer-register", ['skills' => 'Logistik'])
+            ->assertStatus(422);
+
+        // 2. Relawan membatalkan pengajuan pending pada Misi 1
+        $cancelRes = $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/volunteer-registrations/{$reg1Id}/cancel");
+        $cancelRes->assertStatus(200)
+            ->assertJsonPath('data.status', 'cancelled');
+
+        // 3. Setelah dibatalkan, Misi 2 tidak lagi bentrok dan dapat didaftar
+        $reg2 = $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$camp2->id}/volunteer-register", ['skills' => 'Logistik']);
+        $reg2->assertStatus(201);
+        $reg2Id = $reg2->json('data.id');
+
+        // 4. Jika Inisiator menolak Misi 2, relawan otomatis bisa mendaftar ulang Misi 1
+        $this->actingAs($initiator, 'sanctum')
+            ->patchJson("/api/volunteer-registrations/{$reg2Id}/status", ['status' => 'rejected'])
+            ->assertStatus(200);
+
+        $this->actingAs($volunteer, 'sanctum')
+            ->postJson("/api/campaigns/{$camp1->id}/volunteer-register", ['skills' => 'Logistik'])
+            ->assertStatus(201)
+            ->assertJsonPath('data.status', 'pending');
+    }
 }

@@ -65,14 +65,22 @@ class VolunteerRegistrationController extends Controller
                 'phone_whatsapp' => 'nullable|string|max:20',
                 'whatsapp' => 'nullable|string|max:20',
                 'skills' => 'nullable|string|max:1000',
+                'schedule_id' => 'nullable|integer',
+                'campaign_schedule_id' => 'nullable|integer',
             ]);
         } else {
             $validated = $request->validate([
                 'skills' => 'nullable|string|max:1000',
+                'schedule_id' => 'nullable|integer',
+                'campaign_schedule_id' => 'nullable|integer',
             ]);
         }
 
-        return DB::transaction(function () use ($campaign, $user, $validated) {
+        $targetScheduleId = isset($validated['schedule_id'])
+            ? (int) $validated['schedule_id']
+            : (isset($validated['campaign_schedule_id']) ? (int) $validated['campaign_schedule_id'] : null);
+
+        return DB::transaction(function () use ($campaign, $user, $validated, $targetScheduleId) {
             $currentUser = $user;
             $phone = $validated['phone_whatsapp'] ?? $validated['whatsapp'] ?? null;
 
@@ -113,12 +121,12 @@ class VolunteerRegistrationController extends Controller
                 ], 422);
             }
 
-            // Cek apakah sudah pernah mendaftar pada kampanye ini
-            $exists = VolunteerRegistration::where('campaign_id', $campaign->id)
+            // Cek apakah sudah pernah mendaftar aktif (pending / accepted) pada kampanye ini
+            $existingReg = VolunteerRegistration::where('campaign_id', $campaign->id)
                 ->where('user_id', $currentUser->id)
-                ->exists();
+                ->first();
 
-            if ($exists) {
+            if ($existingReg && in_array(strtolower((string) $existingReg->status), ['pending', 'accepted'], true)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Anda sudah terdaftar pada kegiatan kerelawanan ini.',
@@ -131,7 +139,8 @@ class VolunteerRegistrationController extends Controller
                 $campaign,
                 ['pending', 'accepted'],
                 null,
-                'register'
+                'register',
+                $targetScheduleId
             );
 
             if ($scheduleCheck['has_schedule_conflict']) {
@@ -142,13 +151,21 @@ class VolunteerRegistrationController extends Controller
                 ], 422);
             }
 
-            // Catat pendaftaran misi relawan
-            $registration = VolunteerRegistration::create([
-                'campaign_id' => $campaign->id,
-                'user_id' => $currentUser->id,
-                'skills' => !empty($validated['skills']) ? $validated['skills'] : 'Komitmen hadir di lokasi sesuai SOP panitia',
-                'status' => 'pending',
-            ]);
+            // Catat atau aktifkan ulang pendaftaran misi relawan
+            $skillsText = !empty($validated['skills']) ? $validated['skills'] : 'Komitmen hadir di lokasi sesuai SOP panitia';
+            if ($existingReg) {
+                $existingReg->skills = $skillsText;
+                $existingReg->status = 'pending';
+                $existingReg->save();
+                $registration = $existingReg;
+            } else {
+                $registration = VolunteerRegistration::create([
+                    'campaign_id' => $campaign->id,
+                    'user_id' => $currentUser->id,
+                    'skills' => $skillsText,
+                    'status' => 'pending',
+                ]);
+            }
 
             // Terbitkan Sanctum Token untuk auto-login ke Dashboard Relawan
             $token = $currentUser->createToken('auth_token')->plainTextToken;
@@ -470,6 +487,62 @@ class VolunteerRegistrationController extends Controller
                     'registration' => $registration,
                     'current_volunteers' => $campaign->current_volunteers,
                     'target_volunteers' => $campaign->target_volunteers,
+                ],
+            ]);
+        });
+    }
+
+    /**
+     * Pembatalan Pengajuan Relawan (Relawan)
+     *
+     * Relawan dapat membatalkan pendaftarannya sendiri selama status masih 'pending'
+     * sehingga dapat memilih misi lain tanpa terblokir bentrok jadwal.
+     */
+    public function cancel(Request $request, $id): JsonResponse
+    {
+        $user = $this->resolveAuthUser($request);
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated. Silakan masuk terlebih dahulu.',
+            ], 401);
+        }
+
+        return DB::transaction(function () use ($id, $user) {
+            $registration = VolunteerRegistration::where('id', $id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $registration) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data pendaftaran relawan tidak ditemukan.',
+                ], 404);
+            }
+
+            if ((int) $registration->user_id !== (int) $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki otorisasi untuk membatalkan pendaftaran ini.',
+                ], 403);
+            }
+
+            if (strtolower((string) $registration->status) !== 'pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Hanya pengajuan berstatus Menunggu Persetujuan (pending) yang dapat dibatalkan.',
+                ], 422);
+            }
+
+            $regId = $registration->id;
+            $registration->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pengajuan pendaftaran relawan berhasil dibatalkan.',
+                'data' => [
+                    'id' => $regId,
+                    'status' => 'cancelled',
                 ],
             ]);
         });

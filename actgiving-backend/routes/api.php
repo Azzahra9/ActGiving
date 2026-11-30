@@ -104,6 +104,8 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
     // RELAWAN: Riwayat Pendaftaran & Jadwal Lapangan Terverifikasi
     Route::get('/my-volunteer-registrations', [VolunteerRegistrationController::class, 'myRegistrations']);
+    Route::post('/volunteer-registrations/{id}/cancel', [VolunteerRegistrationController::class, 'cancel']);
+    Route::delete('/volunteer-registrations/{id}', [VolunteerRegistrationController::class, 'cancel']);
     Route::get('/my-volunteer-schedules', [CampaignScheduleController::class, 'myVolunteerSchedules']);
     // RELAWAN: Presensi kehadiran kegiatan (hanya relawan yang sudah diterima)
     Route::post('/campaigns/{id}/attendance', [VolunteerAttendanceController::class, 'store']);

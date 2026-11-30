@@ -504,7 +504,7 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
           {/* Indikator Bentrok / Hari Sama (Sebelum Tombol Daftar Diklik) */}
           {!isClosed &&
             (isRelawanMode || isKeduanyaMode) &&
-            (!volunteerStatus || volunteerStatus === 'rejected') &&
+            (!volunteerStatus || volunteerStatus === 'rejected' || (volunteerStatus as string) === 'cancelled') &&
             scheduleConflict.hasConflict && (
               <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -519,7 +519,25 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
 
           {!isClosed &&
             (isRelawanMode || isKeduanyaMode) &&
-            (!volunteerStatus || volunteerStatus === 'rejected') &&
+            (!volunteerStatus || volunteerStatus === 'rejected' || (volunteerStatus as string) === 'cancelled') &&
+            !scheduleConflict.hasConflict &&
+            scheduleConflict.hasPartialConflict && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-amber-900">
+                    ℹ Sebagian Jadwal Misi Bertabrakan
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    Kampanye ini memiliki lebih dari satu jadwal misi. Anda masih dapat mendaftar dengan memilih jadwal lain yang tidak bentrok.
+                  </p>
+                </div>
+              </div>
+            )}
+
+          {!isClosed &&
+            (isRelawanMode || isKeduanyaMode) &&
+            (!volunteerStatus || volunteerStatus === 'rejected' || (volunteerStatus as string) === 'cancelled') &&
             !scheduleConflict.hasConflict &&
             scheduleConflict.hasSameDayWarning && (
               <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
@@ -590,16 +608,7 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>✓ Sudah Terdaftar (Siap Bertugas)</span>
                   </button>
-                ) : volunteerStatus === 'rejected' ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
-                  >
-                    <Lock className="w-4 h-4 text-rose-500" />
-                    <span>Pendaftaran Ditolak</span>
-                  </button>
-                ) : scheduleConflict.hasConflict ? (
+                ) : scheduleConflict.hasConflict && (!volunteerStatus || volunteerStatus === 'rejected' || (volunteerStatus as string) === 'cancelled') ? (
                   <button
                     type="button"
                     disabled

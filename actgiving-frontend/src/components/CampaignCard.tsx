@@ -267,16 +267,6 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                 >
                   <span>✓ Sudah Terdaftar (Siap Bertugas)</span>
                 </button>
-              ) : volunteerStatus === 'rejected' ? (
-                <button
-                  type="button"
-                  disabled
-                  onClick={(e) => e.stopPropagation()}
-                  className="px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-not-allowed shrink-0"
-                  title="Lamaran Anda pada misi ini belum disetujui inisiator"
-                >
-                  <span>Pendaftaran Ditolak</span>
-                </button>
               ) : isClosed || isVolunteerQuotaFull ? (
                 <button
                   type="button"

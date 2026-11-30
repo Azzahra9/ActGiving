@@ -97,6 +97,7 @@ class CampaignController extends Controller
                     'register'
                 );
                 $camp->setAttribute('has_schedule_conflict', $eval['has_schedule_conflict']);
+                $camp->setAttribute('has_partial_schedule_conflict', $eval['has_partial_schedule_conflict'] ?? false);
                 $camp->setAttribute('conflict_reason', $eval['conflict_reason']);
                 $camp->setAttribute('same_day_warning', $eval['same_day_warning']);
                 $camp->setAttribute('same_day_missions', $eval['same_day_missions']);

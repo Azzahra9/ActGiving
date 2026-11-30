@@ -110,7 +110,8 @@ class CampaignSchedule extends Model
         Campaign $targetCampaign,
         array $statuses = ['pending', 'accepted'],
         ?EloquentCollection $preloadedRegistrations = null,
-        string $conflictContext = 'register'
+        string $conflictContext = 'register',
+        ?int $targetScheduleId = null
     ): array {
         $registrations = $preloadedRegistrations ?? VolunteerRegistration::with(['campaign.schedules'])
             ->where('user_id', $userId)
@@ -124,6 +125,13 @@ class CampaignSchedule extends Model
         $targetSchedules = $targetCampaign->relationLoaded('schedules')
             ? $targetCampaign->schedules
             : $targetCampaign->schedules()->get();
+
+        if ($targetScheduleId !== null) {
+            $filtered = $targetSchedules->where('id', $targetScheduleId);
+            if ($filtered->isNotEmpty()) {
+                $targetSchedules = $filtered;
+            }
+        }
 
         // Filter out same campaign & inactive campaigns if preloadedRegistrations was passed
         $activeRegs = $registrations->filter(function ($reg) use ($targetCampaign, $statuses) {
@@ -214,8 +222,14 @@ class CampaignSchedule extends Model
             }
         }
 
+        $targetCount = $targetSchedules->count();
+        $conflictCount = count($scheduleConflicts);
+        $allSchedulesConflict = $targetCount > 0 && $conflictCount >= $targetCount;
+        $hasPartialConflict = $conflictCount > 0 && $conflictCount < $targetCount;
+
         return [
-            'has_schedule_conflict' => $firstConflict !== null,
+            'has_schedule_conflict' => $allSchedulesConflict,
+            'has_partial_schedule_conflict' => $hasPartialConflict,
             'conflict_reason' => $firstConflict['reason'] ?? null,
             'conflict' => $firstConflict,
             'same_day_warning' => count($sameDayMissions) > 0,

@@ -24,6 +24,7 @@ import {
   isScheduleAttended,
 } from '../../utils/volunteerStats';
 import { evaluateCampaignScheduleConflict } from '../../utils/volunteerScheduleConflict';
+import { ConfirmModal } from '../ConfirmModal';
 
 const STANDARD_VOLUNTEER_SKILLS = [
   'Pertolongan Pertama (P3K)',
@@ -86,6 +87,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const [customSkillInput, setCustomSkillInput] = useState<string>('');
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
   const [profileFeedback, setProfileFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [cancelTargetReg, setCancelTargetReg] = useState<VolunteerRegistrationEntry | null>(null);
+  const [isCancellingReg, setIsCancellingReg] = useState<boolean>(false);
 
   useEffect(() => {
     setProfileName(activeUser.name || '');
@@ -314,12 +317,35 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
   const registrationStatusMap = React.useMemo(() => {
     const map: Record<string, VolunteerRegistrationStatus> = {};
     allRegistrations.forEach((reg) => {
-      if (reg && reg.campaign_id != null) {
+      if (reg && reg.campaign_id != null && String(reg.status).toLowerCase() !== 'cancelled') {
         map[String(reg.campaign_id)] = reg.status;
       }
     });
     return map;
   }, [allRegistrations]);
+
+  const handleConfirmCancelRegistration = async () => {
+    if (!cancelTargetReg) return;
+    setIsCancellingReg(true);
+    try {
+      const res = await api.post(`/volunteer-registrations/${cancelTargetReg.id}/cancel`);
+      showToast(
+        res?.data?.message ||
+          `Pengajuan pada misi "${cancelTargetReg.campaign?.title}" berhasil dibatalkan.`,
+        'success'
+      );
+      setCancelTargetReg(null);
+      await fetchVolunteerData();
+      onRegistrationUpdated?.();
+    } catch (err: any) {
+      showToast(
+        err?.response?.data?.message || 'Gagal membatalkan pengajuan pendaftaran.',
+        'error'
+      );
+    } finally {
+      setIsCancellingReg(false);
+    }
+  };
 
   useEffect(() => {
     onStatsChange?.(stats);
@@ -749,12 +775,22 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                             </h4>
                           </div>
 
-                          <div className="shrink-0 flex items-center gap-2">
+                          <div className="shrink-0 flex flex-wrap items-center gap-2">
                             {isPending && (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
-                                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                <span>⏳ Menunggu Persetujuan</span>
-                              </span>
+                              <>
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
+                                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>⏳ Menunggu Persetujuan</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setCancelTargetReg(reg)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-bold transition-colors cursor-pointer"
+                                >
+                                  <X className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>Batalkan Pengajuan</span>
+                                </button>
+                              </>
                             )}
                             {isApproved && !hasCompletedMission && (
                               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold">
@@ -1491,20 +1527,6 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                             <span>✓ Sudah Terdaftar (Siap Bertugas)</span>
                           </button>
-                        ) : isRejected ? (
-                          <div className="space-y-1.5">
-                            <button
-                              type="button"
-                              disabled
-                              className="w-full py-2.5 px-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
-                            >
-                              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                              <span>Pendaftaran Ditolak</span>
-                            </button>
-                            <p className="text-[11px] text-rose-600 text-center">
-                              Lamaran Anda pada misi ini belum disetujui inisiator.
-                            </p>
-                          </div>
                         ) : scheduleConflict.hasConflict ? (
                           <div className="space-y-1.5">
                             <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 leading-relaxed">
@@ -1535,6 +1557,14 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
                           </button>
                         ) : (
                           <>
+                            {scheduleConflict.hasPartialConflict && (
+                              <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold flex items-start gap-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                                <span>
+                                  Sebagian jadwal bentrok — buka detail kampanye untuk memilih jadwal lain yang tidak bentrok.
+                                </span>
+                              </div>
+                            )}
                             {scheduleConflict.hasSameDayWarning && (
                               <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold flex items-start gap-1.5">
                                 <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
@@ -2029,6 +2059,24 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!cancelTargetReg}
+        onClose={() => {
+          if (!isCancellingReg) setCancelTargetReg(null);
+        }}
+        onConfirm={handleConfirmCancelRegistration}
+        title="Batalkan Pengajuan Misi?"
+        description={
+          <span>
+            Apakah Anda yakin ingin membatalkan pengajuan pendaftaran pada misi{' '}
+            <strong>"{cancelTargetReg?.campaign?.title}"</strong>? Setelah dibatalkan, Anda dapat langsung memilih dan mendaftar pada misi lain.
+          </span>
+        }
+        confirmText="Ya, Batalkan Pengajuan"
+        variant="warning"
+        isLoading={isCancellingReg}
+      />
 
     </div>
   );

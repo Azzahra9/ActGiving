@@ -12,6 +12,7 @@ export interface SameDayMissionInfo {
 
 export interface ScheduleConflictResult {
   hasConflict: boolean;
+  hasPartialConflict: boolean;
   conflictReason: string | null;
   conflictingMissionTitle: string | null;
   conflictingTimeRange: string | null;
@@ -103,6 +104,7 @@ export const evaluateCampaignScheduleConflict = (
   if (!targetCampaign) {
     return {
       hasConflict: false,
+      hasPartialConflict: false,
       conflictReason: null,
       conflictingMissionTitle: null,
       conflictingTimeRange: null,
@@ -129,6 +131,7 @@ export const evaluateCampaignScheduleConflict = (
   let conflictingMissionTitle: string | null = null;
   let conflictingTimeRange: string | null = null;
   let conflictingDate: string | null = null;
+  let conflictingScheduleCount = 0;
   const sameDayMap = new Map<string, SameDayMissionInfo>();
 
   for (const targetSched of targetSchedules) {
@@ -138,6 +141,8 @@ export const evaluateCampaignScheduleConflict = (
       targetSched.end_time
     );
     if (!newWin) continue;
+
+    let thisSchedConflicts = false;
 
     for (const reg of activeRegs) {
       const existingCamp = reg.campaign;
@@ -162,6 +167,7 @@ export const evaluateCampaignScheduleConflict = (
         ).trim();
 
         if (isOverlapping) {
+          thisSchedConflicts = true;
           if (!conflictReason) {
             conflictingMissionTitle = missionTitle;
             conflictingTimeRange = `${extWin.startStr}–${extWin.endStr}`;
@@ -184,14 +190,28 @@ export const evaluateCampaignScheduleConflict = (
         }
       }
     }
+
+    if (thisSchedConflicts) {
+      conflictingScheduleCount += 1;
+    }
   }
 
+  const allTargetSchedulesConflict =
+    targetSchedules.length > 0 && conflictingScheduleCount >= targetSchedules.length;
+  const hasPartialConflict =
+    conflictingScheduleCount > 0 && conflictingScheduleCount < targetSchedules.length;
+
   // Fallback ke flag dari backend bila daftar pendaftaran lokal belum termuat
-  if (!conflictReason && targetCampaign.has_schedule_conflict) {
+  const hasBackendFullConflict =
+    activeRegs.length === 0 && Boolean(targetCampaign.has_schedule_conflict);
+  if (!conflictReason && hasBackendFullConflict) {
     conflictReason =
       targetCampaign.conflict_reason ||
       'Jadwal misi ini bertabrakan dengan misi lain yang sudah Anda daftari.';
   }
+
+  const finalHasConflict =
+    targetSchedules.length > 0 ? allTargetSchedulesConflict : hasBackendFullConflict;
 
   const sameDayMissions = Array.from(sameDayMap.values());
   const backendSameDayMissions: SameDayMissionInfo[] = Array.isArray(
@@ -212,13 +232,14 @@ export const evaluateCampaignScheduleConflict = (
     sameDayMissions.length > 0 ? sameDayMissions : backendSameDayMissions;
 
   return {
-    hasConflict: Boolean(conflictReason),
-    conflictReason,
+    hasConflict: finalHasConflict,
+    hasPartialConflict,
+    conflictReason: finalHasConflict || hasPartialConflict ? conflictReason : null,
     conflictingMissionTitle,
     conflictingTimeRange,
     conflictingDate,
     hasSameDayWarning:
-      !conflictReason &&
+      !finalHasConflict &&
       (finalSameDayMissions.length > 0 || Boolean(targetCampaign.same_day_warning)),
     sameDayMissions: finalSameDayMissions,
   };
