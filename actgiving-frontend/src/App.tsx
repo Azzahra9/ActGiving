@@ -687,12 +687,43 @@ export default function App() {
         {/* ========================================================= */}
         {activeView === 'public' && (
           <Footer
+            currentUser={currentUser}
             totalDonationRp={totalDonationRp}
             totalVolunteers={totalVolunteers}
             formatRupiah={formatRupiah}
             onOpenCreateCampaign={() => setIsCreateOpen(true)}
             onOpenAuth={() => setIsAuthOpen(true)}
             onNavigateView={setActiveView}
+            onExploreCatalog={() => {
+              setSelectedCategory('Semua Kategori');
+              setSelectedMode('all');
+              setIsCatalogExpanded(true);
+              setTimeout(() => {
+                const el = document.getElementById('katalog-aksi');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }, 60);
+            }}
+            onFilterCategory={(keywords) => {
+              const matched = campaigns.find((c) =>
+                c.status === 'active' &&
+                keywords.some((kw) => (c.category || '').toLowerCase().includes(kw.toLowerCase()))
+              );
+              setSelectedCategory(matched ? matched.category : keywords[0]);
+              setIsCatalogExpanded(true);
+              setTimeout(() => {
+                const el = document.getElementById('katalog-aksi');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }, 60);
+            }}
+            onExploreVolunteer={() => {
+              setSelectedMode('relawan');
+              setIsCatalogExpanded(true);
+              setTimeout(() => {
+                const el = document.getElementById('katalog-aksi');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }, 60);
+            }}
+            onOpenLiveTransparency={() => setIsLiveTransparencyOpen(true)}
           />
         )}
       </div>
