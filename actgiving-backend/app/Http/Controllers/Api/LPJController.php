@@ -607,6 +607,13 @@ class LPJController extends Controller
         }
 
         if ($status === 'rejected') {
+            if (strtolower((string) $lpj->status) === 'rejected') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'LPJ ini sudah dalam status ditolak dan sedang menunggu revisi inisiator.',
+                ], 422);
+            }
+
             $request->validate([
                 'rejection_reason' => 'required|string|min:5|max:1000',
             ], [

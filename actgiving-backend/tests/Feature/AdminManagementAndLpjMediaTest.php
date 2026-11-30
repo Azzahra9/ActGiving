@@ -98,6 +98,14 @@ class AdminManagementAndLpjMediaTest extends TestCase
             ->assertJsonPath('data.status', 'rejected')
             ->assertJsonPath('data.rejection_reason', 'Foto kuitansi buram dan nominal tidak terbaca jelas.');
 
+        // Penolakan ganda saat LPJ sudah berstatus rejected harus ditolak dengan HTTP 422
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/admin/lpj/{$lpjId}/reject", [
+                'rejection_reason' => 'Alasan penolakan ulang yang tidak seharusnya diproses.',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'LPJ ini sudah dalam status ditolak dan sedang menunggu revisi inisiator.');
+
         // Inisiator merevisi LPJ yang sama -> status kembali pending dan rejection_reason dibersihkan
         $newReceipt = UploadedFile::fake()->image('kuitansi_jelas.jpg', 800, 800);
         $reviseRes = $this->actingAs($initiator, 'sanctum')->post("/api/lpjs/{$lpjId}", [
