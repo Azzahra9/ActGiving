@@ -93,17 +93,17 @@ export const DisbursementDetailModal: React.FC<DisbursementDetailModalProps> = (
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isProcessing) onClose();
       }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8"
+      className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6"
     >
-      <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden my-auto max-h-[84vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-2xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
               <DollarSign className="w-5 h-5 text-emerald-300" />
             </div>
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200 truncate">
                 Detail Pencairan Dana #{disbursement.id}
               </div>
               <h3 className="text-sm sm:text-base font-bold text-white truncate">
@@ -115,14 +115,15 @@ export const DisbursementDetailModal: React.FC<DisbursementDetailModalProps> = (
             type="button"
             disabled={isProcessing}
             onClick={onClose}
-            className="w-8 h-8 rounded-full text-blue-200 hover:text-white hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Tutup detail pencairan"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-blue-200 hover:text-white hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4 text-xs">
           {/* Status & Tanggal */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
@@ -251,7 +252,7 @@ export const DisbursementDetailModal: React.FC<DisbursementDetailModalProps> = (
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+        <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
           <button
             type="button"
             disabled={isProcessing}

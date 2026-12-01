@@ -2468,35 +2468,36 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
         {/* MODAL POP-UP DETAIL PROFIL RELAWAN LENGKAP                              */}
         {/* ========================================================================= */}
         {selectedVolunteerModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-            <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[84vh] flex flex-col">
+          <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+            <div className="relative w-full max-w-[95vw] sm:max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
               {/* Modal Header */}
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-blue-50/50">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-blue-50/50">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
                     <Users className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
                       Profil Lengkap Personel Relawan
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
                       Calon relawan untuk: <strong className="text-blue-700">{selectedVolunteerModal.campaignTitle || selectedVolunteerModal.campaign?.title || 'Aksi Sosial'}</strong>
                     </p>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setSelectedVolunteerModal(null)}
                   aria-label="Tutup Detail Relawan"
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer"
+                  className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Modal Body */}
-              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-5">
                 {/* Identitas Card */}
                 <div className="flex items-start justify-between gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
                   <div>
@@ -2670,29 +2671,30 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) handleCloseExtendModal();
             }}
-            className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6"
           >
-            <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-amber-50 to-white">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-xs">
+            <div className="relative w-full max-w-[95vw] sm:max-w-md bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-gradient-to-r from-amber-50 to-white">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-xs shrink-0">
                     <Clock className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Perpanjang Tenggat Donasi</h3>
-                    <p className="text-[11px] text-slate-500 line-clamp-1">{extendModalCampaign.title}</p>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">Perpanjang Tenggat Donasi</h3>
+                    <p className="text-[11px] text-slate-500 truncate">{extendModalCampaign.title}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleCloseExtendModal}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full cursor-pointer"
+                  aria-label="Tutup modal perpanjang tenggat"
+                  className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer touch-manipulation"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <form onSubmit={handleSubmitExtendDeadline} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleSubmitExtendDeadline} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4 text-xs">
                 {(extendModalCampaign.deadlineExtensionCount || 0) === 0 ? (
                   <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
                     <div className="font-bold flex items-center gap-1.5">
@@ -2832,22 +2834,22 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSubmittingLpj) handleCancelEditLpj();
           }}
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8"
+          className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6"
         >
           <div
             id="lpj-form-container"
-            className="bg-white rounded-3xl max-w-3xl w-full my-auto max-h-[84vh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
           >
-            <div className="px-6 py-4 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center">
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
                   <FileCheck2 className="w-5 h-5 text-sky-200" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm sm:text-base font-bold text-white truncate">
                     {editingLpjId ? 'Edit Laporan Pertanggungjawaban (LPJ)' : 'Tambah Laporan Pertanggungjawaban (LPJ)'}
                   </h3>
-                  <p className="text-[11px] text-blue-200">
+                  <p className="text-[11px] text-blue-200 truncate">
                     {editingLpjId
                       ? 'Perbarui laporan dan ajukan ulang ke antrean verifikasi Admin'
                       : 'Isi rincian kegiatan, foto dokumentasi, dan bukti kuitansi'}
@@ -2858,13 +2860,14 @@ export const InisiatorDashboardView: React.FC<InisiatorDashboardViewProps> = ({
                 type="button"
                 disabled={isSubmittingLpj}
                 onClick={handleCancelEditLpj}
-                className="w-8 h-8 rounded-full text-blue-200 hover:text-white hover:bg-white/15 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup modal form LPJ"
+                className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-blue-200 hover:text-white hover:bg-white/15 flex items-center justify-center cursor-pointer touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleUploadSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
+            <form onSubmit={handleUploadSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4 text-xs">
               {editingLpjId && (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 flex items-start gap-2">
                   <Pencil className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />

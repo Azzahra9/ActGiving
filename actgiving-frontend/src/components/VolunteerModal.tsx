@@ -137,35 +137,37 @@ export const VolunteerModal: React.FC<VolunteerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[84vh] flex flex-col">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/70 shrink-0">
-          <div>
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-blue-50/70">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-              <UserPlus className="w-3.5 h-3.5 text-blue-600" />
-              <span>Pendaftaran Akun Relawan & Misi</span>
+              <UserPlus className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">Pendaftaran Akun Relawan &amp; Misi</span>
             </div>
-            <h3 className="text-base font-bold text-slate-900 truncate max-w-xs sm:max-w-sm mt-0.5">
+            <h3 className="text-base font-bold text-slate-900 truncate mt-0.5">
               {campaign.title}
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
               Pendaftaran resmi untuk bergabung dalam misi sekaligus membuat akun ActGiving Anda.
             </p>
           </div>
           <button
+            type="button"
             onClick={handleResetAndClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer"
+            aria-label="Tutup modal pendaftaran relawan"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer touch-manipulation text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="overflow-y-auto flex-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {!isSuccess ? (
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="px-4 py-4 sm:px-6 sm:py-5 space-y-4">
               
               {/* Field Task Summary */}
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2">

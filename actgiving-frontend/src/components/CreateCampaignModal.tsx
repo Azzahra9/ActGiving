@@ -632,32 +632,33 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 overflow-y-auto bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-150"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleResetAndClose();
       }}
     >
       <div 
-        className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative flex flex-col my-auto max-h-[84vh] animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-2xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
         onMouseDown={(e) => e.stopPropagation()}
       >
         
         {/* Header - Selalu Tampil (Sticky) & Tombol Keluar (X) */}
-        <div className="shrink-0 px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 backdrop-blur-xs z-10">
-          <div>
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-slate-50/90 backdrop-blur-xs">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-              <PlusCircle className="w-3.5 h-3.5 text-blue-600" />
-              <span>{campaignToEdit ? 'Perbarui Data Kampanye' : 'Inisiasi Kampanye Aksi'}</span>
+              <PlusCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">{campaignToEdit ? 'Perbarui Data Kampanye' : 'Inisiasi Kampanye Aksi'}</span>
             </div>
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900 truncate">
               {campaignToEdit ? 'Edit Inisiasi Kampanye Aksi' : 'Buka Galang Aksi Sosial Baru'}
             </h3>
           </div>
           <button
             type="button"
             onClick={handleResetAndClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer touch-manipulation text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
             title="Keluar / Tutup Formulir"
+            aria-label="Tutup modal buat kampanye"
           >
             <X className="w-5 h-5" />
           </button>
@@ -665,7 +666,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
         {/* Authorization Guard: Only Inisiator can open campaigns */}
         {!isAuthorized ? (
-          <div className="p-6 sm:p-8 space-y-6 text-center overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 sm:py-8 space-y-6 text-center">
             <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mx-auto shadow-xs">
               <ShieldAlert className="w-8 h-8 text-blue-600" />
             </div>
@@ -740,7 +741,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             className="flex flex-col flex-1 overflow-hidden min-h-0"
           >
             {/* Scrollable Form Fields */}
-            <div ref={formBodyRef} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            <div ref={formBodyRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4 text-xs">
               
               {/* Error Notification Banner */}
               {errorMessage && (
@@ -753,7 +754,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
               {/* Mode Selector */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-2">Pilih Mode Kampanye</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setMode('dana')}
@@ -867,7 +868,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
               </div>
 
               {/* Inisiator & Kategori */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Nama Inisiator / Komunitas</label>
                   <input
@@ -951,13 +952,13 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
               </div>
 
               {/* Kota Kegiatan & Tanggal Pelaksanaan */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Kota Kegiatan</label>
                   <select
                     value={locationCity}
                     onChange={(e) => setLocationCity(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-base sm:text-xs"
                   >
                     {INDONESIAN_CITIES.map((city) => (
                       <option key={city} value={city}>
@@ -973,7 +974,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                     type="date"
                     value={activityDate}
                     onChange={(e) => setActivityDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-xs"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-base sm:text-xs"
                   />
                 </div>
               </div>
@@ -1038,7 +1039,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
               {(mode === 'relawan' || mode === 'keduanya') && (
                 <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-2xl space-y-2">
                   <span className="font-bold text-sky-900 block">Atribut Kebutuhan Relawan Lapangan:</span>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">Target Kuota Relawan (Orang)</label>
                       <input
@@ -1171,7 +1172,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             </div>
 
             {/* Sticky Footer: Tombol Batal/Keluar, Simpan Draft & Simpan Terbitkan */}
-            <div className="shrink-0 px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5 z-10">
+            <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 z-10">
               <button
                 type="button"
                 onClick={handleResetAndClose}

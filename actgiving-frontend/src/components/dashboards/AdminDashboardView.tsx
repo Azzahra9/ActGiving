@@ -3017,11 +3017,22 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
       {/* Detail Modal for Selected Campaign */}
       {selectedCampaign && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
-            <h3 className="text-base font-bold text-slate-900">
-              Dokumen Proposal: {selectedCampaign.title}
-            </h3>
+        <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+          <div className="relative w-full max-w-[95vw] sm:max-w-xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 min-w-0 flex-1">
+                Dokumen Proposal: {selectedCampaign.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedCampaign(null)}
+                aria-label="Tutup dokumen proposal"
+                className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer touch-manipulation"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
             {resolveImageUrl(selectedCampaign.imageUrl) && !failedImgMap[`sel-${selectedCampaign.id}`] && (
               <img
                 src={resolveImageUrl(selectedCampaign.imageUrl)}
@@ -3046,20 +3057,25 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            </div>
+
+            <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
               <button
+                type="button"
                 onClick={() => setSelectedCampaign(null)}
                 className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100"
               >
                 Tutup
               </button>
               <button
+                type="button"
                 onClick={() => handleOpenRejectModal(selectedCampaign)}
                 className="px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-red-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 Tolak Proposal
               </button>
               <button
+                type="button"
                 onClick={() => handleApprove(selectedCampaign)}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
@@ -3072,49 +3088,51 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
       {/* Modal Detail Kampanye Utuh (Untuk Peninjauan Kelayakan Admin) */}
       {detailModalCampaign && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-          <div className="bg-white rounded-3xl max-w-2xl w-full my-auto max-h-[84vh] flex flex-col shadow-2xl border border-slate-200/80 animate-in fade-in zoom-in-95 overflow-hidden">
+        <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+          <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-2xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
             {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
-              <div className="flex items-center gap-2.5">
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="w-9 h-9 rounded-xl bg-blue-100 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
                   <Eye className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 line-clamp-1">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                     Detail Profil Kampanye
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    ID #{detailModalCampaign.id} • Audit Kelayakan & Pengawasan Platform
+                  <p className="text-[11px] text-slate-500 truncate">
+                    ID #{detailModalCampaign.id} • Audit Kelayakan &amp; Pengawasan Platform
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {detailModalCampaign.status === 'suspended' || detailModalCampaign.status === 'stopped' ? (
-                  <span className="bg-red-100 text-red-800 text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1 border border-red-200">
+                  <span className="bg-red-100 text-red-800 text-[11px] font-bold px-2.5 py-1 rounded-full hidden sm:inline-flex items-center gap-1 border border-red-200">
                     <Ban className="w-3 h-3 text-red-600" />
                     Dihentikan
                   </span>
                 ) : detailModalCampaign.status === 'closed' || detailModalCampaign.status === 'completed' ? (
-                  <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+                  <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-1 rounded-full hidden sm:inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                     Selesai
                   </span>
                 ) : detailModalCampaign.status === 'active' ? (
-                  <span className="bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+                  <span className="bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-1 rounded-full hidden sm:inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3 text-blue-600" />
-                    Aktif & Sah
+                    Aktif &amp; Sah
                   </span>
                 ) : (
-                  <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full">
+                  <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full hidden sm:inline-flex">
                     Menunggu Verifikasi
                   </span>
                 )}
 
                 <button
+                  type="button"
                   onClick={() => setDetailModalCampaign(null)}
-                  className="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors"
+                  aria-label="Tutup detail profil kampanye"
+                  className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3122,7 +3140,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
 
             {/* Modal Body - Scrollable */}
-            <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-700">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-5 text-xs text-slate-700">
               {/* Image & Quick Badges */}
               <div
                 className={`relative rounded-2xl overflow-hidden border border-slate-200 ${
@@ -3326,8 +3344,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
       {/* Modal Dialog Konfirmasi Penolakan Kampanye (Reject + Alasan) */}
       {rejectTargetCampaign && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-200 space-y-4 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+          <div className="relative w-full max-w-[95vw] sm:max-w-md bg-white rounded-2xl sm:rounded-3xl border-2 border-rose-200 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="shrink-0 flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-11 h-11 rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
                 <XCircle className="w-5 h-5" />
@@ -3356,11 +3375,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 onChange={(e) => setRejectReason(e.target.value)}
                 placeholder="Contoh: Mohon lengkapi rincian anggaran, dokumen pendukung, atau deskripsi lokasi posko..."
                 rows={3}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
+                className="w-full px-3 py-2 text-base sm:text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 disabled={isSubmittingReject}
@@ -3391,14 +3410,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 )}
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* Modal Dialog Konfirmasi Penghentian / Suspend Kampanye */}
       {suspendTargetCampaign && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-red-200 space-y-4 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+          <div className="relative w-full max-w-[95vw] sm:max-w-md bg-white rounded-2xl sm:rounded-3xl border-2 border-red-200 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-12 h-12 rounded-2xl bg-red-100 border border-red-200 flex items-center justify-center text-red-600 shrink-0">
                 <AlertTriangle className="w-6 h-6" />
@@ -3443,7 +3464,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 }}
                 placeholder="Contoh: Indikasi pelanggaran ketentuan, perubahan kondisi lapangan, atau permintaan audit dokumen ulang..."
                 rows={3}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 bg-slate-50"
+                className="w-full px-3 py-2 text-base sm:text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 bg-slate-50"
               />
               {suspendError && (
                 <p className="text-[11px] font-semibold text-red-600">{suspendError}</p>
@@ -3481,6 +3502,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 )}
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -3514,16 +3536,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isProcessingLpj) setRejectLpjTargetId(null);
           }}
-          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6"
         >
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-rose-200 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
+          <div className="relative w-full max-w-[95vw] sm:max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-rose-200 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                   <XCircle className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Alasan Penolakan LPJ</h3>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-900 truncate">Alasan Penolakan LPJ</h3>
                   <p className="text-[11px] text-slate-500">
                     Catatan ini wajib diisi dan akan ditampilkan langsung kepada Inisiator agar dapat diperbaiki.
                   </p>
@@ -3533,11 +3555,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 type="button"
                 disabled={isProcessingLpj}
                 onClick={() => setRejectLpjTargetId(null)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup modal alasan penolakan LPJ"
+                className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
 
             {lpjRejectError && (
               <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
@@ -3554,11 +3579,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 value={lpjRejectReason}
                 onChange={(e) => setLpjRejectReason(e.target.value)}
                 placeholder="Contoh: Foto bukti kuitansi tidak terbaca jelas atau nominal belanja tidak sesuai dengan rincian pos..."
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
               />
             </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+            <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
               <button
                 type="button"
                 disabled={isProcessingLpj}
@@ -3591,17 +3617,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && suspendingUserId === null) setSuspendUserTarget(null);
           }}
-          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6"
         >
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-amber-200 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
+          <div className="relative w-full max-w-[95vw] sm:max-w-md bg-white rounded-2xl sm:rounded-3xl border border-amber-200 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                   <PauseCircle className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Hentikan Pengguna</h3>
-                  <p className="text-[11px] text-slate-500">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-900 truncate">Hentikan Pengguna</h3>
+                  <p className="text-[11px] text-slate-500 truncate">
                     {suspendUserTarget.name} ({suspendUserTarget.email})
                   </p>
                 </div>
@@ -3610,11 +3636,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 type="button"
                 disabled={suspendingUserId !== null}
                 onClick={() => setSuspendUserTarget(null)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup modal hentikan pengguna"
+                className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
 
             <p className="text-xs text-slate-600 leading-relaxed">
               Akun yang dihentikan tidak akan dapat masuk atau mengakses fitur platform sampai diaktifkan kembali oleh Admin.
@@ -3629,11 +3658,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 value={userSuspendReason}
                 onChange={(e) => setUserSuspendReason(e.target.value)}
                 placeholder="Contoh: Pelanggaran ketentuan komunitas atau aktivitas mencurigakan..."
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
               />
             </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+            <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
               <button
                 type="button"
                 disabled={suspendingUserId !== null}
@@ -3693,16 +3723,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         const isCampaignSuspended = selectedReportDetail.campaign?.status === 'suspended';
 
         return (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-            <div className="bg-white rounded-3xl max-w-2xl w-full my-auto max-h-[84vh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+            <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-2xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
               {/* Header */}
-              <div className="px-6 py-4 bg-gradient-to-r from-rose-600 to-slate-900 text-white flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-rose-500/20 bg-gradient-to-r from-rose-600 to-slate-900 text-white">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
                     <Flag className="w-5 h-5 text-white" />
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-200 truncate">
                       Detail Aduan Publik #{selectedReportDetail.id}
                     </div>
                     <h3 className="text-base font-bold text-white truncate">
@@ -3714,7 +3744,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedReportDetail(null)}
-                  className="p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full transition-colors cursor-pointer"
+                  className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-white/80 hover:text-white hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
                   aria-label="Tutup Detail Aduan"
                 >
                   <X className="w-5 h-5" />
@@ -3722,7 +3752,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
 
               {/* Body */}
-              <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-700">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-5 text-xs text-slate-700">
                 {/* Metadata Pelapor & Kampanye */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">

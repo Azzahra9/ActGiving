@@ -209,16 +209,16 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
 
       {/* TRANSPARANSI LIVE AUDIT LOG MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#081736]/70 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-          <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col my-auto max-h-[84vh]">
+        <div className="fixed inset-0 z-[60] bg-[#081736]/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+          <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-6 py-5 bg-gradient-to-r from-[#0B1E45] to-[#132C5C] text-white flex items-start justify-between gap-4">
-              <div>
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10 bg-gradient-to-r from-[#0B1E45] to-[#132C5C] text-white">
+              <div className="min-w-0 flex-1">
                 <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1">
-                  <Activity className="w-3.5 h-3.5" />
+                  <Activity className="w-3.5 h-3.5 shrink-0" />
                   <span>Transparansi Live Database</span>
                 </div>
-                <h3 className="text-lg font-extrabold tracking-tight">
+                <h3 className="text-base sm:text-lg font-extrabold tracking-tight leading-snug">
                   Rekam Jejak Donasi, Pencairan &amp; LPJ Terverifikasi
                 </h3>
               </div>
@@ -226,14 +226,14 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
                 type="button"
                 onClick={closeModal}
                 aria-label="Tutup Log Transparansi"
-                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Live Summary Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 sm:px-6 bg-[#F4F8FF] border-b border-slate-200/80">
+            <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 p-3.5 sm:px-6 bg-[#F4F8FF] border-b border-slate-200/80">
               <div className="bg-white rounded-xl p-3 border border-blue-100">
                 <div className="text-[10px] font-semibold text-slate-500">Total Donasi</div>
                 <div className="text-sm font-extrabold text-[#0B1E45] mt-0.5 truncate">

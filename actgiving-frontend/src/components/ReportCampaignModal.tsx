@@ -200,19 +200,19 @@ export const ReportCampaignModal: React.FC<ReportCampaignModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 flex flex-col my-auto max-h-[84vh]">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header Modal */}
-        <div className="px-6 py-4 bg-gradient-to-r from-rose-600 to-amber-600 text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-rose-500/20 bg-gradient-to-r from-rose-600 to-amber-600 text-white">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs border border-white/30 flex items-center justify-center shrink-0">
               <Flag className="w-5 h-5 text-white" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-100">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Pengaduan Publik (REP-01)</span>
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Pengaduan Publik (REP-01)</span>
               </div>
               <h3 className="text-base font-bold text-white truncate">
                 Laporkan Kampanye Ini
@@ -224,14 +224,14 @@ export const ReportCampaignModal: React.FC<ReportCampaignModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup Modal Laporan"
-            className="p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full transition-colors cursor-pointer shrink-0"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-white/80 hover:text-white hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
           {/* Info Kampanye Target */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />

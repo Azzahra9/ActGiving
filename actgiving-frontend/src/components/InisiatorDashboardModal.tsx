@@ -162,38 +162,39 @@ export const InisiatorDashboardModal: React.FC<InisiatorDashboardModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[84vh] flex flex-col">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900 text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-md shadow-blue-600/30">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-800 bg-slate-900 text-white">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-md shadow-blue-600/30 shrink-0">
               <Building2 className="w-6 h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white font-sans">Dashboard Manajemen Inisiator</h3>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-bold text-white font-sans truncate">Dashboard Manajemen Inisiator</h3>
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-900/60 text-blue-200 px-2 py-0.5 rounded border border-blue-700/60">
                   Inisiator Terverifikasi
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 truncate">
                 Aktor: <span className="text-blue-300 font-semibold">{currentUser.name || 'Inisiator'}</span>
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Tutup Dashboard"
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-full transition-colors cursor-pointer"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Stats bar */}
-        <div className="bg-blue-50/70 border-b border-blue-100 px-6 py-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-slate-700">
+        <div className="shrink-0 bg-blue-50/70 border-b border-blue-100 px-4 sm:px-6 py-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-700">
           <div>
             <span className="text-slate-500 text-[11px] block">Kampanye Dikelola</span>
             <strong className="text-sm text-slate-900">{myCampaigns.length} Aksi</strong>

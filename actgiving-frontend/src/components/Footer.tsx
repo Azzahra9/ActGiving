@@ -468,16 +468,25 @@ export const Footer: React.FC<FooterProps> = ({
 
       {/* MODAL TERPADU: PRIVACY POLICY, TERMS & FAQ */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 sm:p-6 md:p-8 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#0B1E45] border border-white/15 w-full max-w-2xl rounded-3xl p-6 sm:p-8 text-slate-200 my-auto max-h-[84vh] overflow-y-auto shadow-2xl relative">
-            <button
-              type="button"
-              onClick={() => setActiveModal(null)}
-              className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-              aria-label="Tutup"
-            >
-              <X className="w-5 h-5" />
-            </button>
+        <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-2xl bg-[#0B1E45] border border-white/15 rounded-2xl sm:rounded-3xl text-slate-200 max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10">
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                  {activeModal === 'privacy' ? 'Kebijakan Privasi' : activeModal === 'terms' ? 'Syarat & Ketentuan' : 'Pusat Bantuan (FAQ)'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
+                aria-label="Tutup"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
 
             {activeModal === 'privacy' && (
               <div className="space-y-4">
@@ -575,7 +584,9 @@ export const Footer: React.FC<FooterProps> = ({
               </div>
             )}
 
-            <div className="mt-6 pt-4 border-t border-white/10 flex justify-end">
+            </div>
+
+            <div className="shrink-0 border-t border-white/10 px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}

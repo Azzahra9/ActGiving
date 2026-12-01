@@ -268,25 +268,25 @@ export const StandaloneHtmlModal: React.FC<StandaloneHtmlModalProps> = ({
   const isCurrentCopied = copiedKey === `${designMode}-${activeTab}`;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative flex flex-col my-auto max-h-[84vh]">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-200">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden">
         {copyWarning && (
-          <div className="px-6 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900 font-semibold">
+          <div className="shrink-0 px-4 sm:px-6 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900 font-semibold">
             {copyWarning}
           </div>
         )}
         
         {/* Header Modal */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-xs ${
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-slate-50">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-xs shrink-0 ${
               designMode === 'wireframe' ? 'bg-slate-800 text-amber-400' : 'bg-blue-100 text-blue-700'
             }`}>
               {designMode === 'wireframe' ? <LayoutTemplate className="w-5 h-5" /> : <Palette className="w-5 h-5" />}
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                   Salin Kode HTML Mandiri (Siap Figma & Browser)
                 </h3>
                 <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
@@ -297,14 +297,16 @@ export const StandaloneHtmlModal: React.FC<StandaloneHtmlModalProps> = ({
                   {designMode === 'wireframe' ? '📐 Sketsa Kasar / Wireframe (Lo-Fi)' : '🎨 Desain Hi-Fi (Modern Blue)'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 truncate">
                 Pilih antara <strong>Desain Penuh (Hi-Fi)</strong> atau <strong>Sketsa Kasar (Wireframe Lo-Fi)</strong> untuk setiap role.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer"
+            aria-label="Tutup modal HTML"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
           >
             <X className="w-5 h-5" />
           </button>

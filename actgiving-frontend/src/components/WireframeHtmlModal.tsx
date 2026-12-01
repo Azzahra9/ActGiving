@@ -162,37 +162,39 @@ export const WireframeHtmlModal: React.FC<WireframeHtmlModalProps> = ({ isOpen, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 sm:p-6 md:p-8 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-200">
       <div 
-        className="bg-white border-2 border-slate-800 rounded-3xl shadow-2xl w-full max-w-4xl my-auto max-h-[84vh] flex flex-col overflow-hidden text-slate-800"
+        className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-4xl bg-white border-2 border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden text-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
         
         {/* Modal Top Header Bar - Wireframe Styled */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b-2 border-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl border border-dashed border-amber-400/80 bg-slate-800 flex items-center justify-center text-amber-400 shadow-inner">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 bg-slate-900 text-white border-b-2 border-slate-800">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl border border-dashed border-amber-400/80 bg-slate-800 flex items-center justify-center text-amber-400 shadow-inner shrink-0">
               <PenTool className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-base sm:text-lg font-mono tracking-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-sm sm:text-lg font-mono tracking-tight truncate">
                   Salin HTML Sketsa Kasar (Wireframe Lo-Fi)
                 </span>
                 <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[10px] tracking-wider uppercase">
                   Monokrom Blueprint
                 </span>
               </div>
-              <p className="text-xs text-slate-300 font-mono">
+              <p className="text-xs text-slate-300 font-mono truncate">
                 Desain sketsa kasar (tanpa warna, border dashed, placeholder foto X) siap di-import ke Figma.
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors border border-slate-700"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors border border-slate-700 cursor-pointer touch-manipulation"
             title="Tutup Modal"
+            aria-label="Tutup modal wireframe"
           >
             <X className="w-5 h-5" />
           </button>

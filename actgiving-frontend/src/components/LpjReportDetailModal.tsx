@@ -89,23 +89,23 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isProcessing) onClose();
       }}
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8 overflow-y-auto"
+      className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6"
     >
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl border border-slate-200/80 shadow-2xl my-auto max-h-[84vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Kop Dokumen Resmi */}
-        <div className="px-5 py-4 sm:px-6 sm:py-5 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white flex items-start justify-between gap-4 shrink-0">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 mt-0.5">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-gradient-to-r from-[#071530] via-[#0B1E45] to-[#1D63ED] text-white">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 mt-0.5">
               <FileText className="w-5 h-5 text-sky-200" />
             </div>
-            <div className="min-w-0 space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-200">
+            <div className="min-w-0 space-y-1 flex-1">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-200 truncate">
                 LAPORAN PERTANGGUNGJAWABAN (LPJ) REALISASI AKSI
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-white leading-snug">
+              <h3 className="text-sm sm:text-lg font-bold text-white leading-snug">
                 {report.title}
               </h3>
-              <div className="flex items-center gap-2 flex-wrap pt-0.5">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-0.5">
                 <span className="text-[11px] font-mono font-semibold text-sky-100 bg-white/10 px-2 py-0.5 rounded-md border border-white/20">
                   No. {docNumber}
                 </span>
@@ -144,14 +144,15 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
             type="button"
             disabled={isProcessing}
             onClick={onClose}
-            className="w-8 h-8 rounded-full text-blue-200 hover:text-white hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            aria-label="Tutup modal detail LPJ"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer touch-manipulation text-blue-200 hover:text-white hover:bg-white/15 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Isi Dokumen Laporan Formal */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-5 text-xs bg-slate-50/40">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-5 text-xs bg-slate-50/40">
           {/* Kotak Alasan Penolakan dari Admin */}
           {isRejected && report.rejectionReason && (
             <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 text-rose-950 space-y-1.5">
@@ -245,8 +246,8 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full min-w-[360px] text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
                       <th className="py-2.5 px-3.5 w-12">No.</th>
@@ -398,7 +399,7 @@ export const LpjReportDetailModal: React.FC<LpjReportDetailModalProps> = ({
         </div>
 
         {/* Footer Modal */}
-        <div className="px-5 py-4 sm:px-6 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={() => window.print()}

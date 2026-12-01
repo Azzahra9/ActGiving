@@ -2039,8 +2039,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
             attendances.some((a) => String(a.campaign_id) === qrCamp.id);
 
         return (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
+          <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+            <div className="relative w-full max-w-[95vw] sm:max-w-sm bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden p-5 sm:p-6 text-center space-y-4 overflow-y-auto overscroll-contain animate-in fade-in zoom-in-95">
               <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
                 <QrCode className="w-6 h-6" />
               </div>
@@ -2110,8 +2110,8 @@ export const RelawanDashboardView: React.FC<RelawanDashboardViewProps> = ({
 
       {/* MODAL: Preview E-Sertifikat */}
       {selectedCertCamp && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200/80 my-auto max-h-[84vh] overflow-y-auto space-y-6 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+          <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-2xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden p-4 sm:p-8 overflow-y-auto overscroll-contain space-y-6 animate-in fade-in zoom-in-95">
             
             <div className="border-4 border-double border-blue-400/60 p-6 sm:p-8 rounded-2xl bg-blue-50/20 text-center relative overflow-hidden">
               <div className="absolute top-2 right-2 text-[9px] font-mono text-slate-400">

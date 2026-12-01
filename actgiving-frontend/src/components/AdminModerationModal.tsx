@@ -48,30 +48,32 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[84vh] flex flex-col">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-sm">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-200 bg-slate-900 text-white">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-sm shrink-0">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">Panel Moderasi & Audit Admin</h3>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-bold text-white truncate">Panel Moderasi & Audit Admin</h3>
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-900/60 text-blue-300 px-2 py-0.5 rounded border border-blue-700">
                   Panel Khusus Admin
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-300 truncate">
                 Aktor: <span className="text-white font-semibold">Administrator / Moderator Platform (Azzahra, S.Kom)</span>
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-full transition-colors"
+            aria-label="Tutup panel moderasi"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
           >
             <span className="sr-only">Tutup</span>
             ✕
@@ -79,7 +81,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
         </div>
 
         {/* Tab navigation */}
-        <div className="bg-slate-100 border-b border-slate-200 px-6 py-2 flex gap-4 text-xs font-bold text-slate-600">
+        <div className="shrink-0 bg-slate-100 border-b border-slate-200 px-4 sm:px-6 py-2 flex gap-2 sm:gap-4 overflow-x-auto text-xs font-bold text-slate-600">
           <button
             onClick={() => setActiveTab('campaigns')}
             className={`py-2 px-3 rounded-lg transition-all flex items-center gap-2 ${

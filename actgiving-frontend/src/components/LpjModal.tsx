@@ -57,58 +57,57 @@ export const LpjModal: React.FC<LpjModalProps> = ({
   }, 0) || campaign.filledVolunteers || 0;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="relative bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 my-auto max-h-[84vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Modal Header */}
-        <div className="shrink-0 px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/50">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <span>Formulir LPJ Digital & Transparansi Publik Terverifikasi</span>
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                {campaign.title || 'Laporan Akuntabilitas Kampanye'}
-              </h3>
-
-              {/* Baris Ringkasan Metrik Dampak Utama (Header Modal) */}
-              <div className="flex flex-wrap items-center gap-2 pt-2">
-                {campaign.mode !== 'relawan' && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-900 text-xs font-bold shadow-2xs">
-                    <Coins className="w-3.5 h-3.5 text-blue-600" />
-                    <span>💰 Rp {formatRupiah(totalRealizedAmount > 0 ? totalRealizedAmount : (campaign.collectedFunds || 0))}</span>
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900 text-xs font-bold shadow-2xs">
-                  <Users className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{totalBeneficiaries} Jiwa Penerima Manfaat</span>
-                </span>
-                {campaign.mode !== 'dana' && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-900 text-xs font-bold shadow-2xs">
-                    <Heart className="w-3.5 h-3.5 text-sky-600" />
-                    <span>{totalVolunteers} Relawan Terlibat</span>
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-50 border border-purple-200/80 text-purple-900 text-xs font-bold shadow-2xs">
-                  <MapPin className="w-3.5 h-3.5 text-purple-600" />
-                  <span>📍 {campaign.locationCity || 'Posko Aksi Lapangan'}</span>
-                </span>
-              </div>
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/50">
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="truncate">Formulir LPJ Digital &amp; Transparansi Publik</span>
             </div>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+              {campaign.title || 'Laporan Akuntabilitas Kampanye'}
+            </h3>
 
-            <button
-              onClick={onClose}
-              aria-label="Tutup Linimasa LPJ"
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {/* Baris Ringkasan Metrik Dampak Utama (Header Modal) */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1.5">
+              {campaign.mode !== 'relawan' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-900 text-[11px] sm:text-xs font-bold shadow-2xs">
+                  <Coins className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>Rp {formatRupiah(totalRealizedAmount > 0 ? totalRealizedAmount : (campaign.collectedFunds || 0))}</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900 text-[11px] sm:text-xs font-bold shadow-2xs">
+                <Users className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>{totalBeneficiaries} Jiwa Penerima Manfaat</span>
+              </span>
+              {campaign.mode !== 'dana' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-900 text-[11px] sm:text-xs font-bold shadow-2xs">
+                  <Heart className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  <span>{totalVolunteers} Relawan</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-50 border border-purple-200/80 text-purple-900 text-[11px] sm:text-xs font-bold shadow-2xs">
+                <MapPin className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                <span>{campaign.locationCity || 'Posko Aksi Lapangan'}</span>
+              </span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup Linimasa LPJ"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer touch-manipulation text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Modal Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-6">
           
           {/* Banner Status Kampanye Selesai Jika Ada LPJ Akhir yang Sah */}
           {(campaign.status === 'closed' || campaign.status === 'completed' || verifiedLpjReports.some(r => r.isFinal || r.reportType === 'final')) && (
@@ -246,7 +245,7 @@ export const LpjModal: React.FC<LpjModalProps> = ({
                     </div>
 
                     {/* Quick Impact Metrics Bar (Data Binding Dinamis) */}
-                    <div className={`grid grid-cols-2 ${campaign.mode === 'keduanya' ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 text-xs`}>
+                    <div className={`grid grid-cols-1 ${campaign.mode === 'keduanya' ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 text-xs`}>
                       {campaign.mode !== 'relawan' && (
                         <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-2xs flex flex-col justify-between">
                           <span className="text-[11px] text-slate-500 flex items-center gap-1 mb-1">
@@ -313,8 +312,8 @@ export const LpjModal: React.FC<LpjModalProps> = ({
                           Rincian Alokasi Pos Belanja (Form Digital Langsung):
                         </span>
                         
-                        <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
-                          <table className="w-full text-left">
+                        <div className="border border-slate-200 rounded-2xl overflow-x-auto text-xs">
+                          <table className="w-full min-w-[360px] text-left">
                             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-semibold">
                               <tr>
                                 <th className="py-2.5 px-3.5">Nama Kebutuhan / Pos Pengeluaran</th>
@@ -355,7 +354,7 @@ export const LpjModal: React.FC<LpjModalProps> = ({
                           <span className="text-[11px] text-slate-400">Klik foto untuk memperbesar pratinjau</span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                           {photos.map((photo, pIdx) => (
                             <div 
                               key={pIdx}
@@ -410,11 +409,12 @@ export const LpjModal: React.FC<LpjModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+        <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <span className="text-xs text-slate-500 hidden sm:inline">
             Dokumen Akuntabilitas Digital Terverifikasi ActGiving
           </span>
           <button
+            type="button"
             onClick={onClose}
             className="w-full sm:w-auto py-2.5 px-6 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
           >
@@ -427,20 +427,21 @@ export const LpjModal: React.FC<LpjModalProps> = ({
       {/* Lightbox / Zoomed Single Photo Modal */}
       {selectedPhotoPreview && (
         <div 
-          className="fixed inset-0 z-60 bg-black/90 flex items-center justify-center p-4 cursor-pointer"
+          className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-2.5 sm:p-6 cursor-pointer"
           onClick={() => setSelectedPhotoPreview(null)}
         >
-          <div className="relative max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl">
+          <div className="relative max-w-4xl max-h-[88dvh] overflow-hidden rounded-2xl">
             <img 
               src={selectedPhotoPreview} 
               alt="Preview Foto Kegiatan" 
               referrerPolicy="no-referrer"
-              className="w-full h-full max-h-[85vh] object-contain rounded-2xl" 
+              className="w-full h-full max-h-[85dvh] object-contain rounded-2xl" 
             />
             <button
+              type="button"
               onClick={() => setSelectedPhotoPreview(null)}
               aria-label="Tutup Pratinjau Foto"
-              className="absolute top-4 right-4 p-2 bg-black/60 text-white rounded-full hover:bg-black transition-colors cursor-pointer"
+              className="absolute top-3 right-3 z-30 w-10 h-10 rounded-xl bg-black/70 text-white hover:bg-black flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
             >
               <X className="w-6 h-6" />
             </button>

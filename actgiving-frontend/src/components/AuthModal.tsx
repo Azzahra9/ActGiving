@@ -139,26 +139,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="relative bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 my-auto max-h-[84vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="shrink-0 px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-slate-50">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold text-slate-900 truncate">
               {tab === 'login' ? 'Masuk ke Akun Anda' : 'Daftar Akun Baru (Dual-Role)'}
             </h3>
           </div>
           <button
+            type="button"
             onClick={handleClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors"
+            aria-label="Tutup modal autentikasi"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer touch-manipulation text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {!isSuccess ? (
-          <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
             
             {/* Error Notification Banner */}
             {errorMessage && (
@@ -213,7 +215,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Masukkan nama lengkap Anda..."
-                        className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                        className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                       />
                     </div>
                   </div>
@@ -222,14 +224,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Alamat Email</label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nama@email.com"
-                      className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                      className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                     />
                   </div>
                 </div>
@@ -237,19 +239,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Kata Sandi</label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 8 karakter..."
-                      className="w-full pl-9 pr-10 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                      className="w-full pl-9 pr-10 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -276,14 +278,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">Konfirmasi Kata Sandi</label>
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type={showPassword ? 'text' : 'password'}
                           required
                           value={passwordConfirmation}
                           onChange={(e) => setPasswordConfirmation(e.target.value)}
                           placeholder="Ulangi kata sandi..."
-                          className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                          className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                         />
                       </div>
                     </div>
@@ -292,13 +294,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">No. WhatsApp</label>
                         <div className="relative">
-                          <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                          <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             type="tel"
                             value={whatsapp}
                             onChange={(e) => setWhatsapp(e.target.value)}
                             placeholder="0812xxxxxxx"
-                            className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                            className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                           />
                         </div>
                       </div>
@@ -306,13 +308,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">Kota Domisili</label>
                         <div className="relative">
-                          <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                          <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             type="text"
                             value={city}
                             onChange={(e) => setCity(e.target.value)}
                             placeholder="Bandung, Jakarta..."
-                            className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                            className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                           />
                         </div>
                       </div>
@@ -323,7 +325,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {tab === 'register' ? (
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">Aktivitas Utama Saat Ini</label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setSelectedRoleType('relawan')}
@@ -376,7 +378,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           </div>
         ) : (
-          <div className="p-8 text-center space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6 sm:px-6 sm:py-8 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-8 h-8" />
             </div>

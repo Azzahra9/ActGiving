@@ -168,33 +168,36 @@ export const CampaignScheduleModal: React.FC<CampaignScheduleModalProps> = ({
   if (!isOpen || !campaign) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[84vh] flex flex-col">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header Modal */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-5 sm:p-6 text-white relative shrink-0">
+        <div className="shrink-0 relative z-20 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-blue-700/20 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+              <span className="bg-white/20 backdrop-blur-xs text-white text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                Manajemen Jadwal & Misi
+              </span>
+              <span className="bg-white/20 backdrop-blur-xs text-white text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                {schedules.length} Sesi Terjadwal
+              </span>
+            </div>
+
+            <h2 className="text-base sm:text-xl font-bold truncate">{campaign.title}</h2>
+            <p className="text-blue-100 text-xs mt-0.5 line-clamp-2">
+              Atur agenda harian, penugasan per tanggal, dan instruksi tugas langsung untuk para relawan yang telah disetujui.
+            </p>
+          </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            className="shrink-0 relative z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
             aria-label="Tutup"
           >
             <X className="w-5 h-5" />
           </button>
-
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="bg-white/20 backdrop-blur-xs text-white text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5" />
-              Manajemen Jadwal & Misi Lapangan
-            </span>
-            <span className="bg-white/20 backdrop-blur-xs text-white text-xs font-semibold px-2.5 py-0.5 rounded-full">
-              {schedules.length} Sesi Terjadwal
-            </span>
-          </div>
-
-          <h2 className="text-xl sm:text-2xl font-bold line-clamp-1">{campaign.title}</h2>
-          <p className="text-blue-100 text-xs sm:text-sm mt-1">
-            Atur agenda harian, penugasan per tanggal, dan instruksi tugas langsung untuk para relawan yang telah disetujui.
-          </p>
         </div>
 
         {/* Feedback Alert Toast */}
@@ -214,7 +217,7 @@ export const CampaignScheduleModal: React.FC<CampaignScheduleModalProps> = ({
         )}
 
         {/* Content Body: Form & Schedule List */}
-        <div className="overflow-y-auto p-5 sm:p-6 space-y-6 flex-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-6">
           
           {/* Section 1: Form Tambah / Edit */}
           <div id="schedule-form-container" className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5">

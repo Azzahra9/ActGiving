@@ -127,13 +127,13 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 flex flex-col my-auto max-h-[84vh]">
+    <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-6">
+      <div className="relative w-full max-w-[95vw] sm:max-w-xl md:max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header Image */}
         <div
           className={`relative w-full shrink-0 ${
-            hasImage ? 'h-56 sm:h-64 bg-slate-100' : 'pt-14 pb-5 bg-slate-100 border-b border-slate-200'
+            hasImage ? 'h-52 sm:h-64 bg-slate-100' : 'pt-14 pb-5 bg-slate-100 border-b border-slate-200'
           }`}
         >
           {hasImage && (
@@ -150,11 +150,11 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
           )}
 
           {/* Top Badges */}
-          <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-950/75 backdrop-blur-xs text-white border border-white/10">
+          <div className="absolute top-3.5 left-3.5 right-14 sm:top-4 sm:left-4 sm:right-16 flex flex-wrap items-center gap-1.5 sm:gap-2 z-20">
+            <span className="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold bg-slate-950/75 backdrop-blur-xs text-white border border-white/10">
               {active.category}
             </span>
-            <span className="px-3 py-1 rounded-lg text-xs font-bold bg-brand-blue text-white shadow-sm">
+            <span className="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-brand-blue text-white shadow-sm">
               {isDanaMode
                 ? 'Mode: Butuh Dana'
                 : isRelawanMode
@@ -162,18 +162,18 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
                 : 'Mode: Dana & Relawan'}
             </span>
             {isClosed ? (
-              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-emerald-600 text-white flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Selesai / Ditutup
               </span>
             ) : (
-              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-blue-600/90 text-white flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-blue-600/90 text-white flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" />
                 Sedang Berjalan
               </span>
             )}
             {(isDanaMode || isKeduanyaMode) && donationSummary.isTargetExceeded && !isClosed && (
-              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-slate-900" />
                 Target Terlampaui
               </span>
@@ -184,7 +184,7 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup Detail Kampanye"
-            className="absolute top-4 right-4 p-2 bg-slate-950/60 hover:bg-slate-950 text-white rounded-full backdrop-blur-xs transition-colors cursor-pointer"
+            className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950/70 hover:bg-slate-950 text-white backdrop-blur-xs flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
           >
             <X className="w-5 h-5" />
           </button>
@@ -192,7 +192,7 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
           {/* Bottom Title on Hero Image */}
           <div
             className={`${
-              hasImage ? 'absolute bottom-4 inset-x-5 text-white' : 'px-5 pt-2 text-slate-900'
+              hasImage ? 'absolute bottom-3.5 inset-x-4 sm:bottom-4 sm:inset-x-5 text-white' : 'px-4 sm:px-5 pt-2 text-slate-900'
             }`}
           >
             <div
@@ -200,17 +200,17 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
                 hasImage ? 'text-sky-300' : 'text-brand-blue'
               }`}
             >
-              <MapPin className="w-3.5 h-3.5" />
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
               <span>{active.locationCity}, Indonesia</span>
             </div>
-            <h2 className="text-lg sm:text-xl font-bold leading-snug">
+            <h2 className="text-base sm:text-xl font-bold leading-snug line-clamp-2">
               {active.title}
             </h2>
           </div>
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-6 overflow-y-auto space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-6">
           
           {/* Inisiator & Jadwal Singkat */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
