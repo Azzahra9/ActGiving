@@ -215,7 +215,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Masukkan nama lengkap Anda..."
-                        className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                        className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                       />
                     </div>
                   </div>
@@ -231,7 +231,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nama@email.com"
-                      className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                      className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                     />
                   </div>
                 </div>
@@ -246,7 +246,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 8 karakter..."
-                      className="w-full pl-9 pr-10 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                      className="w-full pl-9 pr-10 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                     />
                     <button
                       type="button"
@@ -285,7 +285,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={passwordConfirmation}
                           onChange={(e) => setPasswordConfirmation(e.target.value)}
                           placeholder="Ulangi kata sandi..."
-                          className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                          className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                         />
                       </div>
                     </div>
@@ -300,7 +300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                             value={whatsapp}
                             onChange={(e) => setWhatsapp(e.target.value)}
                             placeholder="0812xxxxxxx"
-                            className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                            className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                           />
                         </div>
                       </div>
@@ -314,7 +314,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                             value={city}
                             onChange={(e) => setCity(e.target.value)}
                             placeholder="Bandung, Jakarta..."
-                            className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                            className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                           />
                         </div>
                       </div>

@@ -157,7 +157,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@email.com"
-                  className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                  className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                 />
               </div>
             </div>
@@ -173,7 +173,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="Paste token 64 karakter di sini..."
-                  className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 font-mono text-base sm:text-xs outline-hidden transition-colors"
+                  className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 font-mono text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 outline-hidden transition-colors"
                 />
               </div>
             </div>
@@ -189,7 +189,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimal 8 karakter..."
-                  className="w-full pl-9 pr-10 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                  className="w-full pl-9 pr-10 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                 />
                 <button
                   type="button"
@@ -212,7 +212,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   value={passwordConfirmation}
                   onChange={(e) => setPasswordConfirmation(e.target.value)}
                   placeholder="Ulangi kata sandi baru..."
-                  className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                  className="w-full pl-9 pr-3 py-2 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                 />
               </div>
             </div>

@@ -376,14 +376,14 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
 
               {/* Input Nominal Kustom */}
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">Rp</span>
+                <span className="absolute inset-y-0 left-3.5 flex items-center text-sm font-semibold text-slate-500 pointer-events-none">Rp</span>
                 <input
                   type="text"
                   inputMode="numeric"
                   value={customAmountStr}
                   onChange={handleCustomAmountChange}
                   placeholder="Nominal kustom (min. 10.000)"
-                  className="w-full pl-10 pr-3 py-2.5 text-base sm:text-sm bg-slate-50 focus:bg-white rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-hidden transition-all text-slate-900 font-semibold placeholder:font-normal placeholder:text-slate-400"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-hidden transition-all text-slate-900 font-semibold placeholder:font-normal placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400"
                 />
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
@@ -419,7 +419,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
 
               {/* Input Nama Donatur */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   Nama Lengkap {isAnonymous && '(Tersamarkan)'}
                 </label>
                 <div className="relative">
@@ -430,7 +430,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
                     value={isAnonymous ? 'Hamba Allah' : donorName}
                     onChange={(e) => setDonorName(e.target.value)}
                     placeholder="Masukkan nama donatur..."
-                    className={`w-full pl-9 pr-3 py-2 text-base sm:text-sm rounded-xl border transition-all ${
+                    className={`w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl border transition-all placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 ${
                       isAnonymous
                         ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed italic font-medium'
                         : 'bg-slate-50 focus:bg-white text-slate-900 border-slate-200 focus:border-blue-500'
@@ -442,7 +442,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
               {/* Input Email dengan Validasi E1 */}
               <div>
                 <div className="flex flex-wrap justify-between items-center gap-1 mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-500">
+                  <label className="block text-xs font-medium text-slate-700">
                     Alamat Email (Wajib untuk Bukti Invoice)
                   </label>
                   <span className="text-[10px] text-slate-500 font-medium bg-slate-100 px-1.5 py-0.5 rounded">
@@ -460,7 +460,7 @@ export const GuestCheckoutModal: React.FC<GuestCheckoutModalProps> = ({
                       if (emailError) setEmailError('');
                     }}
                     placeholder="contoh: donatur@email.com"
-                    className={`w-full pl-9 pr-3 py-2 text-base sm:text-sm rounded-xl border transition-all ${
+                    className={`w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl border transition-all placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 ${
                       emailError
                         ? 'bg-rose-50 border-rose-400 text-rose-900 focus:ring-2 focus:ring-rose-200'
                         : 'bg-slate-50 focus:bg-white border-slate-200 text-slate-900 focus:border-blue-500'

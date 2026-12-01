@@ -107,7 +107,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@email.com"
-                  className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
+                  className="w-full pl-9 pr-3.5 py-2.5 text-sm placeholder:text-xs sm:placeholder:text-sm placeholder:text-slate-400 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors"
                 />
               </div>
             </div>

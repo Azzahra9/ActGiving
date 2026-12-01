@@ -958,7 +958,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                   <select
                     value={locationCity}
                     onChange={(e) => setLocationCity(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-base sm:text-xs"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-sm"
                   >
                     {INDONESIAN_CITIES.map((city) => (
                       <option key={city} value={city}>
@@ -974,7 +974,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                     type="date"
                     value={activityDate}
                     onChange={(e) => setActivityDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-base sm:text-xs"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:border-blue-500 outline-hidden transition-colors text-sm"
                   />
                 </div>
               </div>
