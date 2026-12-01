@@ -729,7 +729,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleOpenSuspendUserModal = (user: AdminUserRecord) => {
+  const handleOpenSuspendUserModal = (user: AdminUserRecord | AdminInitiatorRecord) => {
     if (String(user.id) === String(currentUser.id)) {
       showToast('Anda tidak dapat menghentikan akun Anda sendiri.');
       return;
@@ -752,14 +752,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       return;
     }
 
-    setSuspendUserTarget(user);
+    setSuspendUserTarget({
+      ...user,
+      phone_whatsapp: user.phone_whatsapp || undefined,
+      created_at: user.created_at || '',
+    });
     setUserSuspendReason('');
   };
 
   const executeToggleSuspendUser = async (userId: number, reason: string) => {
     setSuspendingUserId(userId);
     const previousUsers = [...adminUsers];
-    const targetUser = adminUsers.find((u) => u.id === userId);
+    const previousInitiators = [...adminInitiators];
+    const targetUser = adminUsers.find((u) => u.id === userId) || adminInitiators.find((u) => u.id === userId);
     const nextSuspended = !(targetUser?.is_suspended ?? false);
 
     setAdminUsers((prev) =>
@@ -771,6 +776,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               suspension_reason: nextSuspended ? (reason.trim() || null) : null,
             }
           : u
+      )
+    );
+    setAdminInitiators((prev) =>
+      prev.map((i) =>
+        i.id === userId
+          ? {
+              ...i,
+              is_suspended: nextSuspended,
+            }
+          : i
       )
     );
 
@@ -786,16 +801,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       );
       setSuspendUserTarget(null);
       setUserSuspendReason('');
-      await fetchAdminUsers();
+      await Promise.all([fetchAdminUsers(), fetchAdminInitiators()]);
     } catch (err: any) {
       setAdminUsers(previousUsers);
+      setAdminInitiators(previousInitiators);
       showToast(err?.response?.data?.message || 'Gagal mengubah status akun pengguna.');
     } finally {
       setSuspendingUserId(null);
     }
   };
 
-  const handleRequestDeleteUser = (user: AdminUserRecord) => {
+  const handleRequestDeleteUser = (user: AdminUserRecord | AdminInitiatorRecord) => {
     if (String(user.id) === String(currentUser.id)) {
       showToast('Anda tidak dapat menghapus akun Anda sendiri.');
       return;
@@ -815,6 +831,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           const res = await api.delete(`/admin/users/${user.id}`);
           showToast(res.data?.message || `Pengguna "${user.name}" berhasil dihapus.`);
           setAdminUsers((prev) => prev.filter((u) => u.id !== user.id));
+          setAdminInitiators((prev) => prev.filter((i) => i.id !== user.id));
+          onRefreshAdminSummary?.();
         } catch (err: any) {
           showToast(err?.response?.data?.message || 'Gagal menghapus pengguna.');
         } finally {
@@ -2188,6 +2206,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <tbody className="divide-y divide-slate-100">
                     {filteredAdminInitiators.map((initiator) => {
                       const isToggling = togglingVerifyInitiatorId === initiator.id;
+                      const isSuspending = suspendingUserId === initiator.id;
+                      const isDeleting = deletingUserId === initiator.id;
+                      const isSelf = String(initiator.id) === String(currentUser.id);
+                      const isRowBusy = isToggling || isSuspending || isDeleting;
                       return (
                         <tr key={initiator.id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="py-3.5 px-4">
@@ -2211,38 +2233,86 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
-                            {initiator.is_verified ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[11px]">
-                                <BadgeCheck className="w-3.5 h-3.5 text-blue-600" />
-                                <span>Inisiator Terverifikasi</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
-                                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                <span>Menunggu Verifikasi</span>
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {initiator.is_verified ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[11px]">
+                                  <BadgeCheck className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>Inisiator Terverifikasi</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>Menunggu Verifikasi</span>
+                                </span>
+                              )}
+                              {initiator.is_suspended && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[10px]">
+                                  <Ban className="w-3 h-3" />
+                                  <span>Akun Dihentikan</span>
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3.5 px-4 text-right">
-                            {initiator.is_verified ? (
-                              <button
-                                type="button"
-                                disabled={isToggling}
-                                onClick={() => handleRequestToggleVerifyInitiator(initiator)}
-                                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                {isToggling ? 'Memproses...' : 'Batalkan Verifikasi'}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isToggling}
-                                onClick={() => handleRequestToggleVerifyInitiator(initiator)}
-                                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                {isToggling ? 'Memproses...' : 'Verifikasi Inisiator'}
-                              </button>
-                            )}
+                            <div className="flex items-center justify-end gap-2 flex-nowrap">
+                              {initiator.is_verified ? (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={() => handleRequestToggleVerifyInitiator(initiator)}
+                                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                >
+                                  {isToggling ? 'Memproses...' : 'Batalkan Verifikasi'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={() => handleRequestToggleVerifyInitiator(initiator)}
+                                  className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                >
+                                  {isToggling ? 'Memproses...' : 'Verifikasi Inisiator'}
+                                </button>
+                              )}
+
+                              {!isSelf && (
+                                <>
+                                  {initiator.is_suspended ? (
+                                    <button
+                                      type="button"
+                                      disabled={isRowBusy}
+                                      onClick={() => handleOpenSuspendUserModal(initiator)}
+                                      className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                    >
+                                      <PlayCircle className="w-3.5 h-3.5" />
+                                      <span>{isSuspending ? 'Memproses...' : 'Aktifkan'}</span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={isRowBusy}
+                                      onClick={() => handleOpenSuspendUserModal(initiator)}
+                                      className="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                    >
+                                      <PauseCircle className="w-3.5 h-3.5" />
+                                      <span>{isSuspending ? 'Memproses...' : 'Hentikan'}</span>
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    disabled={isRowBusy}
+                                    onClick={() => handleRequestDeleteUser(initiator)}
+                                    title="Hapus Pengguna"
+                                    aria-label={`Hapus ${initiator.name}`}
+                                    className="px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Hapus</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
