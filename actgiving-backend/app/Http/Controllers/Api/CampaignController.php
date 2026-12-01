@@ -35,7 +35,7 @@ class CampaignController extends Controller
     {
         $query = Campaign::with([
             'category:id,category_name',
-            'user:id,name,is_verified',
+            'user:id,name,email,role,avatar,is_verified,verified_at',
             'disbursements',
             'schedules',
             'lpjReports' => function ($q) {
@@ -261,7 +261,7 @@ class CampaignController extends Controller
     {
         $campaign = Campaign::with([
             'category:id,category_name',
-            'user:id,name,city_domicile,is_verified',
+            'user:id,name,email,role,city_domicile,avatar,is_verified,verified_at',
             'schedules',
             'disbursements',
             'lpjReports' => function ($q) {
@@ -456,6 +456,11 @@ class CampaignController extends Controller
         }
 
         $campaign = DB::transaction(function () use ($request, $validated, $imageUrl, $involvesVolunteers, $targetStatus, $isDraft) {
+            $uploaderUser = $request->user();
+            if ($uploaderUser && in_array(strtolower((string) ($uploaderUser->role ?? '')), ['relawan', 'user'], true)) {
+                $uploaderUser->update(['role' => 'inisiator']);
+            }
+
             $campaign = Campaign::create([
                 'user_id' => $request->user()->id,
                 'category_id' => $validated['category_id'],
@@ -515,6 +520,7 @@ class CampaignController extends Controller
     {
         $campaigns = Campaign::with([
             'category',
+            'user:id,name,email,role,avatar,is_verified,verified_at',
             'lpjReports',
             'schedules' => fn ($q) => $q->orderBy('id', 'asc'),
             'disbursements',

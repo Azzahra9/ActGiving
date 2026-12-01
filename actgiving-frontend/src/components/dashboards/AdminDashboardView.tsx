@@ -3,7 +3,7 @@ import {
   ShieldCheck, CheckCircle2, XCircle, AlertTriangle, FileText, 
   Eye, Check, ExternalLink, Building2, MapPin, ArrowLeft, 
   Search, Users, DollarSign, Activity, Lock, Database, RefreshCw, Sparkles, Layers,
-  Ban, Calendar, Clock, X, Info, UserCheck, Phone, Mail, Award, CheckCircle,
+  Ban, Calendar, Clock, X, Info, UserCheck, BadgeCheck, Phone, Mail, Award, CheckCircle,
   Flag, Download, Trash2, PauseCircle, PlayCircle
 } from 'lucide-react';
 import { Campaign, UserProfile, LpjItem, DisbursementRecord, CampaignReportRecord, CampaignDeadlineExtensionRecord, AdminPendingSummary, CampaignMode } from '../../types';
@@ -25,6 +25,21 @@ export interface AdminUserRecord {
   suspension_reason?: string | null;
   role: string;
   created_at: string;
+}
+
+export interface AdminInitiatorRecord {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  phone_whatsapp?: string | null;
+  city_domicile?: string | null;
+  avatar_url?: string | null;
+  campaigns_count: number;
+  is_verified: boolean;
+  verified_at?: string | null;
+  is_suspended?: boolean;
+  created_at?: string;
 }
 
 interface AdminDonationRecord {
@@ -91,8 +106,8 @@ interface AdminDashboardViewProps {
   onRefreshCampaigns?: () => void;
   adminSummary?: AdminPendingSummary;
   onRefreshAdminSummary?: () => void;
-  activeTab?: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
-  onTabChange?: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
+  activeTab?: 'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
+  onTabChange?: (tab: 'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
 }
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
@@ -108,9 +123,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   activeTab: propActiveTab,
   onTabChange
 }) => {
-  const [internalTab, setInternalTab] = useState<'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions'>('moderasi');
+  const [internalTab, setInternalTab] = useState<'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions'>('moderasi');
   const activeTab = propActiveTab || internalTab;
-  const setActiveTab = (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => {
+  const setActiveTab = (tab: 'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => {
     setInternalTab(tab);
     onTabChange?.(tab);
   };
@@ -134,6 +149,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [isLoadingLpj, setIsLoadingLpj] = useState<boolean>(false);
   const [failedImgMap, setFailedImgMap] = useState<Record<string, boolean>>({});
   
+  // States untuk Verifikasi Inisiator
+  const [adminInitiators, setAdminInitiators] = useState<AdminInitiatorRecord[]>([]);
+  const [isLoadingInitiators, setIsLoadingInitiators] = useState<boolean>(false);
+  const [initiatorSearch, setInitiatorSearch] = useState<string>('');
+  const [initiatorFilter, setInitiatorFilter] = useState<'all' | 'unverified' | 'verified'>('all');
+  const [togglingVerifyInitiatorId, setTogglingVerifyInitiatorId] = useState<number | null>(null);
+
   // States untuk Pengelola Pengguna
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState<boolean>(false);
@@ -222,6 +244,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       console.warn('Gagal memuat LPJ admin dari REST API:', err);
     } finally {
       setIsLoadingLpj(false);
+    }
+  };
+
+  const fetchAdminInitiators = async () => {
+    setIsLoadingInitiators(true);
+    try {
+      const res = await api.get('/admin/initiators');
+      const items = res.data?.data?.data || res.data?.data;
+      if (Array.isArray(items)) {
+        setAdminInitiators(items);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat daftar inisiator admin dari REST API:', err);
+    } finally {
+      setIsLoadingInitiators(false);
     }
   };
 
@@ -477,6 +514,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     fetchAdminCampaigns();
     fetchAdminDonations();
     fetchAdminLpj();
+    fetchAdminInitiators();
     fetchAdminUsers();
     fetchAdminDisbursements();
     fetchAdminReports();
@@ -814,6 +852,78 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
+  const executeToggleVerifyInitiator = async (initiator: AdminInitiatorRecord, nextVerified: boolean) => {
+    setTogglingVerifyInitiatorId(initiator.id);
+    try {
+      const res = await api.post(`/admin/users/${initiator.id}/toggle-verify`, {
+        is_verified: nextVerified,
+      });
+      const updated = res.data?.data;
+      setAdminInitiators((prev) =>
+        prev.map((item) =>
+          item.id === initiator.id
+            ? {
+                ...item,
+                is_verified: Boolean(updated?.is_verified ?? nextVerified),
+                verified_at: updated?.verified_at ?? (nextVerified ? new Date().toISOString() : null),
+                role: updated?.role ?? 'inisiator',
+              }
+            : item
+        )
+      );
+      showToast(
+        res.data?.message ||
+          (nextVerified
+            ? `Akun "${initiator.name}" berhasil diverifikasi sebagai Inisiator Terverifikasi.`
+            : `Verifikasi inisiator "${initiator.name}" berhasil dibatalkan.`)
+      );
+      onRefreshAdminSummary?.();
+      onRefreshCampaigns?.();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal memperbarui status verifikasi inisiator.');
+    } finally {
+      setTogglingVerifyInitiatorId(null);
+    }
+  };
+
+  const handleRequestToggleVerifyInitiator = (initiator: AdminInitiatorRecord) => {
+    if (initiator.is_verified) {
+      setConfirmDialog({
+        title: 'Batalkan Verifikasi Inisiator?',
+        description: (
+          <span>
+            Apakah Anda yakin ingin membatalkan status <strong>Inisiator Terverifikasi</strong> untuk akun{' '}
+            <strong>{initiator.name}</strong>? Lencana centang biru pada kartu dan detail kampanyenya akan dicabut.
+          </span>
+        ),
+        confirmText: 'Ya, Batalkan Verifikasi',
+        variant: 'warning',
+        onConfirm: async () => {
+          await executeToggleVerifyInitiator(initiator, false);
+        },
+      });
+      return;
+    }
+
+    void executeToggleVerifyInitiator(initiator, true);
+  };
+
+  const unverifiedInitiatorsCount = adminInitiators.filter((i) => !i.is_verified).length;
+  const verifiedInitiatorsCount = adminInitiators.filter((i) => i.is_verified).length;
+  const filteredAdminInitiators = adminInitiators.filter((item) => {
+    if (initiatorFilter === 'unverified' && item.is_verified) return false;
+    if (initiatorFilter === 'verified' && !item.is_verified) return false;
+    if (initiatorSearch.trim()) {
+      const q = initiatorSearch.trim().toLowerCase();
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.email.toLowerCase().includes(q) ||
+        (item.city_domicile || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   const activeUsersCount = adminUsers.filter((u) => !u.is_suspended).length;
   const suspendedUsersCount = adminUsers.filter((u) => Boolean(u.is_suspended)).length;
 
@@ -1132,6 +1242,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </span>
                 </>
               )}
+              {activeTab === 'initiators' && (
+                <>
+                  <BadgeCheck className="w-5 h-5 text-blue-600 shrink-0" />
+                  <span>Verifikasi Akun Inisiator</span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">
+                    {adminSummary?.unverified_initiators ?? unverifiedInitiatorsCount} Menunggu Verifikasi
+                  </span>
+                </>
+              )}
               {activeTab === 'audit_lpj' && (
                 <>
                   <FileText className="w-5 h-5 text-blue-600 shrink-0" />
@@ -1214,6 +1333,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             {(adminSummary?.pending_campaigns ?? pendingCampaigns.length) > 0 && (
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'moderasi' ? 'bg-white/20 text-white' : 'bg-rose-500 text-white'}`}>
                 {adminSummary?.pending_campaigns ?? pendingCampaigns.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('initiators')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'initiators'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <BadgeCheck className="w-4 h-4" />
+            <span>Verifikasi Inisiator</span>
+            {(adminSummary?.unverified_initiators ?? unverifiedInitiatorsCount) > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'initiators' ? 'bg-white/20 text-white' : 'bg-rose-500 text-white'}`}>
+                {adminSummary?.unverified_initiators ?? unverifiedInitiatorsCount}
               </span>
             )}
           </button>
@@ -1951,6 +2087,170 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* TAB 1B: VERIFIKASI INISIATOR */}
+        {activeTab === 'initiators' && (
+          <div className="mt-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <BadgeCheck className="w-5 h-5 text-blue-600" />
+                  <span>Verifikasi Akun Inisiator</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Verifikasi pengguna yang menggalang aksi agar mendapatkan label resmi <strong>Inisiator Terverifikasi</strong> pada katalog publik.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={fetchAdminInitiators}
+                disabled={isLoadingInitiators}
+                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer self-start sm:self-auto"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingInitiators ? 'animate-spin' : ''}`} />
+                <span>Segarkan Data</span>
+              </button>
+            </div>
+
+            {/* Filter & Search */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={initiatorSearch}
+                  onChange={(e) => setInitiatorSearch(e.target.value)}
+                  placeholder="Cari nama, email, atau domisili inisiator..."
+                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setInitiatorFilter('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    initiatorFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Semua ({adminInitiators.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInitiatorFilter('unverified')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    initiatorFilter === 'unverified' ? 'bg-amber-500 text-slate-950 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Menunggu Verifikasi</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${initiatorFilter === 'unverified' ? 'bg-slate-950/15 text-slate-950' : 'bg-amber-100 text-amber-800'}`}>
+                    {unverifiedInitiatorsCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInitiatorFilter('verified')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    initiatorFilter === 'verified' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Terverifikasi</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${initiatorFilter === 'verified' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'}`}>
+                    {verifiedInitiatorsCount}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {isLoadingInitiators && adminInitiators.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-500">
+                Memuat daftar akun inisiator...
+              </div>
+            ) : filteredAdminInitiators.length === 0 ? (
+              <div className="py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">
+                Tidak ada akun inisiator yang cocok dengan filter saat ini.
+              </div>
+            ) : (
+              <div className="border border-slate-200 rounded-2xl overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="py-3 px-4">Inisiator</th>
+                      <th className="py-3 px-4">Domisili &amp; Kontak</th>
+                      <th className="py-3 px-4 text-center">Kampanye</th>
+                      <th className="py-3 px-4">Status Verifikasi</th>
+                      <th className="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredAdminInitiators.map((initiator) => {
+                      const isToggling = togglingVerifyInitiatorId === initiator.id;
+                      return (
+                        <tr key={initiator.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                              <span>{initiator.name}</span>
+                              {initiator.is_verified && (
+                                <BadgeCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500">{initiator.email}</div>
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-600">
+                            <div>{initiator.city_domicile || 'Indonesia'}</div>
+                            {initiator.phone_whatsapp && (
+                              <div className="text-[11px] text-slate-400">{initiator.phone_whatsapp}</div>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-center">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 font-bold">
+                              {initiator.campaigns_count} Aksi
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {initiator.is_verified ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[11px]">
+                                <BadgeCheck className="w-3.5 h-3.5 text-blue-600" />
+                                <span>Inisiator Terverifikasi</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                <span>Menunggu Verifikasi</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            {initiator.is_verified ? (
+                              <button
+                                type="button"
+                                disabled={isToggling}
+                                onClick={() => handleRequestToggleVerifyInitiator(initiator)}
+                                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {isToggling ? 'Memproses...' : 'Batalkan Verifikasi'}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isToggling}
+                                onClick={() => handleRequestToggleVerifyInitiator(initiator)}
+                                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {isToggling ? 'Memproses...' : 'Verifikasi Inisiator'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 

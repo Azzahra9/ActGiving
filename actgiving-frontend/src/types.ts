@@ -52,6 +52,7 @@ export interface AdminPendingSummary {
   pending_lpjs: number;
   pending_deadline_extensions: number;
   pending_reports?: number;
+  unverified_initiators?: number;
 }
 
 export type UserRole = 'guest' | 'relawan' | 'inisiator' | 'admin';
@@ -165,6 +166,16 @@ export interface Campaign {
   title: string;
   initiatorName: string;
   initiatorRole?: string;
+  isInitiatorVerified?: boolean;
+  creator?: {
+    id?: number | string;
+    name?: string;
+    email?: string;
+    role?: string;
+    avatar_url?: string | null;
+    is_verified: boolean;
+    verified_at?: string | null;
+  };
   category: Category;
   mode?: CampaignMode;
   campaignMode?: string;

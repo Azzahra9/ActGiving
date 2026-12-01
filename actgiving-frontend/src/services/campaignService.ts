@@ -194,13 +194,25 @@ export const mapBackendCampaignToFrontend = (item: any): Campaign => {
   const targetVolunteers = Number(item.target_volunteers || 0);
   const filledVolunteers = Number(item.current_volunteers || 0);
   const mode = mapBackendModeToFrontend(item.campaign_mode);
+  const isInitiatorVerified = Boolean(item.user?.is_verified ?? item.creator?.is_verified ?? false);
+  const creator = {
+    id: item.user?.id ?? item.creator?.id ?? item.user_id,
+    name: item.user?.name ?? item.creator?.name ?? 'Inisiator Kemanusiaan',
+    email: item.user?.email ?? item.creator?.email,
+    role: item.user?.role ?? item.creator?.role ?? 'inisiator',
+    avatar_url: item.user?.avatar_url ?? item.creator?.avatar_url ?? null,
+    is_verified: isInitiatorVerified,
+    verified_at: item.user?.verified_at ?? item.creator?.verified_at ?? null,
+  };
 
   return {
     id: String(item.id),
     user_id: item.user_id ?? item.user?.id,
     title: item.title || 'Tanpa Judul Kampanye',
-    initiatorName: item.user?.name || 'Inisiator Kemanusiaan',
-    initiatorRole: item.user?.is_verified ? 'Inisiator Terverifikasi' : 'Komunitas Relawan',
+    initiatorName: creator.name || 'Inisiator Kemanusiaan',
+    initiatorRole: isInitiatorVerified ? 'Inisiator Terverifikasi' : 'Inisiator',
+    isInitiatorVerified,
+    creator,
     initiatorPhone: item.user?.phone_whatsapp || item.initiator_phone || undefined,
     category: categoryName as Category,
     mode: mode,

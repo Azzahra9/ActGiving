@@ -4,6 +4,7 @@ export type RelawanTab = 'jadwal' | 'riwayat' | 'cari' | 'profil';
 export type InisiatorTab = 'kampanye' | 'lpj' | 'relawan' | 'panduan';
 export type AdminTab =
   | 'moderasi'
+  | 'initiators'
   | 'audit_lpj'
   | 'transaksi'
   | 'sistem'
@@ -61,6 +62,7 @@ export const normalizeTabForRole = (role: WorkspaceRole, rawTab?: string | null)
   }
   if (t === 'deadline-extensions' || t === 'deadline_extensions') return 'deadline_extensions';
   if (
+    t === 'initiators' ||
     t === 'audit_lpj' ||
     t === 'transaksi' ||
     t === 'sistem' ||

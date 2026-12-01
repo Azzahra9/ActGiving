@@ -4,6 +4,7 @@ import {
   Calendar,
   HeartHandshake,
   ShieldCheck,
+  BadgeCheck,
   CheckCircle2,
   Lock,
   Users,
@@ -154,6 +155,19 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
           <h3 className="text-[15px] sm:text-base font-bold text-[#0B1E45] line-clamp-2 leading-snug group-hover:text-[#1D63ED] transition-colors min-h-[2.6rem]">
             {campaign.title}
           </h3>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] min-w-0">
+            <span className="font-semibold text-slate-700 truncate">
+              {campaign.initiatorName}
+            </span>
+            {campaign.creator?.is_verified || campaign.isInitiatorVerified ? (
+              <span className="inline-flex items-center gap-1 text-blue-600 font-semibold shrink-0">
+                <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>Inisiator Terverifikasi</span>
+              </span>
+            ) : (
+              <span className="text-slate-500 shrink-0">Inisiator</span>
+            )}
+          </div>
         </div>
 
         {/* Mode-Specific Progress Bar */}

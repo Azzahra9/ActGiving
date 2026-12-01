@@ -29,6 +29,7 @@ class User extends Authenticatable
         'identity_doc_url',
         'avatar',
         'is_verified',
+        'verified_at',
         'is_suspended',
         'suspension_reason',
         'role',
@@ -76,6 +77,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_verified' => 'boolean',
+            'verified_at' => 'datetime',
             'is_suspended' => 'boolean',
             'skills' => 'array',
         ];

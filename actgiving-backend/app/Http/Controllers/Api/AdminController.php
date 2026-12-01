@@ -28,7 +28,7 @@ class AdminController extends Controller
      */
     public function indexCampaigns(Request $request): JsonResponse
     {
-        $query = Campaign::with(['category', 'user:id,name,email,is_verified', 'lpjReports', 'disbursements', 'schedules', 'deadlineExtensions']);
+        $query = Campaign::with(['category', 'user:id,name,email,role,avatar,is_verified,verified_at', 'lpjReports', 'disbursements', 'schedules', 'deadlineExtensions']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -175,6 +175,14 @@ class AdminController extends Controller
         $pendingLpjs = LpjReport::whereIn('status', ['pending', 'pending_audit'])->count();
         $pendingDeadlineExtensions = CampaignDeadlineExtension::where('status', 'pending')->count();
         $pendingReports = CampaignReport::where('status', 'pending')->count();
+        $unverifiedInitiators = User::where(function ($q) {
+            $q->where('role', 'inisiator')->orWhereHas('campaigns');
+        })
+            ->where(function ($q) {
+                $q->whereNull('role')->orWhere('role', '!=', 'admin');
+            })
+            ->where('is_verified', false)
+            ->count();
 
         return response()->json([
             'success' => true,
@@ -184,6 +192,7 @@ class AdminController extends Controller
                 'pending_lpjs' => $pendingLpjs,
                 'pending_deadline_extensions' => $pendingDeadlineExtensions,
                 'pending_reports' => $pendingReports,
+                'unverified_initiators' => $unverifiedInitiators,
             ],
         ]);
     }
@@ -348,6 +357,10 @@ class AdminController extends Controller
             : true;
 
         $user->is_verified = $isVerified;
+        $user->verified_at = $isVerified ? now() : null;
+        if (strtolower((string) ($user->role ?? '')) !== 'admin') {
+            $user->role = 'inisiator';
+        }
         $user->save();
 
         return response()->json([
@@ -356,6 +369,100 @@ class AdminController extends Controller
                 ? "Pengguna {$user->name} berhasil diverifikasi sebagai Inisiator Terpercaya."
                 : "Status verifikasi pengguna {$user->name} berhasil dicabut.",
             'data' => $user,
+        ]);
+    }
+
+    /**
+     * Daftar Akun Inisiator (Admin - Verifikasi Inisiator)
+     *
+     * Mengembalikan seluruh pengguna dengan role 'inisiator' atau pernah membuat kampanye.
+     */
+    public function indexInitiators(Request $request): JsonResponse
+    {
+        $query = User::query()
+            ->withCount('campaigns')
+            ->where(function ($q) {
+                $q->where('role', 'inisiator')->orWhereHas('campaigns');
+            })
+            ->where(function ($q) {
+                $q->whereNull('role')->orWhere('role', '!=', 'admin');
+            });
+
+        if ($request->has('is_verified')) {
+            $query->where('is_verified', $request->boolean('is_verified'));
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('city_domicile', 'like', "%{$search}%");
+            });
+        }
+
+        $initiators = $query
+            ->orderBy('is_verified', 'asc')
+            ->latest()
+            ->get()
+            ->map(function (User $u) {
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'role' => $u->role,
+                    'phone_whatsapp' => $u->phone_whatsapp,
+                    'city_domicile' => $u->city_domicile,
+                    'avatar_url' => $u->avatar_url,
+                    'campaigns_count' => (int) ($u->campaigns_count ?? 0),
+                    'is_verified' => (bool) $u->is_verified,
+                    'verified_at' => $u->verified_at?->toIso8601String(),
+                    'is_suspended' => (bool) ($u->is_suspended ?? false),
+                    'created_at' => $u->created_at?->toIso8601String(),
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'data' => $initiators,
+        ]);
+    }
+
+    /**
+     * Toggle Verifikasi Inisiator (Admin)
+     */
+    public function toggleVerifyInitiator(Request $request, $id): JsonResponse
+    {
+        $user = User::findOrFail($id);
+
+        $request->validate([
+            'is_verified' => 'nullable|boolean',
+        ]);
+
+        $nextVerified = $request->has('is_verified')
+            ? $request->boolean('is_verified')
+            : ! (bool) $user->is_verified;
+
+        $user->is_verified = $nextVerified;
+        $user->verified_at = $nextVerified ? now() : null;
+        if (strtolower((string) ($user->role ?? '')) !== 'admin') {
+            $user->role = 'inisiator';
+        }
+        $user->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $user->is_verified
+                ? "Akun {$user->name} berhasil diverifikasi sebagai Inisiator Terverifikasi."
+                : "Status verifikasi inisiator {$user->name} berhasil dibatalkan.",
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'is_verified' => (bool) $user->is_verified,
+                'verified_at' => $user->verified_at?->toIso8601String(),
+            ],
         ]);
     }
 

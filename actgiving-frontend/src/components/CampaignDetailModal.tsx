@@ -8,6 +8,7 @@ import {
   Coins,
   Heart,
   ShieldCheck,
+  BadgeCheck,
   CheckCircle2,
   Camera,
   Share2,
@@ -221,10 +222,12 @@ export const CampaignDetailModal: React.FC<CampaignDetailModalProps> = ({
               <div>
                 <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                   <span>{active.initiatorName}</span>
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
+                  {(active.creator?.is_verified || active.isInitiatorVerified) && (
+                    <BadgeCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                  )}
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  {active.initiatorRole || 'Inisiator Kampanye'}
+                <div className={`text-[11px] ${active.creator?.is_verified || active.isInitiatorVerified ? 'text-blue-600 font-semibold' : 'text-slate-500'}`}>
+                  {active.creator?.is_verified || active.isInitiatorVerified ? 'Inisiator Terverifikasi' : 'Inisiator'}
                 </div>
               </div>
             </div>

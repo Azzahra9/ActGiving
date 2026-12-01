@@ -151,10 +151,13 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         Route::post('/deadline-extensions/{id}/approve', [AdminController::class, 'approveDeadlineExtension']);
         Route::post('/deadline-extensions/{id}/reject', [AdminController::class, 'rejectDeadlineExtension']);
 
-        // Pengelola Pengguna
+        // Pengelola Pengguna & Verifikasi Inisiator
+        Route::get('/initiators', [AdminController::class, 'indexInitiators']);
+        Route::post('/initiators/{id}/verify', [AdminController::class, 'toggleVerifyInitiator']);
         Route::get('/users', [AdminController::class, 'indexUsers']);
         Route::post('/users/{id}/toggle-suspend', [AdminController::class, 'toggleSuspendUser']);
         Route::patch('/users/{id}/toggle-suspend', [AdminController::class, 'toggleSuspendUser']);
+        Route::post('/users/{id}/toggle-verify', [AdminController::class, 'toggleVerifyInitiator']);
         Route::delete('/users/{id}', [AdminController::class, 'destroyUser']);
         Route::patch('/users/{id}/verify', [AdminController::class, 'verifyUser']);
         Route::patch('/users/{id}/role', [AdminController::class, 'updateUserRole']);

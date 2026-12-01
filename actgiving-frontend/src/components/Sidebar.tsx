@@ -23,6 +23,7 @@ X,
   AlertCircle,
   QrCode,
   UserCheck,
+  BadgeCheck,
   Flag
 } from 'lucide-react';
 import { Campaign, UserProfile, ActiveView, VolunteerStats, AdminPendingSummary } from '../types';
@@ -37,8 +38,8 @@ interface SidebarProps {
   onSelectRelawanTab: (tab: 'jadwal' | 'riwayat' | 'cari' | 'profil') => void;
   inisiatorTab: 'kampanye' | 'lpj' | 'relawan' | 'panduan';
   onSelectInisiatorTab: (tab: 'kampanye' | 'lpj' | 'relawan' | 'panduan') => void;
-  adminTab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
-  onSelectAdminTab: (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
+  adminTab: 'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions';
+  onSelectAdminTab: (tab: 'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => void;
   campaigns?: Campaign[];
   volunteerStats?: VolunteerStats;
   pendingVolunteersCount?: number;
@@ -85,8 +86,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const adminPendingDisbursements = adminSummary?.pending_disbursements ?? 0;
   const adminPendingExtensions = adminSummary?.pending_deadline_extensions ?? 0;
   const adminPendingReports = adminSummary?.pending_reports ?? 0;
+  const adminUnverifiedInitiators = adminSummary?.unverified_initiators ?? 0;
   const totalAdminQueue =
     adminPendingCampaigns +
+    adminUnverifiedInitiators +
     adminPendingLpjs +
     adminPendingDisbursements +
     adminPendingExtensions +
@@ -127,7 +130,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onCloseMobile();
   };
 
-  const handleAdminItemClick = (tab: 'moderasi' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => {
+  const handleAdminItemClick = (tab: 'moderasi' | 'initiators' | 'audit_lpj' | 'transaksi' | 'sistem' | 'users' | 'disbursements' | 'reports' | 'deadline_extensions') => {
     onSelectAdminTab(tab);
     onCloseMobile();
   };
@@ -616,6 +619,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         {adminPendingCampaigns > 0 && (
                           <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold">
                             {adminPendingCampaigns}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+
+                  {/* 1B. Verifikasi Inisiator */}
+                  <button
+                    onClick={() => handleAdminItemClick('initiators')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      activeView === 'admin_dashboard' && adminTab === 'initiators'
+                        ? theme.activeBg
+                        : 'text-slate-300 ' + theme.hoverBg
+                    } ${isCollapsedDesktop && !isOpenMobile ? 'justify-center px-0' : ''}`}
+                    title="Verifikasi Inisiator"
+                  >
+                    <BadgeCheck className="w-4 h-4 shrink-0 text-blue-400" />
+                    {(!isCollapsedDesktop || isOpenMobile) && (
+                      <div className="truncate flex-1 text-left flex items-center justify-between gap-2">
+                        <span className="truncate">Verifikasi Inisiator</span>
+                        {adminUnverifiedInitiators > 0 && (
+                          <span className="text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold">
+                            {adminUnverifiedInitiators}
                           </span>
                         )}
                       </div>
